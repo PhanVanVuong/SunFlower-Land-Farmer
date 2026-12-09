@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.2
+// @version      1.5.3
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -2787,8 +2787,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     return null;
   }
 
+  let _fibersTick = -1, _fibersRoot = null, _fibersVal = null;
   function fibers(root) {
     if (!root) return [];
+    if (typeof _tickId === "number" && _tickId && _fibersTick === _tickId && _fibersRoot === root) return _fibersVal;
     const result = [], stack = [root];
     let sp = 1;
     while (sp > 0 && result.length < 60000) {
@@ -2797,6 +2799,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       if (f.sibling) stack[sp++] = f.sibling;
       if (f.child) stack[sp++] = f.child;
     }
+    if (typeof _tickId === "number" && _tickId) { _fibersTick = _tickId; _fibersRoot = root; _fibersVal = result; }
     return result;
   }
 
@@ -4512,10 +4515,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       }
     }
     if (task.stage === "close") {
-      const close = [...dialog.querySelectorAll("img,button,[role='button']")].find(el =>
-        visible(el) && /close|cross|^×$|^✕$/.test([el.getAttribute("src"), el.getAttribute("alt"),
-          el.getAttribute("aria-label"), el.textContent?.trim()].filter(Boolean).join(" ").toLowerCase()));
-      if (!task.closeSent && close && compostClick(clickableElement(close) || close)) {
+      const close = workbenchCloseButton(dialog);
+      if (!task.closeSent && close && compostClick(close)) {
         task.closeSent = true;
         task.at = Date.now();
       }
@@ -5146,10 +5147,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (mix.stage === "close") {
       if (!dialog) { task.mix = null; task.at = Date.now(); return; }
       if (dialog !== mix.dialog || mix.closeSent) return;
-      const icons = [...dialog.querySelectorAll("img")].filter(el =>
-        /\b(close|cross|exit)\b/i.test(`${el.getAttribute("src")} ${el.getAttribute("alt")}`))
-        .map(clickableElement).filter(el => el && hitPoint(el));
-      const close = powerCloseButton(dialog) || ([...new Set(icons)].length === 1 ? icons[0] : null);
+      const close = workbenchCloseButton(dialog);
       if (close && compostClick(close)) { mix.closeSent = true; gameBridge(nodes)?.animalHouseModal?.set?.(null); }
       return;
     }
