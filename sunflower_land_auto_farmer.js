@@ -1,0 +1,7162 @@
+// ==UserScript==
+// @name         Sunflower Land Auto Farmer
+// @namespace    local.sunflower.auto-farmer
+// @version      1.5.1
+// @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
+// @match        https://sunflower-land.com/*
+// @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
+// @downloadURL  https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
+// @run-at       document-end
+// @grant        none
+// @noframes
+// ==/UserScript==
+
+(() => {
+  "use strict";
+
+  if (document.getElementById("sfl-auto-farmer")) return;
+  const MIN_DELAY = 1500, MAX_DELAY = 4000;
+  const RELOAD_DAY = 24 * 60 * 60 * 1000;
+  const RUN_STATE_KEY = "sfl-auto-farmer-running";
+  function rememberRunning(value) {
+    try { localStorage.setItem(RUN_STATE_KEY, value ? "1" : "0"); } catch {}
+  }
+  const SUPPORTED_POWER_SKILLS = Object.freeze(["Instant Growth", "Tree Blitz"]);
+  const COOKING_BUILDINGS = { firepit: "Fire Pit", kitchen: "Kitchen", bakery: "Bakery", deli: "Deli", smoothie: "Smoothie Shack", fishmarket: "Fish Market" };
+  const SALT_FISH_LEGACY_MAP = {
+    "Angel Fish": "Angelfish",
+    "Butterfly Fish": "Butterflyfish",
+    "Football Fish": "Football fish",
+    "Hammerhead Shark": "Hammerhead shark",
+    "Napoleonfish": "Napoleanfish",
+    "Parrot Fish": "Parrotfish",
+    "Seahorse": "Sea Horse",
+  };
+  const SALT_FISH_NAMES = ["Anchovy", "Angelfish", "Barred Knifejaw", "Blowfish", "Blue Marlin", "Butterflyfish", "Clownfish", "Cobia", "Coelacanth", "Football fish", "Halibut", "Hammerhead shark", "Horse Mackerel", "Mahi Mahi", "Moray Eel", "Muskellunge", "Napoleanfish", "Oarfish", "Olive Flounder", "Parrotfish", "Porgy", "Ray", "Red Snapper", "Rock Blackfish", "Saw Shark", "Sea Bass", "Sea Horse", "Squid", "Sunfish", "Surgeonfish", "Tilapia", "Trout", "Tuna", "Walleye", "Weakfish", "Whale Shark", "White Shark", "Zebra Turkeyfish"];
+  const SALT_FISH_ICONS = {
+    Angelfish: "angel_fish",
+    Butterflyfish: "butterfly_fish",
+    Cobia: "copia",
+    "Sea Horse": "seahorse",
+    Weakfish: "weak_fish",
+  };
+  const COOKING_FOODS = {
+    firepit: ["Mashed Potato", "Rhubarb Tart", "Pumpkin Soup", "Reindeer Carrot", "Mushroom Soup", "Popcorn", "Bumpkin Broth", "Cabbers n Mash", "Boiled Eggs", "Kale Stew", "Kale Omelette", "Gumbo", "Rapid Roast", "Fried Tofu", "Rice Bun", "Antipasto", "Pizza Margherita", "Ember-Roasted Truffle Potatoes", "Furikake Sprinkle", "Saltbite", "Crystal Cookie"],
+    kitchen: ["Sunflower Crunch", "Mushroom Jacket Potatoes", "Fruit Salad", "Pancakes", "Roast Veggies", "Cauliflower Burger", "Club Sandwich", "Bumpkin Salad", "Bumpkin ganoush", "Goblin's Treat", "Chowder", "Bumpkin Roast", "Goblin Brunch", "Beetroot Blaze", "Steamed Red Rice", "Tofu Scramble", "Fried Calamari", "Fish Burger", "Fish Omelette", "Ocean's Olive", "Seafood Basket", "Fish n Chips", "Sushi Roll", "Caprese Salad", "Spaghetti al Limone", "Creamy Truffle Risotto", "Surimi Rice Bowl", "Creamy Crab Bite", "Crimstone Infused Fish Oil"],
+    bakery: ["Sunflower Cake", "Potato Cake", "Pumpkin Cake", "Carrot Cake", "Cabbage Cake", "Beetroot Cake", "Cauliflower Cake", "Parsnip Cake", "Eggplant Cake", "Cornbread", "Radish Cake", "Wheat Cake", "Apple Pie", "Kale & Mushroom Pie", "Orange Cake", "Honey Cake", "Lemon Cheesecake", "Truffle Cake"],
+    deli: ["Cheese", "Blueberry Jam", "Fermented Carrots", "Sauerkraut", "Fancy Fries", "Fermented Fish", "Shroom Syrup", "Blue Cheese", "Honey Cheddar"],
+    smoothie: ["Purple Smoothie", "Orange Juice", "Apple Juice", "Power Smoothie", "Bumpkin Detox", "Banana Blast", "Grape Juice", "The Lot", "Carrot Juice", "Quick Juice", "Slow Juice", "Sour Shake"],
+    fishmarket: ["Fish Flake", "Fish Stick", "Crab Stick", "Fish Oil"],
+  };
+  const PET_REQUESTS = {
+    easy: ["Mashed Potato", "Rhubarb Tart", "Pumpkin Soup", "Reindeer Carrot", "Bumpkin Broth", "Popcorn", "Sunflower Crunch", "Roast Veggies", "Club Sandwich", "Fruit Salad", "Cheese", "Quick Juice", "Carrot Juice", "Purple Smoothie"],
+    medium: ["Boiled Eggs", "Cabbers n Mash", "Fried Tofu", "Kale Stew", "Cauliflower Burger", "Bumpkin Salad", "Goblin's Treat", "Pancakes", "Bumpkin ganoush", "Tofu Scramble", "Sunflower Cake", "Cornbread", "Pumpkin Cake", "Potato Cake", "Apple Pie", "Orange Cake", "Carrot Cake", "Fermented Carrots", "Blueberry Jam", "Sauerkraut", "Fancy Fries", "Orange Juice", "Apple Juice", "Power Smoothie", "Bumpkin Detox", "Sour Shake"],
+    hard: ["Kale Omelette", "Rice Bun", "Antipasto", "Pizza Margherita", "Bumpkin Roast", "Goblin Brunch", "Steamed Red Rice", "Caprese Salad", "Spaghetti al Limone", "Cabbage Cake", "Wheat Cake", "Cauliflower Cake", "Radish Cake", "Beetroot Cake", "Parsnip Cake", "Eggplant Cake", "Honey Cake", "Lemon Cheesecake", "Blue Cheese", "Honey Cheddar", "Banana Blast", "Grape Juice", "Slow Juice", "The Lot"],
+  };
+  const PET_ALL_FOODS = [...new Set([...PET_REQUESTS.easy, ...PET_REQUESTS.medium, ...PET_REQUESTS.hard])];
+  const PET_FOOD_ID = food => `pet-food-${food.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
+  function petFoodTag(food) {
+    if (COOKING_FOODS.firepit.includes(food)) return ["FP", "Fire Pit"];
+    if (COOKING_FOODS.kitchen.includes(food)) return ["KT", "Kitchen"];
+    if (COOKING_FOODS.deli.includes(food)) return ["DL", "Deli"];
+    if (COOKING_FOODS.smoothie.includes(food)) return ["SM", "Smoothie Shack"];
+    return ["BK", "Bakery"];
+  }
+  const PET_FOOD_CAKES = new Set(["Sunflower Cake", "Pumpkin Cake", "Potato Cake", "Orange Cake", "Carrot Cake", "Cabbage Cake", "Wheat Cake", "Cauliflower Cake", "Radish Cake", "Beetroot Cake", "Parsnip Cake", "Eggplant Cake", "Honey Cake"]);
+  const FOOD_PROCESSED = new Set(["Furikake Sprinkle", "Surimi Rice Bowl", "Creamy Crab Bite", "Crimstone Infused Fish Oil", ...COOKING_FOODS.fishmarket]);
+  const FOOD_WEBP = new Set(["Antipasto", "Blue Cheese", "Cheese", "Ember-Roasted Truffle Potatoes", "Honey Cheddar", "Pizza Margherita", "Rhubarb Tart", "Rice Bun", "Furikake Sprinkle", "Fish Flake", "Fish Stick", "Crab Stick", "Fish Oil", "Fried Calamari", "Fish Burger", "Fish Omelette", "Ocean's Olive", "Seafood Basket", "Sushi Roll", "Caprese Salad", "Creamy Truffle Risotto", "Surimi Rice Bowl", "Creamy Crab Bite", "Crimstone Infused Fish Oil", "Steamed Red Rice", "Fish n Chips", "Spaghetti al Limone", "Grape Juice", "The Lot", "Carrot Juice", "Quick Juice", "Slow Juice", "Sour Shake", "Lemon Cheesecake"]);
+  const FOOD_SPECIAL = {
+    "Pizza Margherita": "pizza_marguerita",
+    "Honey Cheddar": "honey_chedder",
+    "Goblin's Treat": "goblins_treat",
+    "Ocean's Olive": "oceans_olive",
+    "Mushroom Jacket Potatoes": "mushroom_jacket_potato",
+    "Steamed Red Rice": "red_rice",
+    "Fish n Chips": "fish_and_chips",
+    "Spaghetti al Limone": "spaghetti_al_limone2",
+  };
+  function cookingIcon(food) {
+    if ((!Object.values(COOKING_FOODS).some(items => items.includes(food)) && !PET_ALL_FOODS.includes(food)) || food === "Saltbite" || food === "Cornbread") return "";
+    const file = FOOD_SPECIAL[food] || food.toLowerCase().replace(/'/g, "").replace(/[ -]/g, "_");
+    const folder = FOOD_PROCESSED.has(food) ? "processedFoods" : PET_FOOD_CAKES.has(food) ? "food/cakes" : "food";
+    return `https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets/${folder}/${file}.${FOOD_WEBP.has(food) ? "webp" : "png"}`;
+  }
+  const FLOWER_COMMON_SEEDS = ["Sunpetal Seed", "Bloom Seed", "Lily Seed"];
+  const FLOWER_SEASON_SEEDS = { spring: "Lavender Seed", summer: "Gladiolus Seed", autumn: "Clover Seed", winter: "Edelweiss Seed" };
+  function seasonalFlowerSeeds(season) {
+    return FLOWER_SEASON_SEEDS[season] ? [...FLOWER_COMMON_SEEDS, FLOWER_SEASON_SEEDS[season]] : [];
+  }
+  const FLOWER_BREEDS = [
+    { Sunflower: 50, Beetroot: 10, Cauliflower: 5, Parsnip: 5, Eggplant: 5, Radish: 5, Kale: 5, Blueberry: 3, Apple: 3, Banana: 3 },
+    { Rhubarb: 25, Pepper: 15, Onion: 10, Artichoke: 8, Barley: 5 },
+  ];
+  for (const [index, species] of [[0, ["Pansy", "Cosmos", "Balloon Flower", "Daffodil", "Carnation", "Lotus"]],
+    [1, ["Edelweiss", "Gladiolus", "Lavender", "Clover"]]]) {
+    for (const name of species) for (const color of ["Red", "Yellow", "Purple", "White", "Blue"])
+      FLOWER_BREEDS[index][`${color} ${name}`] = 1;
+  }
+  for (const name of ["Prism Petal", "Celestial Frostbloom", "Primula Enigma"]) FLOWER_BREEDS[0][name] = 1;
+  // SFL World flower recipes, checked 2026-11-19.
+  const FLOWER_RECIPES = Object.fromEntries(`
+Red Pansy|Sunpetal Seed|Radish,Banana,Red Cosmos,Purple Daffodil,Red Balloon Flower,Red Lotus,Primula Enigma|
+Yellow Pansy|Sunpetal Seed|Sunflower,Apple,Red Pansy,Red Daffodil,Yellow Balloon Flower,Yellow Carnation|
+Purple Pansy|Sunpetal Seed|Blue Pansy,Purple Balloon Flower,Purple Carnation|Purple Cosmos,Blue Pansy,Purple Pansy
+White Pansy|Sunpetal Seed|Yellow Cosmos|Yellow Pansy,Yellow Cosmos,White Pansy
+Blue Pansy|Sunpetal Seed|Purple Cosmos,White Pansy,White Cosmos,White Daffodil,Blue Daffodil,White Carnation|Purple Cosmos,Blue Pansy
+Red Cosmos|Sunpetal Seed|Yellow Daffodil,Purple Lotus|White Lotus,Yellow Daffodil,Red Cosmos
+Yellow Cosmos|Sunpetal Seed|Yellow Pansy,White Balloon Flower,Red Carnation|Yellow Pansy,Yellow Cosmos
+Purple Cosmos|Sunpetal Seed|Beetroot,Eggplant,Kale,Blue Cosmos,Blue Balloon Flower,Celestial Frostbloom|
+White Cosmos|Sunpetal Seed|Prism Petal,Yellow Lotus|Red Pansy,Yellow Lotus,White Cosmos
+Blue Cosmos|Sunpetal Seed|Cauliflower,Parsnip,Blueberry,Purple Pansy,White Lotus,Blue Carnation|
+Prism Petal|Sunpetal Seed|Blue Lotus|Purple Cosmos,Blue Pansy,Blue Lotus,Prism Petal
+Red Balloon Flower|Bloom Seed|Sunflower,Beetroot,Apple,Banana,Purple Pansy,Red Pansy,Red Daffodil,Yellow Daffodil,Purple Daffodil,Yellow Carnation|
+Yellow Balloon Flower|Bloom Seed|Yellow Lotus|Red Pansy,Yellow Lotus,Yellow Balloon Flower
+Purple Balloon Flower|Bloom Seed|Blue Carnation|Purple Daffodil,Blue Carnation,Purple Balloon Flower
+White Balloon Flower|Bloom Seed|White Cosmos,Blue Daffodil,White Daffodil,White Balloon Flower|Yellow Pansy,Yellow Cosmos,White Daffodil,White Balloon Flower
+Blue Balloon Flower|Bloom Seed|Cauliflower,Parsnip,Eggplant,Kale,Blue Pansy,Blue Cosmos,Purple Cosmos,Blue Balloon Flower,Celestial Frostbloom|
+Red Daffodil|Bloom Seed|Yellow Pansy,Yellow Balloon Flower,Red Carnation,Primula Enigma|Yellow Pansy,Red Daffodil
+Yellow Daffodil|Bloom Seed|Red Cosmos,White Carnation,White Lotus|White Lotus,Yellow Daffodil
+Purple Daffodil|Bloom Seed|Radish,Blueberry,Red Balloon Flower,Red Lotus,Blue Lotus|
+White Daffodil|Bloom Seed|Yellow Cosmos,Prism Petal|Yellow Pansy,Yellow Cosmos,White Daffodil
+Blue Daffodil|Bloom Seed|Purple Balloon Flower,Purple Carnation,Purple Lotus|Purple Carnation,Blue Daffodil
+Celestial Frostbloom|Bloom Seed|White Pansy|Yellow Pansy,Yellow Cosmos,White Pansy,Celestial Frostbloom
+Red Carnation|Lily Seed|Purple Pansy|Purple Cosmos,Blue Pansy,Purple Pansy,Red Carnation
+Yellow Carnation|Lily Seed|Sunflower,Yellow Cosmos,Red Lotus,White Carnation|
+Purple Carnation|Lily Seed|Eggplant,Blueberry,Apple,Blue Cosmos,Blue Balloon Flower,Purple Lotus|
+White Carnation|Lily Seed|Yellow Pansy,White Cosmos,Prism Petal,Yellow Daffodil,Celestial Frostbloom|Yellow Pansy,White Carnation
+Blue Carnation|Lily Seed|Purple Daffodil,White Balloon Flower,Primula Enigma|Purple Daffodil,Blue Carnation
+Red Lotus|Lily Seed|Beetroot,Radish,Purple Cosmos,Red Balloon Flower,Yellow Balloon Flower,Purple Carnation,Yellow Carnation,Red Carnation|
+Yellow Lotus|Lily Seed|Red Pansy,Red Cosmos,Red Daffodil,Yellow Lotus|Red Pansy,Yellow Lotus
+Purple Lotus|Lily Seed|Blue Carnation|Purple Daffodil,Blue Carnation,Purple Lotus
+White Lotus|Lily Seed|Cauliflower,Parsnip,Kale,Banana,White Pansy,Blue Daffodil,Blue Lotus,White Lotus|
+Blue Lotus|Lily Seed|Blue Pansy,White Daffodil|Purple Cosmos,Blue Pansy,Blue Lotus
+Primula Enigma|Lily Seed|Purple Balloon Flower|Purple Daffodil,Blue Carnation,Purple Balloon Flower,Primula Enigma
+Red Edelweiss|Edelweiss Seed|Artichoke,Barley,Yellow Edelweiss,Yellow Lavender,Purple Lavender,Red Clover|
+Yellow Edelweiss|Edelweiss Seed|Onion,Red Edelweiss,Yellow Gladiolus,Red Lavender,White Lavender|
+Purple Edelweiss|Edelweiss Seed|Rhubarb,Pepper,Red Gladiolus,Purple Gladiolus,Blue Gladiolus,Blue Lavender,Blue Clover|
+White Edelweiss|Edelweiss Seed|Blue Edelweiss,Yellow Clover|
+Blue Edelweiss|Edelweiss Seed|Purple Edelweiss,White Edelweiss,White Gladiolus,Purple Clover,White Clover|
+Red Gladiolus|Gladiolus Seed|Yellow Edelweiss|
+Yellow Gladiolus|Gladiolus Seed|Pepper,Onion,Barley,Yellow Gladiolus,White Gladiolus,Red Lavender,Yellow Lavender,White Lavender,Yellow Clover|
+Purple Gladiolus|Gladiolus Seed|Artichoke,Red Edelweiss,Red Gladiolus,Purple Gladiolus,Red Clover,Purple Clover|
+White Gladiolus|Gladiolus Seed|White Edelweiss,Blue Edelweiss,Blue Gladiolus|
+Blue Gladiolus|Gladiolus Seed|Rhubarb,Purple Edelweiss,Purple Lavender,Blue Lavender,White Clover,Blue Clover|
+Red Lavender|Lavender Seed|Pepper,Artichoke,Red Edelweiss,Purple Edelweiss,Red Lavender,Purple Lavender,Yellow Clover|
+Yellow Lavender|Lavender Seed|Red Gladiolus,Yellow Gladiolus,White Gladiolus,Yellow Lavender,Red Clover|
+Purple Lavender|Lavender Seed|Blue Lavender,Purple Gladiolus|
+White Lavender|Lavender Seed|Rhubarb,Onion,Barley,Yellow Edelweiss,Blue Gladiolus,White Lavender|
+Blue Lavender|Lavender Seed|White Edelweiss,Blue Edelweiss,Purple Clover,White Clover,Blue Clover|
+Red Clover|Clover Seed|Red Edelweiss,Purple Clover|
+Yellow Clover|Clover Seed|Pepper,Onion,Barley,Yellow Edelweiss,Red Gladiolus,Yellow Lavender,White Lavender,Yellow Clover|
+Purple Clover|Clover Seed|Red Lavender,Red Clover|
+White Clover|Clover Seed|Blue Edelweiss,Yellow Gladiolus,Blue Lavender|
+Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purple Gladiolus,White Gladiolus,Blue Gladiolus,Purple Lavender,White Clover,Blue Clover|
+`.trim().split("\n").map(line => {
+    const [name, seed, inputs, chain] = line.split("|");
+    return [name, { seed, inputs: inputs ? inputs.split(",") : [], chain: chain ? chain.split(",") : [] }];
+  }));
+  const CAPTCHA_SELECTOR = 'iframe[src*="captcha"],iframe[src*="challenges.cloudflare.com"],.h-captcha,.g-recaptcha,[data-testid*="captcha"]';
+  let autoStartTimer = 0, autoStartPending = false;
+  let petWakePending = null;
+  let nextPetWakeCheck = 0;
+  const PET_NAP_MS = 2 * 60 * 60 * 1000;
+  const isMining = kind => kind === "wood" || kind === "stone" || kind === "fruitStump";
+
+  const enabled = { wood: true, stone: false, crop: false, fruit: true, flower: true, hen: false, pet: false, honey: true, compost: true, salt: false, saltNode: false, firepit: false, kitchen: false, bakery: false, deli: false, smoothie: false, fishmarket: false };
+  let running = false, timer = 0, lastClick = 0, pending = null;
+  let initialURL = location.href;
+  const kinds = Object.keys(enabled);
+  let power = null, nextPowerCheck = 0;
+  let autoCloseBeforePower = null;
+  let saving = null;
+  const DIALOG_WAIT = "Có hộp thoại hoặc CAPTCHA; hãy xử lý thủ công.";
+  let dialogWaitAt = null;
+  let itemSelection = null;
+  let preparedTarget = null;
+  let idleScans = 0;
+  let woodRow = null;
+  let lastWoodChopAt = null;
+  let activeKind = null, activeKindEmptySince = null;
+  const taskKind = candidate => candidate.kind === "fruitStump" ? "fruit" : candidate.kind;
+  const CROP_SEASONS = {
+    spring: ["Sunflower", "Rhubarb", "Carrot", "Cabbage", "Soybean", "Corn", "Wheat", "Kale", "Barley"],
+    summer: ["Sunflower", "Potato", "Zucchini", "Pepper", "Beetroot", "Cauliflower", "Eggplant", "Radish", "Wheat"],
+    autumn: ["Potato", "Pumpkin", "Carrot", "Yam", "Broccoli", "Soybean", "Wheat", "Barley", "Artichoke"],
+    winter: ["Potato", "Cabbage", "Beetroot", "Cauliflower", "Parsnip", "Onion", "Turnip", "Wheat", "Kale"],
+  };
+  const FRUIT_SEASONS = {
+    spring: ["Tomato Seed", "Blueberry Seed", "Orange Seed"],
+    summer: ["Lemon Seed", "Orange Seed", "Banana Plant"],
+    autumn: ["Tomato Seed", "Apple Seed", "Banana Plant"],
+    winter: ["Lemon Seed", "Blueberry Seed", "Apple Seed"],
+  };
+  function seasonalFruitSeeds(game) {
+    const seeds = FRUIT_SEASONS[game.season?.season];
+    if (!seeds) return [];
+    // Full Moon berries can be planted in every season; show owned event seeds.
+    return [...seeds, ...["Celestine Seed", "Lunara Seed", "Duskberry Seed"]
+      .filter(seed => Number(game.inventory?.[seed] ?? 0) >= 1)];
+  }
+  function seasonalCropSeeds(season, game = null) {
+    const seeds = (CROP_SEASONS[season] || []).map(name => `${name} Seed`);
+    // Official chapterCropWeek.ts window; also allow early-access flag or owned seed.
+    const now = Date.now();
+    if ((now >= Date.parse("2026-10-19T00:00:00Z") && now < Date.parse("2026-10-26T00:00:00Z")) ||
+      game?.features?.CHAPTER_CROP_WEEK_EARLY_ACCESS || Number(game?.inventory?.["Crystal Leaf Seed"] || 0) >= 1)
+      seeds.push("Crystal Leaf Seed");
+    return seeds;
+  }
+
+  const _uiCache = new Map();
+  function uiEl(id) { let el = _uiCache.get(id); if (!el) { el = ui.getElementById(id); if (el) _uiCache.set(id, el); } return el; }
+  function log(message, level = "info") {
+    const colors = { info: "#38bdf8", success: "#22c55e", warn: "#f59e0b", error: "#ef4444" };
+    console.log(`%c[AutoBot] ${message}`, `color:${colors[level]};font-weight:bold`);
+    if (status) status.textContent = message;
+    const runState = uiEl("run-state");
+    if (runState) {
+      runState.textContent = running ? (dialogWaitAt !== null ? "Chờ hộp thoại" : "Đang chạy") : autoStartPending ? "Đang chờ" : "Đang tắt";
+      runState.style.color = running ? "#4ade80" : "#94a3b8";
+      uiEl("start").disabled = running;
+    }
+  }
+
+  const host = document.createElement("div");
+  host.id = "sfl-auto-farmer";
+  host.style.cssText = "position:fixed;right:12px;top:80px;z-index:2147483647;display:block;visibility:visible;opacity:1";
+  const ui = host.attachShadow({ mode: "open" });
+  ui.innerHTML = `
+    <style>
+      :host{all:initial;--bg:#101b1b;--card:#172625;--line:#30413d;--muted:#a4b7af;--accent:#b4e181;--text:#eef5e9;color-scheme:dark}
+      *{box-sizing:border-box} [hidden]{display:none!important}
+      section{font:12px/1.5 "Segoe UI",system-ui,sans-serif;color:var(--text);background:var(--bg);border:1px solid #526457;border-radius:16px;width:320px;max-width:calc(100vw - 24px);padding:12px;box-shadow:0 18px 48px #0006;display:flex;flex-direction:column;overflow:hidden;max-height:calc(100vh - var(--panel-top,80px) - 12px)}
+      #drag-handle{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;padding:0 0 12px;cursor:grab;touch-action:none;user-select:none}
+      #drag-handle.dragging{cursor:grabbing}.brand{display:flex;align-items:center;gap:9px}.brand-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:#293d26;font-size:22px}.brand-title{font-size:14px;font-weight:700;letter-spacing:.2px}.brand-caption{display:block;font-size:10px;color:var(--muted);letter-spacing:1.1px;text-transform:uppercase}
+      #run-state{display:block;font-size:10px;font-weight:500;margin-top:2px}#run-state::before{content:'●';margin-right:5px;font-size:8px}
+      button,input,select{font:inherit}button{cursor:pointer;border:1px solid var(--line);background:#22332e;color:var(--text);border-radius:8px;padding:7px 10px;margin:0;min-height:30px}button:hover{background:#30493c;border-color:#7c9c6e}button:disabled{opacity:.4;cursor:default}
+      #minimize-btn{flex:none;width:28px;height:28px;min-height:28px;padding:0;font-size:18px;background:transparent}
+      #panel-controls{flex-shrink:0;padding-bottom:8px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}.actions button{font-weight:700;min-height:34px}#start{background:var(--accent);border-color:var(--accent);color:#182813}#stop{color:#ffc4b7;background:#352726;border-color:#66433b}
+      .panel-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#0b1515;padding:3px;border-radius:9px;margin-top:10px;gap:3px}.panel-nav button{min-width:0;font-size:11px;padding:6px 2px;border:0;background:transparent;color:var(--muted);min-height:30px}.panel-nav button[aria-pressed=true]{background:#2b3f32;color:#daf4bc;box-shadow:0 1px 3px #0004}
+      #panel-content{min-height:0;flex:1 1 auto;overflow:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#4c6252 transparent;overscroll-behavior:contain;padding-right:3px}.toolbar{padding:0}
+      .panel-card{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:0 0 7px;padding:0 10px}.panel-card>summary{display:flex;align-items:center;gap:8px;min-height:39px;list-style:none;font-weight:650;color:#dce9db;cursor:pointer;user-select:none}.panel-card>summary::-webkit-details-marker{display:none}.panel-card>summary::after{content:'›';margin-left:auto;color:#8ba08b;font-size:19px;line-height:1}.panel-card[open]>summary{color:var(--accent);border-bottom:1px solid var(--line);margin-bottom:9px}.panel-card[open]>summary::after{transform:rotate(90deg)}.panel-card[open]{padding-bottom:10px}
+      label{display:block;color:#d0ded2;margin:7px 0;font-size:11px}label:has(>input[type=checkbox]){display:flex;align-items:center;gap:8px;cursor:pointer;line-height:1.45;min-height:25px}
+      input[type=checkbox]{flex:none;appearance:none;width:16px;height:16px;border:1px solid #6d8174;border-radius:5px;background:#0c1916;margin:0;display:grid;place-items:center;cursor:pointer}input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}input[type=checkbox]:checked::after{content:'✓';color:#18301a;font-size:12px;font-weight:900}
+      select,input[type=number],input[type=text]{width:100%;min-height:32px;border:1px solid #40554a;border-radius:7px;background:#0f1d1a;color:var(--text);padding:6px 8px;margin-top:4px;outline:none}input:hover,select:hover{border-color:#718d72}
+      :focus-visible{outline:2px solid var(--accent);outline-offset:2px}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.fields label{min-width:0}.fields input{width:100%}small{display:block;color:var(--muted);font-size:10px;line-height:1.55;margin:5px 0}p{margin:7px 0 0;overflow-wrap:anywhere}
+      #status{flex-shrink:0;border:1px solid #3c5142;border-left:3px solid var(--accent);background:#15251d;border-radius:8px;margin:7px 0 0;padding:8px 10px;font-size:11px;line-height:1.5;max-height:73px;overflow:auto;scrollbar-width:thin}#status::before{content:'HOẠT ĐỘNG';display:block;letter-spacing:1px;font-size:9px;font-weight:700;color:#a9ca8f;margin-bottom:3px}
+      :host([data-collapsed]) #panel-controls,:host([data-collapsed]) #status{display:none}:host([data-collapsed]) #drag-handle{padding-bottom:0}
+      #group-priorities>div{gap:6px!important;margin:2px 0}#group-priorities>div>span{color:#a6bf91!important;font-variant-numeric:tabular-nums}.toggles label{padding:6px 8px!important;border:1px solid var(--line);border-radius:7px;background:#10201b}.toggles label:has(input:checked){border-color:#64835a;background:#253b28}.toggles button{min-height:28px;border-radius:6px}
+      #power-skills-list{display:grid;grid-template-columns:1fr 1fr;gap:6px}#power-skills-list label{padding:5px;border:1px solid var(--line);border-radius:7px}.item-picker{border:1px solid #40554a;background:#0f1d1a;border-radius:8px;margin:5px 0}.item-picker>summary{padding:7px 9px;font-size:11px;cursor:pointer;list-style:none}.item-current{display:inline-flex;gap:8px;align-items:center;vertical-align:middle}.item-options{display:flex;flex-direction:column;gap:4px;padding:5px;max-height:min(220px,32vh);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}.item-options button{display:flex;gap:8px;align-items:center;text-align:left;font-size:11px;background:#13241c}.item-options button[aria-pressed=true]{border-color:var(--accent);background:#2d4528;color:#e8ffd4}.item-picker img,.item-no-icon{width:24px;height:24px;object-fit:contain;image-rendering:pixelated;flex:none}.item-no-icon{display:inline-grid;place-items:center;color:var(--muted)}
+      #apply-map-view{width:100%;margin-top:5px}#crop-seed-status,#fruit-seed-status{font-size:10px;color:#b5caa5}
+      @media(max-height:800px){section{padding:10px;width:308px;border-radius:13px}.panel-card>summary{min-height:35px}.brand-icon{width:30px;height:30px}#drag-handle{padding-bottom:8px}#status{max-height:62px}.panel-nav{margin-top:7px}}
+      .hen-schedule{border:1px solid #4a6045;background:#233523;border-radius:9px;padding:9px 10px;margin-bottom:10px}.hen-eyebrow{font-size:9px;letter-spacing:1px;font-weight:700;color:var(--accent)}.hen-schedule #hen-timing-status{color:#e0ead4;font-size:11px;margin:4px 0 0}
+      .hen-block{background:#101e1a;border:1px solid #2e4337;border-radius:9px;padding:9px;margin-top:8px}#hen-settings .hen-option{display:flex;gap:8px;align-items:center;margin:0;min-height:34px}.hen-option-icon{display:grid;place-items:center;width:29px;height:29px;flex:none;background:#23362a;border-radius:8px;font-size:18px;color:var(--accent)}.hen-option-copy{flex:1;min-width:0}.hen-option-copy b{font-size:12px;font-weight:600}.hen-option-copy small{font-size:10px;margin:2px 0 0;color:#9caf9e}
+      #hen-settings .hen-option>input{appearance:none;width:30px;height:18px;border-radius:12px;background:#2d3d35;position:relative;border:1px solid #52675a;display:block}#hen-settings .hen-option>input::after{content:'';position:absolute;width:12px;height:12px;left:2px;top:2px;border-radius:50%;background:#aec0b1}#hen-settings .hen-option>input:checked{background:var(--accent);border-color:var(--accent)}#hen-settings .hen-option>input:checked::after{left:14px;background:#21351d}
+      .hen-food-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px}#hen-settings .hen-food{position:relative;display:flex;align-items:center;gap:6px;padding:9px 5px;border:1px solid #34483b;border-radius:8px;margin:0;min-width:0;background:#15231c;min-height:60px}#hen-settings .hen-food:has(input:checked){border-color:#638350;background:#253922}.hen-food>input{position:absolute;right:4px;top:4px;width:12px;height:12px;border-radius:4px}.hen-food>input:checked::after{font-size:10px}.hen-food-icon{font-size:20px;flex:none}.hen-food b{font-size:10px;font-weight:600;white-space:nowrap}.hen-food small{font-size:9px;margin:1px 0 0}.hen-note{font-size:9px;color:#a4b7a3;line-height:1.5;margin:8px 0 0}#hen-settings .hen-block:has(#hen-feed:not(:checked)) .hen-food-grid{opacity:.5}
+      .option-card{display:flex!important;align-items:center;gap:8px!important;background:#101e1a;border:1px solid #2e4337;border-radius:9px;padding:9px;margin:8px 0!important;min-height:54px!important}.option-icon{display:grid;place-items:center;width:29px;height:29px;flex:none;background:#23362a;border-radius:8px;font-size:17px;color:var(--accent)}.option-copy{flex:1;min-width:0}.option-copy b{display:block;font-size:11px;font-weight:600}.option-copy small{font-size:10px;margin:2px 0 0;color:#9caf9e}
+      .option-card>input[type=checkbox]{appearance:none;width:30px;height:18px;border-radius:12px;background:#2d3d35;position:relative;border:1px solid #52675a;display:block}.option-card>input[type=checkbox]::after{content:'';position:absolute;width:12px;height:12px;left:2px;top:2px;border-radius:50%;background:#aec0b1}.option-card>input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}.option-card>input[type=checkbox]:checked::after{left:14px;background:#21351d}
+      .fields{gap:7px}.fields>label,.field-card{background:#101e1a;border:1px solid #2e4337;border-radius:9px;padding:9px;margin:4px 0;color:#b7c9b8;font-size:10px}.fields input{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;min-height:36px;margin-top:7px}.fields input:focus{border-color:var(--accent)}
+      .seed-block{background:#101e1a;border:1px solid #2e4337;border-radius:9px;padding:9px;margin:8px 0}.block-caption{display:block;font-size:9px;font-weight:700;letter-spacing:1px;color:#b4cd9c;margin-bottom:7px}.seed-block .seed-priority-row{gap:5px;position:relative}.seed-block .seed-priority-cell .item-picker{position:static;margin:0}.seed-block .seed-priority-cell .item-picker>summary{height:62px;padding:4px 3px}.seed-block .seed-priority-cell .seed-short-name{font-size:9px;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.seed-block .seed-priority-cell>label{color:#b4cd9c;font-size:10px}.seed-block .seed-priority-cell .item-options{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:30;background:#0d1916;border:1px solid #527348;border-radius:10px;box-shadow:0 12px 28px #000b;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:6px;max-height:240px;overflow-y:auto}.seed-block .seed-priority-cell .item-options button{min-width:0;min-height:56px;padding:5px 3px;border-radius:7px;border-color:#2b3f33;background:#14241d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:9px;line-height:1.15;text-align:center;overflow-wrap:anywhere}.seed-block .seed-priority-cell .item-options button:hover{border-color:#7c9c6e;background:#1e3529}.seed-block .seed-priority-cell .item-options button img{width:24px;height:24px}
+      .info-banner{border:1px solid #4a6045;background:#233523;border-radius:8px;padding:8px 10px!important;color:#d9e7cc!important;margin:8px 0!important;font-size:10px!important;line-height:1.5}#power-skills-list label{background:#101e1a;padding:10px 6px;min-height:48px;align-items:center}#power-skills-list label:has(input:checked){background:#253922;border-color:#638350}
+      #group-priorities>div>span{width:21px!important;height:23px;display:grid;place-items:center;border:1px solid #34483b;border-radius:6px;background:#101e1a}#group-priorities .toggles{gap:7px}#group-priorities label{min-height:35px}#apply-map-view{min-height:36px;background:#2c422c;color:#dff2d0;border-color:#5f7f51}
+      .priority-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0;color:var(--muted);font-size:11px}
+      .priority-tools button{font-size:10px;padding:5px 8px;min-height:30px}
+      #group-priorities{max-height:min(320px,45vh);overflow-y:auto;overscroll-behavior:contain;padding-right:4px;scrollbar-width:thin}
+      #group-priorities .priority-row{display:flex;align-items:center;min-height:42px;border-bottom:1px solid var(--line)}
+      #group-priorities .priority-row[hidden]{display:none}
+      #group-priorities .priority-row label{border:0;background:transparent;min-height:36px;font-size:12px}
+      #group-priorities .priority-row select{width:48px;flex:none;margin:0;padding:5px;min-height:34px}
+      #group-priorities .priority-off{opacity:.6}
+      .brand-icon{overflow:hidden;flex:none}.brand-icon img{width:30px;height:30px;object-fit:cover;object-position:center top;image-rendering:pixelated;pointer-events:none}
+      .flower-choices{display:grid;grid-template-columns:1fr 1fr;gap:6px;position:relative;margin:8px 0}
+      .flower-choices>.field-card{min-width:0;margin:0;padding:7px}
+      .flower-choices .item-picker{position:static;margin-bottom:0}
+      .flower-choices summary{min-height:90px;display:flex;align-items:center;justify-content:center;text-align:center;padding:5px}
+      .flower-choices .item-current{display:flex;flex-direction:column;gap:5px;font-size:11px;overflow-wrap:anywhere}
+      .flower-choices .item-options{position:absolute;left:0;right:0;z-index:30;background:#0d1916;border:1px solid #527348;border-radius:10px;box-shadow:0 12px 28px #000b;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:6px;max-height:240px;overflow-y:auto}
+      .flower-choices .item-options button{flex-direction:column;justify-content:center;text-align:center;min-width:0;font-size:9px;line-height:1.15;min-height:58px;padding:5px 3px;gap:3px;border-radius:7px;border-color:#2b3f33;background:#14241d;overflow-wrap:anywhere}
+      .flower-choices .item-options button:hover{border-color:#7c9c6e;background:#1e3529}
+      .feature-switch{display:flex!important;align-items:center;justify-content:space-between;gap:10px;background:#101e1a;border:1px solid #4a2a2a;border-radius:9px;padding:8px 10px;margin:6px 0 8px!important;cursor:pointer;font-size:11px;font-weight:600;color:#fca5a5;transition:border-color .15s,background .15s,color .15s}
+      .feature-switch:has(input:checked){border-color:#2d6a3e;background:#142b1d;color:#bbf7d0}
+      .feature-switch>input[type=checkbox]{appearance:none;width:36px;height:20px;border-radius:12px;background:#991b1b;border:1px solid #ef4444;position:relative;flex:none;cursor:pointer;margin:0;transition:background .15s,border-color .15s}
+      .feature-switch>input[type=checkbox]::after{content:'';position:absolute;width:14px;height:14px;left:2px;top:2px;border-radius:50%;background:#fee2e2;transition:left .15s,background .15s}
+      .feature-switch>input[type=checkbox]:checked{background:#16a34a;border-color:#22c55e}
+      .feature-switch>input[type=checkbox]:checked::after{left:18px;background:#fff}
+      #group-priorities .priority-row input[type=checkbox]{appearance:none;width:30px;height:18px;border-radius:12px;background:#991b1b;border:1px solid #ef4444;position:relative;flex:none;margin:0;cursor:pointer;transition:background .15s,border-color .15s}
+      #group-priorities .priority-row input[type=checkbox]::after{content:'';position:absolute;width:12px;height:12px;left:2px;top:2px;border-radius:50%;background:#fee2e2;transition:left .15s}
+      #group-priorities .priority-row input[type=checkbox]:checked{background:#16a34a;border-color:#22c55e}
+      #group-priorities .priority-row input[type=checkbox]:checked::after{left:14px;background:#fff}
+      .social-limit-card{display:flex!important;align-items:center;justify-content:space-between;gap:10px;margin:6px 0}
+      .social-limit-card input{width:84px;flex:none;margin-top:0;min-height:30px;font-size:12px;text-align:center;font-variant-numeric:tabular-nums}
+      .social-list-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+      .social-list-head span{font-size:10px;font-weight:700;letter-spacing:.6px;color:#b4cd9c;text-transform:uppercase}
+      #social-add-farm{padding:4px 8px;min-height:26px;font-size:10px;background:#1e3528;border-color:#4b6b4d;color:#d9f2c7}
+      .social-farm-row{display:flex;align-items:center;gap:6px;margin:5px 0}
+      .social-farm-row input{flex:1;min-width:0;margin-top:0;min-height:30px;font-size:11px;font-variant-numeric:tabular-nums}
+      .social-farm-row button{flex:none;width:30px;height:30px;min-height:30px;padding:0;color:#fca5a5;background:#2d1d1d;border-color:#5a3333;font-size:14px;line-height:1}
+      .social-farm-row button:hover{background:#452626;border-color:#ef4444}
+      #social-again{width:100%;margin-top:6px;min-height:34px;background:#243827;border-color:#527348;color:#dff2d0;font-weight:600}
+      .salt-mode-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+      .salt-toggle{display:flex;align-items:flex-start;gap:6px;margin:0!important;padding:7px!important;border:1px solid #456947;border-radius:8px;background:#13281d;line-height:1.15}
+      .salt-toggle input{margin:2px 0 0!important;flex:none}.salt-toggle b{display:block;font-size:11px}.salt-toggle small{display:block;color:var(--muted);font-size:9px;margin-top:3px}
+      .salt-plan-heading{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:11px}.salt-plan-heading span{font-size:9px;color:var(--muted)}
+      .seed-priority-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;position:relative;margin:5px 0}
+      .seed-priority-cell{min-width:0}.seed-priority-cell>label{text-align:center;margin:0 0 3px}
+      .seed-priority-cell .item-picker{position:static;margin:0}
+      .seed-priority-cell .item-picker>summary{display:flex;justify-content:center;align-items:center;box-sizing:border-box;height:59px;padding:5px 3px;list-style:none;border-radius:6px;background:#102019}
+      .seed-priority-cell .item-picker>summary::marker{content:""}.seed-priority-cell .item-picker>summary::-webkit-details-marker{display:none}
+      .seed-priority-cell .item-picker>summary:hover{background:#263d2b}.seed-priority-cell .item-picker[open]>summary{background:#2b432b;outline:1px solid #b4e181}
+      .seed-priority-cell .item-current{display:flex;flex-direction:column;justify-content:center;gap:3px;width:100%;min-width:0;font-size:10px;line-height:13px;overflow-wrap:normal}
+      .seed-priority-cell .item-current img,.seed-priority-cell .item-current .item-no-icon{width:24px;height:24px;flex:none}
+      .seed-priority-cell .item-current img{object-fit:contain;image-rendering:pixelated}
+      .seed-priority-cell .item-current .item-no-icon{display:flex;align-items:center;justify-content:center;font-size:20px}
+      .seed-priority-cell .seed-short-name{display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+      .seed-count{display:inline-block;border-radius:4px;padding:1px 5px;background:#263d2b;color:#cbe7b3;font-size:10px;line-height:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+      .seed-count.empty{color:#e6b1a5;background:#412b27}
+      .item-options .seed-count,.fertilizer-picker .item-current .seed-count{margin-left:auto}.fertilizer-picker .item-current{width:100%}
+      .seed-block .seed-priority-cell .item-picker>summary{height:80px}
+      .seed-priority-cell .item-options{position:absolute;left:0;right:0;top:100%;z-index:20;background:#102019;max-height:200px;overflow-y:auto;border:1px solid #64748b;padding:6px}
+      #flower-plan,[id$="-plan-grid"]{position:relative}
+      .flower-target-picker,[id$="-plan-grid"] .item-picker{margin:0}
+      .flower-target-picker>summary,[id$="-plan-grid"] .item-picker>summary{padding:4px 3px;height:62px;box-sizing:border-box}
+      [id$="-plan-grid"] .item-picker>summary{font-size:9px;line-height:1.15;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden}
+      .flower-target-picker .item-current{display:flex;flex-direction:column;gap:3px;text-align:center;font-size:9px;line-height:1.15;width:100%}
+      .flower-target-picker .item-current>span:first-child,.flower-target-picker .item-options button>span:first-child{font-size:20px}
+      .flower-target-picker .item-current>span:last-child{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      [id$="-plan-grid"] .item-current{display:flex;flex-direction:column;gap:3px;align-items:center;width:100%;overflow-wrap:anywhere}
+      .flower-target-picker img,.salt-fish-picker img,[id$="-plan-grid"] .item-picker img,.salt-fish-picker .item-options button img{width:24px;height:24px;object-fit:contain;image-rendering:pixelated;flex-shrink:0}
+      .flower-target-picker .item-options,.salt-fish-picker .item-options,[id$="-plan-grid"] .item-options{position:absolute;left:0;right:0;z-index:30;background:#0d1916;border:1px solid #527348;border-radius:10px;box-shadow:0 12px 28px #000b;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:6px;max-height:240px;overflow-y:auto}
+      .flower-target-picker .item-options{top:68px}[id$="-plan-grid"] .item-options{top:calc(100% + 4px)}
+      .flower-target-picker .item-options button,.salt-fish-picker .item-options button,[id$="-plan-grid"] .item-options button{min-width:0;min-height:56px;padding:5px 3px;border-radius:7px;border-color:#2b3f33;background:#14241d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:9px;line-height:1.15;text-align:center;overflow-wrap:anywhere}
+      .flower-target-picker .item-options button:hover,.salt-fish-picker .item-options button:hover,[id$="-plan-grid"] .item-options button:hover{border-color:#7c9c6e;background:#1e3529}
+      .pet-food-tools{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.pet-food-tools button{flex:1 1 0;min-width:48px;min-height:26px;font-size:10px;padding:4px 6px}
+      .pet-list{display:grid;gap:4px;margin-top:6px}
+      .pet-card{padding:6px 8px;border:1px solid #2b3f33;border-radius:7px;background:#111f19;font-size:10px;display:grid;gap:3px}
+      .pet-card-head{display:flex;justify-content:space-between;gap:6px;font-weight:700;color:#e3efd7}
+      .pet-card-meta{color:#9ab69c;font-size:9px}
+      .pet-card-reqs{display:flex;flex-wrap:wrap;gap:4px}
+      .pet-req-chip{padding:1px 5px;border-radius:4px;background:#1a2d23;border:1px solid #2e4537;font-size:9px;color:#cde0c0}
+      .pet-req-chip.fed{border-color:#537a49;background:#1f3520;color:#b8e6a3}
+      .pet-req-chip.missing{border-color:#7a5a3a;color:#f0c48d}
+      #pet-food-search,#priority-search{margin:6px 0;min-height:28px;font-size:11px;padding:4px 8px}
+      .pet-food-list{display:grid;grid-template-columns:1fr;gap:4px;max-height:220px;overflow-y:auto;padding-right:3px;scrollbar-width:thin}
+      .pet-food-list label{margin:0;padding:4px 6px;border:1px solid #2b3f33;border-radius:6px;background:#13231c;font-size:10px;min-height:28px;line-height:1.2;gap:6px}
+      .pet-food-list label:has(input:checked){border-color:#638350;background:#233720}
+      .pet-food-icon{width:18px;height:18px;object-fit:contain;image-rendering:pixelated;flex:none}
+      .pet-food-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .pet-food-tag{flex:none;font-size:8px;font-weight:700;padding:1px 4px;border-radius:4px;background:#23362a;color:#a9ca8f;letter-spacing:.3px}
+      @media(prefers-reduced-motion:no-preference){button{transition:background .12s,border-color .12s}}
+    </style>
+    <section>
+      <div id="drag-handle" title="Giữ và kéo để di chuyển bảng">
+        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYAAABw4pVUAAAAAXNSR0IArs4c6QAACCVJREFUeJztnFtoFFccxr9ttRoUikqzxWa95lKEpO5DaRpjYiGpIrOiQaVC6wWrGAiapgkpVvsihoZIGkWwKFJaWyi2tDa7D9oGtGkJeYskVKK5VTfddi0xFsQLFacPu2ecmT0zOzs7M2dme36wZObMzNkz55vv/M9lNgCHw+FwOBwOh8PhcDgc9+BjXQA9Lh7YKOodX3f8gqvLbwbX3VA6EWjkkjCuuZFToVIRAJYuW246j1wQhskNjIyMKPZ7muqyFoOwvKEDSN7XwoULcWdqCgAQWLQo67ydYAbLL4/H4yIAlLaeAgDc++aYVVmLAHyxWEwhihdg5hAiBsHv9yvOGTvZYjr/pEsAmVPmzJljOj8neYZ1AexAJmbGHQTWMBEkHo8r9tXusAK5KLFYzPL87YKVQ3Sf3GyaKzvycRLmTZaVsYOG10RhLghHiasEsetpHjvZ4png7ipBOC4SxGttvV24RhBOAiZTJ0Pt9dJ0STwex1B7PXUeSzbiVqDnJto1XnKfow65eGCjSKbXh9rr055vRUV6SQzAQYfI1zmWLluOifExQ9dlWqFeE0CNow5Ri0BcUtP5XVqBdpwbxI5zg4a+J5Nz3YbjQZ1UvBVrH7mIo4JoiaCebPw/4+h6iHq9fGJ8TOpt+f1+9DTVUUVbM2OFtH3l8bW030M73yvLu446ZN3xC76J8TGQj5x4PI6azu+cLI5hqkqC4vtVr4tfbquzfQqGyVMjiiLu37+PWCyGnqY6kbgESDhFq6f0b81uAIAgCCnHXlyQ6qzP3ymTtjN1SPX6nSIACJs240xXV8rxPY2NaNkjWF5/zASZjEbx8NEjEj9SlnPTiaLm3R0HFPtyMQDzgvx5c1LznBu/9Vhef8xecigIBDA6Okp2fZCJohfkZ/acxdqu71PS/5oSJJeoxVje0AEcv2C6rCvKCnFtcFRz30qYz2XJFqgUT5vWtAkAXGrcpHlMLYYVXBscxYqyQgD2igEwbLIAqJst6TDZ0Gu6jELe0yoqKsroOlZNFlOHFAQCmD1rljpZusl4PK7rlHQQMbIZ5+xpbMwoPVuYOoQwGY3i5q1bKaeRDdKsGXULETEphA8AKisrzRUWQEXNXqksfT2nba0zpm8uEgoCAYUg/3zV8dqzz/kwd0szgETF+v3+jNxi9eh/SdEyAEBfj6XZpuAKhwBAdXFQBIDy/Dys/uAgZvacBQBJlEzf3ZK7A8jOIVUlQfFV/2wAQG0wUQ67Rv7Me1lINE3izzcGpIRfPm6Txhvkfd9snngzL+KRtZtToVJxW/Fj1Ab9KHz+nukyGIWlICJ0XpgTBCFFFCAhDE0cki4/Nj09bdlUB5nqoU37WAmrGKJZUf23H6A8Pw+tlRVo/7UPEUBqvjJhenqa/BWT26abGPos9ZDZ7HRx3CEiLYAkkTdbBLlTCEPt9VSXHNzVoPm94XBYJB8j5bTbCVo46hA9MfQgk4lkqqVgb1vKOZnECbkooVBI4Rz5EkHOC0IjEolQZ2+1WLVqFSKRiNQkESHO7NwunTM8PEy9NhwOIxQKKdKM/KbRSWEca7Jo7ohEIrrXRJvnSx8AKCxMzCcJgqApolazRRMD0K5sebo6htSHh2wbLjBziFoM+X7/7QcAgNVrvgAACEII0eb5CBy7k5IPGTSSa8wwMT6mqHS1SG0Xb4JUVe/1Ae+P1I3GDkEQ8MqV7Qgcm0a0eR5+6HoPSxo/QbR5XjJNKcrikUSw95eUpnQI5AJruUNOumaJDAx7rxu5E/MwcYheU/V292Kge7G035JMK+9/OZFQWQEA2NDeARQlusMP7/qBu6PYvX4LgKe9NUEQ0jaLbsN2QfTcIX9ySeW1dB5B7e8nAAA/LdmPjqbDAJDSJPXvakDbZyeloD48PIwf978AILWjcPjQIR/5WbTRbi/wNFZUlQQd+zmD4w7Re2IFQUB1cRC1yYolYpTn51HP725twYb2DnS3JmaBa9+aK12nFfTV3VzyDwvU2Bm49bBVEKPuIFQXBwEAb574W0rTEoPGR1/fyzi4s6p4LZiPQ/Qoz89LW8H9sm5ueX6edE11cVCKJV75Lw6Aw4KQ5krPHQS5M4y4JJtubzp6rw/47O5dEVztEEKmlW3EWW7FVkHUb4dMJvv6p8NDvlAoJMUXPXfQ9mnQBKguDqKl84jxArsANyxQcWQ4JojWSJh0bQk0d6QN7Mk1FCP5ux3bBDHzn+G00BNFTwwvwjSoZ/L0aomiJYZXA7vjgpCBGE2MdE+6WSdUFa0Ue0euumoAqAUP6i7DUUH0pilyKQ5kgyOCsFib9iqOOYS7wxi2CcJdYQ5HHOK2KW43Y6sgxCVWDhJzHdsdQhOlqmiltM3jhxJHe1lay6V24UWxmU8ucpTYJggtkPPgnh5bHcIFyBzbJxf5gDAzPLGmLkc9pZ5ronpmtrf/9gPq+oYX1zz0YOoQI6t98gqXr2nIxzK5tGroWoeoHaFeYFLv54pTmAuirnha06S12peLojAXhKAVI9ItveqJ4kWBXCMIDaPr4DRRvCgGwECQo1vLxLXBJ2nP88pLCVbj+E0f3VqWMsF4aUD5XJgVY/PKBVLeweKXUo5/eH7Q9SK7YmC4NvgEAzf+AAB8e3XK9ZVmJ0xuvq+vTwSAy137pDSrBNFyiRfcATByiFwIwDoxaLzR+Gli43yF1VnbAhNBSCVd7toniWEXavHdjuOCHN1aJtIqya7Y4TWHONquqntYcndYJYheT8sLccSxAsorioYdgtj5PRwOh8PhcDgcDsc0/wG9E6WpZ+cfFQAAAABJRU5ErkJggg==" alt="Farmer" draggable="false"></span><div><span class="brand-title">Auto Farmer</span><span class="brand-caption">Sunflower Land</span></div></div><span id="run-state">Đang tắt</span>
+        <button id="minimize-btn" title="Thu nhỏ / Mở rộng" aria-label="Thu nhỏ bảng" aria-expanded="true">−</button>
+      </div>
+      <div id="panel-controls">
+        <div class="actions"><button id="start">▶ Bật</button><button id="stop">■ Tắt</button></div>
+        <nav class="panel-nav" aria-label="Nhóm cài đặt Auto Farmer"></nav>
+      </div>
+      <div id="panel-content">
+        <details id="crop-settings" class="section-group panel-card" data-tab="farm"><summary>🌱 Hoa màu · Hạt giống & phân bón</summary>
+          <small id="crop-season" class="info-banner">Đang đọc mùa trong game…</small>
+          <label hidden>Chọn hạt giống Crop:
+            <select id="crop-seed">
+              <option value="Sunflower Seed">Sunflower Seed</option>
+              <option value="Potato Seed">Potato Seed</option>
+              <option value="Pumpkin Seed">Pumpkin Seed</option>
+              <option value="Carrot Seed">Carrot Seed</option>
+              <option value="Cabbage Seed">Cabbage Seed</option>
+              <option value="Beetroot Seed">Beetroot Seed</option>
+              <option value="Cauliflower Seed">Cauliflower Seed</option>
+              <option value="Parsnip Seed">Parsnip Seed</option>
+              <option value="Eggplant Seed">Eggplant Seed</option>
+              <option value="Corn Seed">Corn Seed</option>
+              <option value="Radish Seed">Radish Seed</option>
+              <option value="Wheat Seed">Wheat Seed</option>
+              <option value="Soybean Seed">Soybean Seed</option>
+              <option value="Rice Seed">Rice Seed</option>
+            </select>
+          </label>
+          <label>Hạt Crop dự phòng (khi hết hạt chính):
+            <select id="crop-backup-seed"><option value="none">Không dùng</option></select>
+          </label>
+          <label>Phân bón Crop:
+            <select id="crop-fertilizer">
+              <option value="none">Không dùng</option>
+              <option value="Sprout Mix">Sprout Mix</option>
+              <option value="Rapid Root">Rapid Root</option>
+              <option value="Sproutroot Surprise">Sproutroot Surprise</option>
+            </select>
+          </label>
+          <small>Ưu tiên hạt 1 → 4. Chỉ bón cây đúng loại đã chọn.</small>
+          <label><input id="buy-seed-crop" type="checkbox"> Mua tất cả hạt Crop đang bán</label>
+        </details>
+        <details id="fruit-settings" class="section-group panel-card" data-tab="farm"><summary>🍎 Trái cây · Cây giống & phân bón</summary>
+          <label>Chọn cây giống Fruit:
+            <select id="fruit-seed">
+              <option value="Apple Seed">Apple Seed</option>
+              <option value="Orange Seed">Orange Seed</option>
+              <option value="Blueberry Seed">Blueberry Seed</option>
+              <option value="Banana Plant">Banana Plant</option>
+              <option value="Lemon Seed">Lemon Seed</option>
+              <option value="Tomato Seed">Tomato Seed</option>
+              <option value="Celestine Seed">Celestine Seed · Full Moon</option>
+              <option value="Lunara Seed">Lunara Seed · Full Moon</option>
+              <option value="Duskberry Seed">Duskberry Seed · Full Moon</option>
+            </select>
+          </label>
+          <label>Hạt Fruit dự phòng (khi hết hạt chính):
+            <select id="fruit-backup-seed"><option value="none">Không dùng</option></select>
+          </label>
+          <label>Phân bón Fruit:
+            <select id="fruit-fertilizer">
+              <option value="none">Không dùng</option>
+              <option value="Fruitful Blend">Fruitful Blend</option>
+              <option value="Turbofruit Mix">Turbofruit Mix</option>
+            </select>
+          </label>
+          <small>Thu → chặt gốc → trồng lại. Không bón ô trống.</small>
+          <label><input id="buy-seed-fruit" type="checkbox"> Mua tất cả hạt Fruit đang bán</label>
+        </details>
+        <details id="seed-buy-settings" class="panel-card" data-tab="farm"><summary>🌸 Hoa · Thu hoạch, trồng & hạt giống</summary>
+          <label><input id="auto-harvest-flower" type="checkbox"> Tự thu hoạch hoa sẵn sàng</label>
+          <label><input id="auto-plant-flower" type="checkbox"> Tự trồng hoa trên luống trống</label>
+          <small id="flower-season">Đang đọc mùa trong game…</small>
+          <label class="field-card">Cách trồng:<select id="flower-mode"><option value="best">Best recipe · SFL World</option><option value="manual">Thông thường · Chọn hạt và nguyên liệu</option></select></label>
+          <div id="flower-plan" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0">
+            ${[1,2,3,4].map(rank => `<select id="flower-target-${rank}" aria-label="Hoa mục tiêu ${rank}" style="width:100%;min-width:0;font-size:10px"><option value="none">Hoa ${rank}</option>${Object.keys(FLOWER_RECIPES).map(name => `<option value="${name}">${name}</option>`).join("")}</select>`).join("")}
+            ${[1,2,3,4].map(rank => `<input id="flower-quantity-${rank}" aria-label="Số lượng hoa ${rank}" type="number" min="0" max="9999" step="1" placeholder="Số lượng" style="width:100%;min-width:0;box-sizing:border-box">`).join("")}
+          </div>
+          <small>Trồng theo thứ tự 1 → 4. Để trống hoặc 0: bỏ qua. Số lượng giảm sau mỗi lần trồng bước cuối được xác nhận; không tính hoa trung gian.</small>
+          <small id="flower-recipe-status">Chọn hoa mục tiêu để tự đi theo công thức. Công thức không bảo đảm kết quả lai.</small>
+          <label class="field-card">Hạt hoa:<select id="flower-seed" disabled><option value="">Đang đọc mùa…</option></select></label>
+          <label class="field-card">Nguyên liệu lai:<select id="flower-crossbreed"><option value="none">Chọn nguyên liệu</option>${Object.entries({ ...FLOWER_BREEDS[0], ...FLOWER_BREEDS[1] }).map(([name, amount]) => `<option value="${name}">${name} · ${amount}/luống</option>`).join("")}</select></label>
+          <small id="flower-plant-status" role="status">Mỗi luống dùng 1 hạt và nguyên liệu lai đã chọn.</small>
+          <label><input id="buy-seed-flower" type="checkbox"> Mua tất cả hạt Flower đang bán</label>
+          <small>Thu hoa sẵn sàng trước, sau đó trồng lại nếu đã bật. Trồng đúng mùa, chờ khi thiếu nguyên liệu. Bật/tắt cả nhóm Hoa và đổi vị trí trong Thứ tự ưu tiên.</small>
+        </details>
+        <details id="speed-settings" class="section-group panel-card" data-tab="farm" open><summary>⏱️ Tốc độ trồng, bón & thu hoạch</summary>
+          <div class="fields">
+          <label>Bón phân (ms)
+            <input id="fertilizer-interval" type="number" min="100" max="60000" step="50" value="300">
+          </label>
+          <label>Thu Crop / Fruit (ms)
+            <input id="harvest-interval" type="number" min="100" max="60000" step="50" value="1500">
+          </label>
+          <label>Trồng Crop/Fruit (ms)
+            <input id="grow-interval" type="number" min="100" max="60000" step="50" value="1500">
+          </label>
+          </div>
+          <small>Số nhỏ hơn = nhanh hơn. Áp dụng ngay khi đang chạy; vẫn chờ game xác nhận thao tác.</small>
+          <label><input id="auto-next-seed" type="checkbox" checked> Dùng hạt theo thứ tự 1 → 2 → 3 → 4 (tắt: chỉ dùng ô 1)</label>
+        </details>
+        <details id="wood-settings" class="section-group panel-card" data-tab="mining"><summary>🌳 Chặt cây & mua rìu</summary>
+          <div class="fields">
+          <label>Click mỗi lượt:
+            <input id="mining-clicks" type="number" min="1" max="30" step="1" value="3">
+          </label>
+          <label>Khoảng nghỉ (ms):
+            <input id="mining-interval" type="text" inputmode="numeric" autocomplete="off" value="300">
+          </label>
+          </div>
+          <small id="mining-rate" class="info-banner"></small>
+          <label><input id="auto-axe-restock" type="checkbox"> Restock Workbench · 10 gem khi hết rìu</label>
+          <label><input id="auto-buy-axe" type="checkbox"> Tự mua rìu khi hết</label>
+          <label class="field-card">Số rìu mua mỗi lần hết (hoặc max):<input id="axe-buy-amount" type="text" min="1" max="1000" value="10" placeholder="10, 350 hoặc max"></label>
+          <small>350 hoặc max: dùng nút Craft lớn bên dưới Craft 10. Số khác: dùng Craft 1/Craft 10.</small>
+          <small>Mua rìu theo số lượng đã nhập. Dừng sớm nếu hết hàng hoặc thiếu xu. Restock bằng gem là tùy chọn riêng.</small>
+        </details>
+        <details id="stone-settings" class="section-group panel-card" data-tab="mining"><summary>🪨 Đào đá & mua cuốc</summary>
+          <div class="fields">
+            <label>Click mỗi lượt:<input id="stone-clicks" type="number" min="1" max="30" step="1" value="3"></label>
+            <label>Nghỉ mỗi lượt (ms):<input id="stone-interval" type="number" min="10" max="60000" step="10" value="300"></label>
+          </div>
+          <small id="stone-rate" class="info-banner"></small>
+          <label><input id="auto-buy-pickaxe" type="checkbox"> Tự mua cuốc đào đá khi hết</label>
+          <label class="field-card">Số cuốc mua mỗi lần hết (hoặc max):<input id="pickaxe-buy-amount" type="text" min="1" max="1000" value="10" placeholder="10, 350 hoặc max"></label>
+          <small>350 hoặc max: dùng nút Craft lớn bên dưới Craft 10. Số khác: dùng Craft 1/Craft 10.</small>
+          <small>Mua Pickaxe theo số lượng đã nhập bằng xu và gỗ. Dừng sớm nếu hết hàng hoặc thiếu nguyên liệu.</small>
+        </details>
+        <details id="salt-node-settings" class="section-group panel-card" data-tab="mining"><summary>🧹 Cào muối · Salt Nodes</summary>
+          <label class="feature-switch"><span>Tự cào muối ở Salt Nodes</span><input id="auto-salt-node" type="checkbox"></label>
+          <label><input id="auto-buy-salt-rake" type="checkbox"> Tự mua Salt Rake khi hết</label>
+          <label class="field-card">Số Salt Rake mua mỗi lần hết (hoặc max):<input id="salt-rake-buy-amount" type="text" min="1" max="1000" value="10" placeholder="10, 350 hoặc max"></label>
+          <small>Cào Salt Nodes ven biển khi có lượt sẵn sàng; tự mua Salt Rake tại Workbench khi hết.</small>
+          <p id="salt-node-status" class="info-banner" role="status">Salt Nodes: đang đọc dữ liệu…</p>
+        </details>
+        <details id="hen-settings" class="panel-card" data-tab="care"><summary>🐔 Hen House · Chăm sóc gà</summary>
+          <label><input id="auto-hen" type="checkbox"> Tự vào Hen House</label>
+          <div class="hen-schedule"><span class="hen-eyebrow">◷ LỊCH CHĂM GÀ</span><small id="hen-timing-status">Đang chờ đọc lịch chăm gà.</small></div>
+          <div class="hen-block">
+            <label class="hen-option"><span class="hen-option-icon" aria-hidden="true">♡</span><span class="hen-option-copy"><b>Animal Tools</b><small>Chăm đúng lúc gà yêu cầu</small></span><input id="hen-care" type="checkbox" checked></label>
+            <p class="hen-note">Tối đa 2 lần mỗi giấc ngủ · Khoảng nghỉ ở cuối mục này.</p>
+          </div>
+          <div class="hen-block">
+            <label class="hen-option"><span class="hen-option-icon" aria-hidden="true">♧</span><span class="hen-option-copy"><b>Cho gà ăn</b><small>Theo loại thức ăn gà yêu cầu</small></span><input id="hen-feed" type="checkbox" checked></label>
+            <div class="hen-food-grid" role="group" aria-label="Thức ăn cho phép sử dụng">
+              <label class="hen-food"><input id="hen-food-kernel" type="checkbox" checked><span class="hen-food-icon" aria-hidden="true">🌽</span><span><b>Kernel Blend</b><small>Ngô</small></span></label>
+              <label class="hen-food"><input id="hen-food-hay" type="checkbox" checked><span class="hen-food-icon" aria-hidden="true">🌾</span><span><b>Hay</b><small>Lúa mì</small></span></label>
+              <label class="hen-food"><input id="hen-food-barley" type="checkbox" checked><span class="hen-food-icon" aria-hidden="true">🌱</span><span><b>NutriBarley</b><small>Lúa mạch</small></span></label>
+              <label class="hen-food"><input id="hen-food-mixed" type="checkbox" checked><span class="hen-food-icon" aria-hidden="true">🥣</span><span><b>Mixed Grain</b><small>Hỗn hợp</small></span></label>
+            </div>
+            <p class="hen-note">Chỉ dùng loại đã tích. Nếu thiếu, tự làm vừa đủ phần ăn từ crop trong kho rồi cho gà ăn.</p>
+          </div>
+          <div class="hen-block"><label class="hen-option"><span class="hen-option-icon" aria-hidden="true">🥚</span><span class="hen-option-copy"><b>Thu sản phẩm</b><small>Tự thu khi gà sẵn sàng</small></span><input id="hen-collect" type="checkbox" checked></label></div>
+          <div class="hen-block"><label class="hen-option"><span class="hen-option-icon" aria-hidden="true">💊</span><span class="hen-option-copy"><b>Chữa gà ốm</b><small>Dùng Barn Delight khi có trong kho</small></span><input id="hen-cure" type="checkbox"></label></div>
+          <div class="fields">
+            <label style="grid-column:1/-1">Chăm sóc gà (ms)<input id="hen-interval" type="number" min="100" max="60000" step="50" value="100"><small>Animal Tools · Cho ăn · Thu trứng</small></label>
+          </div>
+        </details>
+        <details id="pet-settings" class="panel-card" data-tab="care"><summary>🐾 Pet House · Thú cưng</summary>
+          <label><input id="auto-pet" type="checkbox"> Tự chăm sóc Pet House</label>
+          <label><input id="pet-wake" type="checkbox" checked> Đánh thức / vuốt pet</label>
+          <label><input id="pet-feed" type="checkbox" checked> Cho pet ăn food</label>
+          <label><input id="pet-auto-cook" type="checkbox"> Tự nấu món thiếu</label>
+          <label class="field-card"><span>Thứ tự ưu tiên món</span><select id="pet-feed-order"><option value="default">Mặc định (theo game)</option><option value="easy">Easy trước (tiết kiệm)</option><option value="hard">Hard trước (nhiều XP/Energy)</option></select></label>
+          <label class="field-card"><span>Giữ tồn kho tối thiểu (món đã tích)</span><input id="pet-keep-stock" type="number" min="0" max="99" step="1" value="1"></label>
+          <details id="pet-food-picker" class="field-card">
+            <summary id="pet-food-summary" style="cursor:pointer;font-weight:600;color:#d9e7cc">Món được phép cho ăn (0/${PET_ALL_FOODS.length})</summary>
+            <input id="pet-food-search" type="text" data-ui-only="true" placeholder="Tìm món, bếp hoặc độ khó (easy, medium, hard)...">
+            <div class="pet-food-tools"><button id="pet-food-all" type="button">Chọn hết</button><button id="pet-food-none" type="button">Bỏ hết</button><button type="button" data-pet-diff="easy">+Easy</button><button type="button" data-pet-diff="medium">+Med</button><button type="button" data-pet-diff="hard">+Hard</button></div>
+            <div class="pet-food-list">${PET_ALL_FOODS.map(food => { const [tag, bName] = petFoodTag(food); const diff = PET_REQUESTS.easy.includes(food) ? "easy" : PET_REQUESTS.medium.includes(food) ? "medium" : "hard"; const icon = cookingIcon(food); return `<label title="${food} (${bName} · ${diff})" data-diff="${diff}" data-search="${(food + " " + bName + " " + tag + " " + diff).toLowerCase()}"><input id="${PET_FOOD_ID(food)}" type="checkbox" data-pet-food="${food}">${icon ? `<img class="pet-food-icon" src="${icon}" alt="" loading="lazy">` : ""}<span class="pet-food-name">${food}</span><span class="seed-count" data-seed-count="${food}">…</span><span class="pet-food-tag">${tag}</span></label>`; }).join("")}</div>
+          </details>
+          <small>Chỉ cho ăn &amp; tự nấu các món đã tích. Nếu bật Tự nấu món thiếu, tự mở Fire Pit / Kitchen / Deli / Smoothie Shack khi đủ nguyên liệu.</small>
+          <p id="pet-status" class="info-banner" role="status">Pet House: chưa chạy.</p>
+          <div id="pet-list" class="pet-list" hidden></div>
+        </details>
+        <details id="honey-settings" class="panel-card" data-tab="care"><summary>🍯 Thu mật ong</summary>
+          <label><input id="auto-honey" type="checkbox" checked> Tự thu mật ong khi tổ đầy</label>
+        </details>
+        <details id="composter-settings" class="panel-card" data-tab="care"><summary>♻️ Ủ phân · Composter</summary>
+          <label><input id="compost-bin" type="checkbox" checked> Compost Bin</label>
+          <label><input id="compost-turbo" type="checkbox" checked> Turbo Composter</label>
+          <label><input id="compost-premium" type="checkbox" checked> Premium Composter</label>
+          <small>Collect → Compost. Không dùng Add Eggs. Nút chưa sẵn sàng sẽ thử lại sau.</small>
+        </details>
+        ${Object.entries(COOKING_BUILDINGS).map(([kind, name]) => `<details id="${kind}-settings" class="panel-card" data-tab="cooking"><summary>${{ firepit: "🔥", kitchen: "🍳", bakery: "🧁", deli: "🥪", smoothie: "🥤", fishmarket: "🐟" }[kind] || "🍲"} ${name} · Nấu ăn</summary>
+          <label><input id="auto-${kind}" type="checkbox"> Tự nấu & thu món tại ${name}</label>
+          <div class="field-card">
+            <span class="block-caption">CHỌN MÓN & SỐ LƯỢT · Ô 1 → 4</span>
+            <div id="${kind}-plan-grid" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0">
+              ${[1,2,3,4].map(rank => `<select id="${kind}-food-${rank}" data-food="true" data-kind="${kind}" aria-label="${name} món ${rank}" style="width:100%;min-width:0;font-size:10px"><option value="none">Món ${rank}</option>${COOKING_FOODS[kind].map(food => `<option value="${food}">${food}</option>`).join("")}</select>`).join("")}
+              ${[1,2,3,4].map(rank => `<input id="${kind}-amount-${rank}" aria-label="Số lượng ${name} ${rank}" type="number" min="0" max="1000" step="1" placeholder="SL ${rank}" style="width:100%;min-width:0;box-sizing:border-box">`).join("")}
+            </div>
+          </div>
+          <small>Chạy ô 1 → 4. Để trống hoặc 0: bỏ qua. Xong 1 lượt tự trừ 1; thiếu nguyên liệu sẽ không bấm mở bếp.</small>
+          <small id="${kind}-status" role="status">Chưa có đợt nấu. Tiến độ được lưu khi tải lại trang.</small>
+        </details>`).join("")}
+        <details id="salt-settings" class="panel-card" data-tab="cooking"><summary>🧂 Aging Shed · Muối & cá</summary>
+          <label class="feature-switch"><span>Bật Aging Shed (Muối cá & Refined Salt)</span><input id="auto-salt" type="checkbox"></label>
+          <div class="salt-mode-row">
+            <label class="salt-toggle"><input id="auto-salt-fish" type="checkbox" checked><span><b>Muối cá</b><small>Tự chọn và nhận mẻ xong</small></span></label>
+            <label class="salt-toggle"><input id="auto-refined-salt" type="checkbox" checked><span><b>Refined Salt</b><small>Làm khi không có cá</small></span></label>
+          </div>
+          <div class="salt-plan-heading"><b>Cá ưu tiên</b><span>Ô 1 → 4</span></div>
+          <div id="fish-salt-plan" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0">
+            ${[1,2,3,4].map(rank => `<select id="salt-fish-${rank}" aria-label="Cá muối ${rank}" style="width:100%;min-width:0;font-size:10px"><option value="none">Cá ${rank}</option>${SALT_FISH_NAMES.map(name => `<option value="${name}">${name}</option>`).join("")}</select>`).join("")}
+            ${[1,2,3,4].map(rank => `<input id="salt-fish-amount-${rank}" aria-label="Số lượng cá ${rank}" type="number" min="0" max="9999" step="1" placeholder="Số lượng" style="width:100%;min-width:0;box-sizing:border-box">`).join("")}
+          </div>
+          <small>Thu mẻ đã xong, ưu tiên muối cá theo ô 1 → 4; khi không có cá được chọn thì làm Refined Salt. Không thao tác khi mẻ đang chờ.</small>
+        </details>
+        <details id="social-settings" class="section-group panel-card" data-tab="social" open><summary>🤝 Help farm</summary>
+          <label><input id="social-help" type="checkbox"> Tự giúp farm (dọn rác, dự án, pet)</label>
+          <label><input id="social-cheer" type="checkbox"> Tự gửi Cheers</label>
+          <label class="field-card social-limit-card"><span>Số farm tối đa mỗi đợt</span><input id="social-limit" type="number" min="1" max="100" value="5"></label>
+          <div class="field-card">
+            <div class="social-list-head"><span>Danh sách Farm ID</span><button id="social-add-farm" type="button">＋ Thêm farm</button></div>
+            <textarea id="social-farms" hidden></textarea>
+            <div id="social-farm-rows"></div>
+          </div>
+          <small>Tự chạy một đợt mỗi ngày khi bật. Dùng lượt giúp và Cheers đang có, không mua thêm. Xong sẽ về farm nhà.</small>
+          <button id="social-again" type="button">↻ Chạy lại danh sách</button>
+          <p id="social-status" class="info-banner" role="status">Bạn bè: chưa chạy.</p>
+        </details>
+        <details id="priority-section" class="section-group panel-card" data-tab="settings"><summary>📋 Thứ tự ưu tiên</summary>
+          <small>Chạy từ trên xuống, bỏ qua nhóm chưa sẵn sàng. Đổi số để chuyển thẳng đến vị trí mong muốn.</small>
+          <input id="priority-search" type="text" data-ui-only="true" placeholder="Lọc nhanh nhóm...">
+          <div class="priority-tools"><span id="priority-count"></span><button id="priority-filter" type="button" aria-pressed="false">Chỉ hiện đang bật</button></div>
+          <div class="toggles" id="group-priorities" style="display:flex;flex-direction:column;gap:4px">
+            <label><input type="checkbox" data-kind="wood" checked> Gỗ</label>
+            <label><input type="checkbox" data-kind="stone"> Đá</label>
+            <label><input type="checkbox" data-kind="crop"> Crop · Hoa màu</label>
+            <label><input type="checkbox" data-kind="fruit" checked> Fruit · Trái cây</label>
+          </div>
+        </details>
+        <details id="power-settings" class="section-group panel-card" data-tab="settings"><summary>⚡ Kỹ năng · Power Skills</summary>
+          <label><input id="power" type="checkbox"> Tự dùng Power Skills khi có dấu ! trên nút ⚡</label>
+          <small>Chỉ dùng Instant Growth và Tree Blitz đã mở khóa · tích chọn skill được phép tự dùng:</small>
+          <div id="power-skills-list" role="group" aria-label="Power Skills"></div>
+          <p id="power-status" class="info-banner" role="status">Power Skills: đang tắt.</p>
+        </details>
+        <details id="map-view-settings" class="panel-card" data-tab="settings"><summary>🗺 Bản đồ · Zoom & căn giữa</summary>
+          <label class="field-card">Zoom bản đồ (%)<input id="map-zoom" type="number" min="50" max="100" step="5" value="75"></label>
+          <label><input id="auto-map-view" type="checkbox" checked> Tự áp dụng khi vào đảo</label>
+          <button id="apply-map-view" type="button">Áp dụng & căn giữa</button>
+          <small>50% thu nhỏ nhất · 100% bình thường. Tự lưu mức đã chọn.</small>
+        </details>
+        <details id="general-settings" class="section-group panel-card" data-tab="settings"><summary>⚙️ Tự động hóa & hướng dẫn</summary>
+          <label><input id="auto-continue-disaster" type="checkbox" checked> Tiếp tục sự kiện / chuyển mùa</label>
+          <label><input id="auto-close-dialog" type="checkbox" checked> Tự đóng hộp thoại (bấm ngoài / X)</label>
+          <label><input id="auto-solve-captcha" type="checkbox"> Tự động giải CAPTCHA (Rotate, Drag Crop &amp; Jigsaw)</label>
+          <label><input id="auto-reload" type="checkbox" checked> Làm mới lúc 07:00 mỗi ngày (UTC+7)</label>
+          <label><input id="auto-giant-fruit" type="checkbox" checked> Tự nhận & làm mới Big Orange / Apple / Banana bằng Coin</label>
+          <small>Kéo tiêu đề để di chuyển. Nhấn − để thu gọn, Esc để dừng. Tool tự chọn phân/hạt giống đã thiết lập và chờ game xác nhận trước khi thao tác.</small>
+          <small>Ctrl+Alt+F để khôi phục UI nếu bị ẩn hoặc lệch màn hình.</small>
+        </details>
+      </div>
+      <p id="status" role="status">Đang tắt.</p>
+    </section>`;
+  document.body.append(host);
+  function mountPanel() {
+    const parent = document.fullscreenElement || document.body || document.documentElement;
+    if (!parent) return;
+    if (host.parentElement !== parent) parent.append(host);
+  }
+  mountPanel();
+  // Keep panel interactions from bubbling into the game's map controls.
+  for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "wheel", "touchstart", "touchmove"])
+    host.addEventListener(type, event => event.stopPropagation(), { passive: true });
+  const cropSeedSelect = uiEl("crop-seed");
+  cropSeedSelect.replaceChildren(...[...new Set([...Object.values(CROP_SEASONS).flat(), "Crystal Leaf"])].map(name => {
+    const option = document.createElement("option");
+    option.value = option.textContent = `${name} Seed`;
+    return option;
+  }));
+
+  const settingsKey = "sfl-auto-farmer-settings-v1";
+  let savedSettings = {};
+  try {
+    const stored = JSON.parse(localStorage.getItem(settingsKey));
+    if (stored && typeof stored === "object" && !Array.isArray(stored)) savedSettings = stored;
+  } catch {}
+  const storedOrder = Array.isArray(savedSettings.kindOrder) ? savedSettings.kindOrder : [];
+  kinds.splice(0, kinds.length, ...new Set([...storedOrder.filter(kind =>
+    Object.prototype.hasOwnProperty.call(enabled, kind)), ...kinds]));
+  const priorityContainer = uiEl("group-priorities");
+  for (const [kind, id, text] of [["hen", "auto-hen", "Gà"], ["pet", "auto-pet", "Pet House"], ["honey", "auto-honey", "Mật ong"], ["salt", "auto-salt", "Aging Shed"], ["saltNode", "auto-salt-node", "Cào muối"], ["firepit", "auto-firepit", "Fire Pit"], ["kitchen", "auto-kitchen", "Kitchen"], ["bakery", "auto-bakery", "Bakery"], ["deli", "auto-deli", "Deli"], ["smoothie", "auto-smoothie", "Smoothie Shack"], ["fishmarket", "auto-fishmarket", "Fish Market"]]) {
+    const original = uiEl(`${id}`);
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.id = `priority-${kind}`;
+    input.checked = original.checked;
+    input.dataset.kind = kind;
+    const label = document.createElement("label");
+    label.append(input, document.createTextNode(` ${text}`));
+    priorityContainer.append(label);
+  }
+  const compostLabel = document.createElement("label");
+  compostLabel.innerHTML = '<input id="auto-compost" type="checkbox" data-kind="compost" checked> Composter';
+  priorityContainer.append(compostLabel);
+  const flowerLabel = document.createElement("label");
+  flowerLabel.innerHTML = '<input id="auto-flower" type="checkbox" data-kind="flower" checked> Hoa';
+  priorityContainer.append(flowerLabel);
+  const priorityNames = { wood: "Chặt cây", stone: "Đào đá", crop: "Hoa màu", fruit: "Trái cây", flower: "Hoa", hen: "Chăm gà", pet: "Pet House", honey: "Mật ong", compost: "Ủ phân", salt: "Aging Shed", saltNode: "Cào muối", firepit: "Fire Pit", kitchen: "Kitchen", bakery: "Bakery", deli: "Deli", smoothie: "Smoothie Shack", fishmarket: "Fish Market" };
+  let priorityOnlyEnabled = false;
+  const priorityRows = new Map();
+  for (const kind of kinds) {
+    const label = priorityContainer.querySelector(`input[data-kind="${kind}"]`).parentElement;
+    const row = document.createElement("div");
+    row.className = "priority-row";
+    const rank = document.createElement("span");
+    rank.style.cssText = "width:14px;text-align:center;color:#94a3b8;font-size:11px";
+    label.style.cssText = "flex:1;margin:0;min-width:0";
+    const input = label.querySelector("input");
+    label.replaceChildren(input, document.createTextNode(` ${priorityNames[kind]}`));
+    const position = document.createElement("select");
+    position.dataset.uiOnly = "true";
+    position.setAttribute("aria-label", `Vị trí ưu tiên ${priorityNames[kind]}`);
+    position.title = "Chuyển tới vị trí";
+    position.replaceChildren(...kinds.map((_, index) => new Option(String(index + 1), String(index))));
+    position.addEventListener("change", () => {
+        const next = Number(position.value), index = kinds.indexOf(kind);
+        kinds.splice(index, 1);
+        kinds.splice(next, 0, kind);
+        renderGroupPriorities();
+        saveSettings();
+    });
+    input.addEventListener("change", renderGroupPriorities);
+    row.append(rank, label, position);
+    priorityRows.set(kind, { row, rank, position, input });
+  }
+  function renderGroupPriorities() {
+    const query = (uiEl("priority-search")?.value || "").trim().toLowerCase();
+    kinds.forEach((kind, index) => {
+      const { row, rank, position, input } = priorityRows.get(kind);
+      rank.textContent = String(index + 1);
+      position.value = String(index);
+      const matchQuery = !query || priorityNames[kind].toLowerCase().includes(query) || kind.toLowerCase().includes(query);
+      row.hidden = (priorityOnlyEnabled && !input.checked) || !matchQuery;
+      row.classList.toggle("priority-off", !input.checked);
+      priorityContainer.append(row);
+    });
+    uiEl("priority-count").textContent = `${[...priorityRows.values()].filter(item => item.input.checked).length}/${kinds.length} nhóm bật`;
+  }
+  uiEl("priority-search")?.addEventListener("input", renderGroupPriorities);
+  uiEl("priority-filter").addEventListener("click", event => {
+    priorityOnlyEnabled = !priorityOnlyEnabled;
+    event.currentTarget.setAttribute("aria-pressed", String(priorityOnlyEnabled));
+    event.currentTarget.textContent = priorityOnlyEnabled ? "Hiện tất cả" : "Chỉ hiện đang bật";
+    renderGroupPriorities();
+  });
+  renderGroupPriorities();
+  for (const kind of ["crop", "fruit"]) {
+    const source = uiEl(`${kind}-seed`);
+    const backup = uiEl(`${kind}-backup-seed`);
+    const backupLabel = backup.parentElement;
+    source.parentElement.hidden = true;
+    const group = document.createElement("div");
+    group.className = "seed-priority-row";
+    group.dataset.kind = kind;
+    group.dataset.allowed = "[]";
+    for (let rank = 1; rank <= 4; rank++) {
+      const cell = document.createElement("div");
+      cell.className = "seed-priority-cell";
+      const label = document.createElement("label");
+      label.textContent = `${rank}`;
+      const select = rank === 2 ? backup : document.createElement("select");
+      select.id = rank === 2 ? `${kind}-backup-seed` : `${kind}-priority-${rank}`;
+      select.replaceChildren(new Option("Không dùng", "none"),
+        ...[...source.options].map(option => option.cloneNode(true)));
+      if (rank === 1) select.value = source.value;
+      label.append(select);
+      cell.append(label);
+      group.append(cell);
+    }
+    backupLabel.remove();
+    const oldLabel = uiEl(`${kind}-fertilizer`).parentElement;
+    source.closest("details.section-group").insertBefore(group, oldLabel);
+    const seedStatus = document.createElement("small");
+    seedStatus.id = `${kind}-seed-status`;
+    seedStatus.textContent = "Đang đọc số hạt trong kho…";
+    group.after(seedStatus);
+  }
+  const settingsControls = [...ui.querySelectorAll("input,textarea,select:not([data-ui-only])")];
+  const powerSkillSelections = Object.fromEntries(SUPPORTED_POWER_SKILLS.map(name =>
+    [name, savedSettings.powerSkills?.[name] !== false]));
+  const settingName = input => input.type === "checkbox" && input.dataset.kind ? `kind:${input.dataset.kind}` : input.id;
+  for (const input of settingsControls) {
+    let value = savedSettings.controls?.[settingName(input)] ?? savedSettings.controls?.[input.id] ?? savedSettings.controls?.[{ "priority-salt": "auto-salt", "priority-hen": "auto-hen", "priority-honey": "auto-honey" }[input.id]] ?? (input.id === "grow-interval"
+      ? savedSettings.controls?.["crop-plant-interval"] ?? savedSettings.controls?.["fruit-harvest-interval"]
+      : input.id === "harvest-interval"
+        ? String(Math.max(Number(savedSettings.controls?.["crop-harvest-interval"] || savedSettings.controls?.["grow-interval"] || 1500),
+          Number(savedSettings.controls?.["fruit-harvest-interval"] || savedSettings.controls?.["grow-interval"] || 1500))) : input.id.endsWith("-priority-1")
+          ? savedSettings.controls?.[input.id.replace("-priority-1", "-seed")] : undefined);
+    if (input.id.startsWith("fruit-") && value === "Banana Seed") value = "Banana Plant";
+    if (input.type === "checkbox") {
+      if (typeof value === "boolean") input.checked = value;
+    } else if (input.id === "social-farms") {
+      if (typeof value === "string") input.value = value.trim().split(/[\s,;]+/).filter(Boolean).join("\n");
+    } else if (input.id.startsWith("flower-quantity-")) {
+      input.value = typeof value === "string" && value.trim() && Number.isFinite(Number(value))
+        ? String(Math.min(9999, Math.max(0, Math.floor(Number(value))))) : "";
+    } else if (input.tagName === "SELECT") {
+      if (input.dataset.food && typeof value === "string" && value !== "none" &&
+        ![...input.options].some(option => option.value === value))
+        input.add(new Option(value, value));
+      if (input.id.startsWith("salt-fish-") && typeof value === "string" && SALT_FISH_LEGACY_MAP[value])
+        value = SALT_FISH_LEGACY_MAP[value];
+      if ([...input.options].some(option => option.value === value)) input.value = value;
+    } else if (/^(axe|pickaxe|salt-rake)-buy-amount$/.test(input.id) && String(value).trim().toLowerCase() === "max") {
+      input.value = "max";
+    } else if (/^(firepit|kitchen|bakery|deli|smoothie|fishmarket)-amount-\d$/.test(input.id)) {
+      input.value = typeof value === "string" && value.trim() && Number.isFinite(Number(value))
+        ? String(Math.min(1000, Math.max(0, Math.floor(Number(value))))) : "";
+    } else if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) {
+      const min = Number(input.min || 10), max = Number(input.max || 60000);
+      input.value = String(Math.min(max, Math.max(min, Math.floor(Number(value)))));
+    }
+    if (input.type === "checkbox" && input.dataset.kind) enabled[input.dataset.kind] = input.checked;
+  }
+  const prioritySection = uiEl("priority-section");
+  for (const [kind, id] of [["hen", "auto-hen"], ["pet", "auto-pet"], ["honey", "auto-honey"], ["salt", "auto-salt"], ["saltNode", "auto-salt-node"], ["firepit", "auto-firepit"], ["kitchen", "auto-kitchen"], ["bakery", "auto-bakery"], ["deli", "auto-deli"], ["smoothie", "auto-smoothie"], ["fishmarket", "auto-fishmarket"]]) {
+    const control = ui.getElementById(id), mirror = priorityRows.get(kind).input;
+    control.checked = mirror.checked;
+    control.addEventListener("change", () => {
+      mirror.checked = control.checked;
+      enabled[kind] = control.checked;
+      renderGroupPriorities();
+    });
+    mirror.addEventListener("change", () => { control.checked = mirror.checked; });
+  }
+  renderGroupPriorities();
+  prioritySection.open = savedSettings.priorityExpanded === true;
+  const stoneSection = uiEl("stone-settings");
+  stoneSection.open = savedSettings.stoneExpanded === true;
+  for (const suffix of ["clicks", "interval"]) {
+    if (savedSettings.controls?.[`stone-${suffix}`] === undefined)
+      uiEl(`stone-${suffix}`).value = uiEl(`mining-${suffix}`).value;
+  }
+  const settingsGroups = [...ui.querySelectorAll("details.section-group:not(#priority-section):not(#stone-settings)")];
+  settingsGroups.forEach((group, index) => {
+    const expanded = savedSettings.groupOpen?.[group.id] ?? savedSettings.groups?.[index];
+    if (typeof expanded === "boolean") group.open = expanded;
+  });
+  if (uiEl("power").checked)
+    uiEl("power-status").textContent = "Power Skills: đã bật, chờ thông báo.";
+
+  function saveSettings() {
+    const controls = {};
+    for (const input of settingsControls) {
+      if (input.id.startsWith("flower-quantity-")) {
+        controls[input.id] = input.value.trim();
+        continue;
+      }
+      if (/^(firepit|kitchen|bakery|deli|smoothie|fishmarket)-amount-\d$/.test(input.id)) {
+        controls[input.id] = input.value.trim();
+        continue;
+      }
+      if (input.id === "social-farms") {
+        controls[input.id] = input.value;
+        continue;
+      }
+      if (/^(axe|pickaxe|salt-rake)-buy-amount$/.test(input.id) && input.value.trim().toLowerCase() === "max") {
+        controls[settingName(input)] = "max";
+        continue;
+      }
+      if (input.type !== "checkbox" && input.tagName !== "SELECT" &&
+        (!input.value.trim() || !Number.isFinite(Number(input.value)))) {
+        controls[settingName(input)] = savedSettings.controls?.[settingName(input)];
+        continue;
+      }
+      controls[settingName(input)] = input.type === "checkbox" ? input.checked : input.value;
+      if (input.id === "auto-close-dialog" && autoCloseBeforePower !== null)
+        controls[input.id] = autoCloseBeforePower;
+    }
+    savedSettings = { ...savedSettings, controls, kindOrder: [...kinds], stoneExpanded: stoneSection.open, priorityExpanded: prioritySection.open, groups: settingsGroups.map(group => group.open),
+      groupOpen: Object.fromEntries([...ui.querySelectorAll("details.panel-card[id]")].map(group => [group.id, group.open])),
+      uiTab: ui.querySelector(".panel-nav button[aria-pressed=true]")?.dataset.tab || savedSettings.uiTab || "farm",
+      minimized: isMinimized, powerSkills: { ...powerSkillSelections } };
+    try { localStorage.setItem(settingsKey, JSON.stringify(savedSettings)); }
+    catch { console.warn("[AutoBot] Không lưu được thiết lập: bộ nhớ trình duyệt không khả dụng."); }
+  }
+
+  const minimizeBtn = uiEl("minimize-btn");
+  const panelContent = uiEl("panel-content");
+  let isMinimized = savedSettings.minimized === true;
+  function renderMinimized() {
+    panelContent.style.display = isMinimized ? "none" : "block";
+    host.toggleAttribute("data-collapsed", isMinimized);
+    minimizeBtn.textContent = isMinimized ? "+" : "−";
+    minimizeBtn.setAttribute("aria-expanded", String(!isMinimized));
+    minimizeBtn.setAttribute("aria-label", isMinimized ? "Mở rộng bảng" : "Thu nhỏ bảng");
+  }
+  renderMinimized();
+  minimizeBtn.addEventListener("click", () => {
+    isMinimized = !isMinimized;
+    renderMinimized();
+    saveSettings();
+  });
+  ui.addEventListener("input", saveSettings);
+  ui.addEventListener("change", saveSettings);
+  const socialStorage = ui.getElementById("social-farms");
+  const socialRows = ui.getElementById("social-farm-rows");
+  function saveSocialRows() {
+    socialStorage.value = [...socialRows.querySelectorAll("input")].map(input => input.value.trim()).filter(Boolean).join("\n");
+    saveSettings();
+  }
+  function addSocialRow(value = "") {
+    const row = document.createElement("div");
+    row.className = "social-farm-row";
+    const input = document.createElement("input");
+    input.type = "text"; input.inputMode = "numeric"; input.placeholder = "Nhập Farm ID";
+    input.setAttribute("aria-label", "Farm ID"); input.value = value;
+    input.addEventListener("input", saveSocialRows);
+    const remove = document.createElement("button");
+    remove.type = "button"; remove.textContent = "×"; remove.title = "Xóa farm"; remove.setAttribute("aria-label", "Xóa farm");
+    remove.addEventListener("click", () => { row.remove(); if (!socialRows.children.length) addSocialRow(); saveSocialRows(); });
+    row.append(input, remove); socialRows.append(row);
+    return input;
+  }
+  const initialFarmIDs = socialStorage.value.trim().split(/[\s,;]+/).filter(Boolean);
+  for (const id of initialFarmIDs.length ? initialFarmIDs : [""]) addSocialRow(id);
+  ui.getElementById("social-add-farm").addEventListener("click", () => addSocialRow().focus());
+  settingsGroups.forEach(group => group.addEventListener("toggle", saveSettings));
+  prioritySection.addEventListener("toggle", saveSettings);
+  stoneSection.addEventListener("toggle", saveSettings);
+
+  const ITEM_ICONS = {"Turbofruit Mix": "data:image/webp;base64,UklGRpAAAABXRUJQVlA4TIMAAAAvD0ACEEegJgDQhDTUICXF9JX5GqmNZIN6/Rf2QagCISWIiDYgfOlezSsmidr8BwAYSSfytmZyK1i/DpvAKLbtJm/19y8OQnOAgTQD/OzpOAAL33cGDxH9nwBgNRMA60TugrUMdOGUkgfPoOeTB7qg75oHMqiseTZbVNbaVCna5PP7BQA=", "Sprout Mix": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAICAYAAADA+m62AAAAAXNSR0IArs4c6QAAAKtJREFUGJVtkLEKglAYhb8b2dLWEkJLlxLa0iVcbGzsYXwOHyoXadExqNAluGjQpgQOtngvCZ7x45z/5xxBrzDwO0YUxYkAENq029oUhwW2NwdApTXr64fbQxHFiZiGgd+dT3sAvt4MgKzNcT2J87Zw5BKgm+gX97wE4PJ64lpywACMsU9yXG3I2nzAjLGpFE2lUGkNgGtJVFobPrhYlLUpoQOaDVqPTfM/0Q81AUYm90CvAwAAAABJRU5ErkJggg==", "Blueberry Seed": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAkAAAAJAgMAAACd/+6DAAAADFBMVEUAAAAaYc0RTYkDl92BEBmNAAAAAXRSTlMAQObYZgAAAB9JREFUCNdjYFrAwMD9g4FBN46BYWt4AwwD+WBxkDwAo38JBSnOMAkAAAAASUVORK5CYII=", "Apple Seed": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAkAAAAJAgMAAACd/+6DAAAACVBMVEUAAADpQUqyKDcAKEvxAAAAAXRSTlMAQObYZgAAACtJREFUCNdj4GpgYFBNYGCYGcHAMC2MgWHq1AYG1dQGBs7IBgamUKDkKgYAiqUIBE1ZIjIAAAAASUVORK5CYII=", "Banana Seed": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAMAAAC67D+PAAAAAXNSR0IArs4c6QAAABhQTFRFAAAAwoVp5KZyuG9QY8dNJlxCTadvPolIBHEHkwAAAAh0Uk5TAP/////////VylQyAAAAL0lEQVQImWNgwA7Y2NigBDsLCwsbG5BgZ2AFkSA+KwMDKysrOzuQgCiH0ahMDAAAMG0Ax0M6L2sAAAAASUVORK5CYII=", "Rapid Root": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAICAYAAADA+m62AAAAAXNSR0IArs4c6QAAALVJREFUGJVtkKEOglAYhT8cDYsEmJtFN9k0aWRXqSZn4U18Dt6EZjGjd0SbbrJpZBCgiMWAAXXejRPPvrP/P0fjo63n1rQoiGINQPtCk3GfQ29BJQQAhpQsyyOXJCWIYk3fem69Wc0A2E8bKMxNfCFwzgnOyAaoO98T11sGwO70wLcKxQP4gZ8k63mXMDcVD0AHeOZp81cpqYTAtwoMKXm+UhUEuGcVDJoS/97QNlBat03zP9EbgCg9q6elC/4AAAAASUVORK5CYII=", "Orange Seed": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAkAAAAJBAMAAAASvxsjAAAAD1BMVEUAAAD+rjT143v+52H/8Z0Uh7ElAAAAAXRSTlMAQObYZgAAADJJREFUCNdjYBAUZGBgYDQ2FmBgEDZSNgSSSkpADpBUAZJGQBIoq+QCknZxBCkVFGAAAHIiBFdUjbgHAAAAAElFTkSuQmCC", "Tomato Seed": "data:image/webp;base64,UklGRkYAAABXRUJQVlA4TDkAAAAvBUABEB+gkG0EODSg+zhOIEAYEOD/Q5tAIMVD7NH8B+SrNoFCAECb/pULssENIZOI/seDo+vvq4MA", "Fruitful Blend": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAICAYAAADA+m62AAAAAXNSR0IArs4c6QAAALVJREFUGJVt0LFqwmAUhuEnwaHgItIQMqUVW+jWKeDi2rEX43V4Uy5CbkBopa1T+GsJLjab6RKLAb/x5T2cc75Il8V81rqS5WodQXSWnh4yt19HRToGZaj93A1t3ivL1ToaLOaz9vXlGUybAzjt9oo8sZ2MPE5SaOPzirePAA7bSpwnPQb/YjdpNM2cdvsegwH8flfdXY0iHYvzRBlqN0nTF+EzHGViZahdsvt0qPf1tWouK/oDwkw9oii9HTMAAAAASUVORK5CYII="}; // Embedded game icons.
+  const FRUIT_ICON_BASE = "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets/fruit";
+  ITEM_ICONS["Banana Plant"] = ITEM_ICONS["Banana Seed"];
+  ITEM_ICONS["Lemon Seed"] = `${FRUIT_ICON_BASE}/lemon/lemonSeed.webp`;
+  ITEM_ICONS["Celestine Seed"] = `${FRUIT_ICON_BASE}/celestine/celestine_seed.webp`;
+  ITEM_ICONS["Lunara Seed"] = `${FRUIT_ICON_BASE}/lunara/lunara_seed.webp`;
+  ITEM_ICONS["Duskberry Seed"] = `${FRUIT_ICON_BASE}/duskberry/duskberry_seed.webp`;
+  const priorityRenderers = new Map();
+  let seedInventory = null;
+  const seedCountFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
+  function updateSeedCount(badge) {
+    const count = seedInventory ? Math.max(0, Math.floor(Number(seedInventory[badge.dataset.seedCount] || 0))) : null;
+    const text = count === null ? "…" : seedCountFormat.format(count);
+    if (badge.textContent !== text) badge.textContent = text;
+    badge.title = count === null ? "Chưa đọc được kho" : `Còn ${text} trong kho`;
+    badge.classList.toggle("empty", count === 0);
+  }
+  function seedCountBadge(seed) {
+    const badge = document.createElement("span");
+    badge.className = "seed-count";
+    badge.dataset.seedCount = seed;
+    updateSeedCount(badge);
+    return badge;
+  }
+  function syncSeedInventory(game) {
+    const next = game.inventory || null;
+    if (next === seedInventory) return;
+    seedInventory = next;
+    for (const badge of ui.querySelectorAll("[data-seed-count]")) updateSeedCount(badge);
+  }
+  function createItemPicker(id, title) {
+    const select = uiEl(`${id}`);
+    const flowerTarget = id.startsWith("flower-target-");
+    const saltFish = id.startsWith("salt-fish-");
+    const flowerPicker = id === "flower-seed" || id === "flower-crossbreed";
+    const fertilizerPicker = id === "crop-fertilizer" || id === "fruit-fertilizer";
+    const priorityGroup = select.closest(".seed-priority-row");
+    select.hidden = true;
+    const picker = document.createElement("details");
+    picker.className = "item-picker";
+    if (fertilizerPicker) picker.classList.add("fertilizer-picker");
+    picker.id = `${id}-picker`;
+    const summary = document.createElement("summary");
+    summary.setAttribute("aria-label", title);
+    const current = document.createElement("span");
+    current.className = "item-current";
+    summary.append(current);
+    const list = document.createElement("div");
+    list.className = "item-options";
+    list.setAttribute("role", "group");
+    list.setAttribute("aria-label", title);
+    picker.append(summary, list);
+    if (flowerTarget || saltFish || select.dataset.food) {
+      const cell = document.createElement("div");
+      cell.style.minWidth = "0";
+      select.before(cell); cell.append(select, picker);
+      if (flowerTarget || saltFish) picker.classList.add("flower-target-picker");
+      if (saltFish) picker.classList.add("salt-fish-picker");
+    } else if (id.startsWith("flower-")) {
+      const label = select.parentElement, field = document.createElement("div"), caption = document.createElement("span");
+      field.className = "field-card";
+      caption.textContent = title;
+      caption.style.cssText = "font-size:10px;color:var(--muted)";
+      label.before(field);
+      field.append(caption, select, picker);
+      label.remove();
+    } else select.parentElement.after(picker);
+    function content(value, label) {
+      if (flowerTarget) {
+        const icon = document.createElement(value === "none" ? "span" : "img");
+        if (value === "none") icon.textContent = "—";
+        else {
+          icon.src = `https://sfl.world/img/flowers/${encodeURIComponent(value)}.png`;
+          icon.alt = "";
+          icon.loading = "lazy";
+          icon.addEventListener("error", () => { icon.hidden = true; }, { once: true });
+        }
+        const name = document.createElement("span"); name.textContent = label;
+        return [icon, name];
+      }
+      if (saltFish) {
+        const icon = document.createElement(value === "none" ? "span" : "img");
+        if (value === "none") icon.textContent = "🐟";
+        else {
+          icon.src = `https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets/fish/${SALT_FISH_ICONS[value] || value.toLowerCase().replace(/ /g, "_")}.png`;
+          icon.alt = ""; icon.loading = "lazy";
+          icon.addEventListener("error", () => {
+            const fallback = document.createElement("span");
+            fallback.className = "item-no-icon";
+            fallback.textContent = "🐟";
+            icon.replaceWith(fallback);
+          }, { once: true });
+        }
+        const name = document.createElement("span"); name.textContent = label;
+        return [icon, name];
+      }
+      const cropName = value.replace(/ Seed$/, "");
+      const cropIcon = priorityGroup?.dataset.kind === "crop" && priorityGroup.dataset.iconBase && value !== "none" && cropName !== "Crystal Leaf"
+        ? `${priorityGroup.dataset.iconBase}/${cropName === "Broccoli" ? "brocolli" : cropName.toLowerCase()}/seed.png` : "";
+      let flowerIcon = "";
+      if (flowerPicker && value && value !== "none") {
+        const raw = "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets";
+        const file = value.toLowerCase().replace(/ /g, "_");
+        const crops = ["Sunflower", "Beetroot", "Cauliflower", "Parsnip", "Eggplant", "Radish", "Kale", "Rhubarb", "Pepper", "Onion", "Artichoke", "Barley"];
+        if (["Apple", "Blueberry", "Banana"].includes(value)) flowerIcon = `${raw}/resources/${file}.png`;
+        else if (crops.includes(value)) {
+          const base = ui.querySelector('.seed-priority-row[data-kind="crop"]')?.dataset.iconBase;
+          if (base) flowerIcon = `${base}/${file}/crop.png`;
+        } else flowerIcon = `${raw}/flowers/${file}.webp`;
+      }
+      const src = flowerIcon || ITEM_ICONS[value] || (select.dataset.food ? cookingIcon(value) : cropIcon);
+      const fallbackText = select.dataset.food ? "🍲" : id === "flower-seed" ? "🌸" : id === "flower-crossbreed" ? "🌾" : ["Celestine Seed", "Lunara Seed", "Duskberry Seed"].includes(value) ? "🌕" : value === "Lemon Seed" ? "🍋" : "—";
+      const icon = document.createElement(src ? "img" : "span");
+      if (src) {
+        icon.src = src; icon.alt = ""; icon.loading = "lazy";
+        icon.addEventListener("error", () => {
+          const fallback = document.createElement("span");
+          fallback.className = "item-no-icon";
+          fallback.textContent = fallbackText;
+          fallback.setAttribute("aria-hidden", "true");
+          icon.replaceWith(fallback);
+        }, { once: true });
+      } else {
+        icon.className = "item-no-icon";
+        icon.textContent = fallbackText;
+        icon.setAttribute("aria-hidden", "true");
+      }
+      return [icon, document.createTextNode(label)];
+    }
+    function render() {
+      summary.setAttribute("aria-disabled", String(select.disabled));
+      if (select.disabled) picker.open = false;
+      const selected = select.selectedOptions[0];
+      current.replaceChildren(...content(select.value, selected?.textContent || title));
+      if ((flowerPicker || fertilizerPicker) && select.value && select.value !== "none") current.append(seedCountBadge(select.value));
+      if (priorityGroup) {
+        const name = document.createElement("span");
+        name.className = "seed-short-name";
+        name.textContent = select.value === "none" ? "Chọn hạt" : select.value.replace(/ (Seed|Plant)$/, "");
+        current.lastChild.replaceWith(name);
+        if (select.value && select.value !== "none") current.append(seedCountBadge(select.value));
+        summary.title = selected?.textContent || title;
+      }
+      if (!picker.open) {
+        if (list.childElementCount) list.replaceChildren();
+        return;
+      }
+      const used = priorityGroup ? new Set([...priorityGroup.querySelectorAll("select")]
+        .filter(other => other !== select).map(other => other.value)) : new Set();
+      const allowed = priorityGroup ? JSON.parse(priorityGroup.dataset.allowed) : null;
+      list.replaceChildren(...[...select.options].filter(option => option.value === "none" ||
+        (!used.has(option.value) && (!allowed || allowed.includes(option.value)))).map(option => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.title = option.textContent;
+        button.setAttribute("aria-pressed", String(option.value === select.value));
+        button.append(...content(option.value, option.textContent));
+        if ((priorityGroup || flowerPicker || fertilizerPicker) && option.value && option.value !== "none") button.append(seedCountBadge(option.value));
+        button.addEventListener("click", () => {
+          select.value = option.value;
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+          picker.open = false;
+        });
+        return button;
+      }));
+    }
+    priorityRenderers.set(select, render);
+    summary.addEventListener("click", event => { if (select.disabled) event.preventDefault(); });
+    if (priorityGroup) {
+      select.addEventListener("change", () => {
+        for (const other of priorityGroup.querySelectorAll("select")) priorityRenderers.get(other)?.();
+      });
+      picker.addEventListener("toggle", () => {
+        if (!picker.open) return;
+        for (const other of priorityGroup.querySelectorAll("details")) if (other !== picker) other.open = false;
+        render();
+      });
+    } else {
+      select.addEventListener("change", render);
+      picker.addEventListener("toggle", () => {
+        if (flowerTarget && picker.open) for (const other of ui.querySelectorAll(".flower-target-picker"))
+          if (other !== picker) other.open = false;
+        if (flowerPicker && picker.open) {
+          for (const other of ui.querySelectorAll(".flower-choices .item-picker")) if (other !== picker) other.open = false;
+        }
+        if (select.dataset.food && picker.open) {
+          const grid = picker.closest('[id$="-plan-grid"]');
+          if (grid) for (const other of grid.querySelectorAll(".item-picker")) if (other !== picker) other.open = false;
+        }
+        render();
+      });
+    }
+    render();
+  }
+  for (const kind of ["crop", "fruit"]) {
+    for (let rank = 1; rank <= 4; rank++) {
+      createItemPicker(rank === 2 ? `${kind}-backup-seed` : `${kind}-priority-${rank}`,
+        `Hạt ${kind} ưu tiên ${rank}`);
+    }
+  }
+  createItemPicker("crop-fertilizer", "Phân bón Crop");
+  createItemPicker("fruit-fertilizer", "Phân bón Fruit");
+  createItemPicker("flower-seed", "Chọn hạt hoa");
+  createItemPicker("flower-crossbreed", "Chọn nguyên liệu lai");
+  for (const rank of [1, 2, 3, 4]) createItemPicker(`flower-target-${rank}`, `Hoa ${rank}`);
+  const flowerChoices = document.createElement("div");
+  flowerChoices.className = "flower-choices";
+  const flowerSeedField = ui.getElementById("flower-seed").parentElement;
+  flowerSeedField.before(flowerChoices);
+  flowerChoices.append(flowerSeedField, ui.getElementById("flower-crossbreed").parentElement);
+  function syncFlowerManualControls() {
+    const automatic = ui.getElementById("flower-mode").value === "best";
+    const plan = ui.getElementById("flower-plan");
+    plan.hidden = !automatic;
+    plan.inert = !automatic;
+    plan.style.opacity = automatic ? "1" : "0.45";
+    for (const control of plan.querySelectorAll("input,select")) {
+      control.disabled = !automatic;
+      priorityRenderers.get(control)?.();
+    }
+    flowerChoices.hidden = automatic;
+    for (const id of ["flower-seed", "flower-crossbreed"]) {
+      const select = ui.getElementById(id);
+      select.disabled = automatic || (id === "flower-seed" && ![...select.options].some(option => / Seed$/.test(option.value)));
+      const picker = ui.getElementById(`${id}-picker`);
+      picker.inert = select.disabled;
+      picker.style.opacity = select.disabled ? "0.45" : "1";
+      picker.title = automatic ? "Đang dùng công thức tự động; chọn Thủ công để chỉnh." : "";
+      priorityRenderers.get(select)?.();
+    }
+  }
+  ui.getElementById("flower-mode").addEventListener("change", syncFlowerManualControls);
+  syncFlowerManualControls();
+  for (let rank = 1; rank <= 4; rank++) createItemPicker(`salt-fish-${rank}`, `Chọn cá muối ${rank}`);
+  function syncSaltFishControls() {
+    const enabled = uiEl("auto-salt-fish").checked;
+    for (let rank = 1; rank <= 4; rank++) {
+      const select = uiEl(`salt-fish-${rank}`);
+      const amount = uiEl(`salt-fish-amount-${rank}`);
+      select.disabled = !enabled;
+      amount.disabled = !enabled;
+      priorityRenderers.get(select)?.();
+      const picker = uiEl(`salt-fish-${rank}-picker`);
+      picker.style.opacity = enabled ? "1" : "0.45";
+      picker.title = enabled ? "" : "Bật Muối cá tự động để chọn cá.";
+    }
+  }
+  uiEl("auto-salt-fish").addEventListener("change", syncSaltFishControls);
+  syncSaltFishControls();
+  for (const kind of Object.keys(COOKING_BUILDINGS)) {
+    for (let rank = 1; rank <= 4; rank++) {
+      createItemPicker(`${kind}-food-${rank}`, `Chọn món ${COOKING_BUILDINGS[kind]} · Ô ${rank}`);
+    }
+  }
+  const optionDescriptions = {
+    "auto-buy-axe": ["🪓", "Tự mua rìu", "Mua theo số lượng bên dưới khi hết rìu"],
+    "auto-buy-pickaxe": ["⛏", "Tự mua cuốc đào đá", "Mua theo số lượng bên dưới khi hết cuốc"],
+    "auto-buy-salt-rake": ["🧹", "Tự mua Salt Rake", "Mua tại Workbench theo số lượng bên dưới khi hết"],
+    "auto-axe-restock": ["💎", "Restock Workbench", "10 gem khi kho và hàng rìu đều hết"],
+    "buy-seed-crop": ["🌱", "Mua hạt Crop", "Tất cả hạt đúng mùa đang bán"],
+    "buy-seed-fruit": ["🍎", "Mua hạt Fruit", "Tất cả hạt đúng mùa đang bán"],
+    "buy-seed-flower": ["🌸", "Mua hạt Flower", "Tất cả hạt đúng mùa đang bán"],
+    "auto-harvest-flower": ["✂️", "Thu hoạch hoa", "Tự thu khi hoa trên luống đã chín"],
+    "auto-plant-flower": ["🌷", "Trồng hoa", "Tự trồng hoa trên luống trống"],
+    power: ["⚡", "Tự dùng Power Skills", "Chỉ kiểm tra skill đã chọn khi hết hồi"],
+    "auto-map-view": ["◎", "Tự căn giữa đảo", "Áp dụng mức zoom khi vào đảo"],
+    "compost-bin": ["♧", "Compost Bin", "Thu phân rồi bắt đầu lượt ủ mới"],
+    "compost-turbo": ["⚡", "Turbo Composter", "Thu phân rồi bắt đầu lượt ủ mới"],
+    "compost-premium": ["✦", "Premium Composter", "Thu phân rồi bắt đầu lượt ủ mới"],
+    "auto-next-seed": ["↦", "Đổi hạt theo ưu tiên", "Bật: ô 1 → 4 · Tắt: chỉ dùng ô 1"],
+    "auto-continue-disaster": ["☀", "Tiếp tục sự kiện", "Xử lý thông báo thời tiết và chuyển mùa"],
+    "auto-close-dialog": ["×", "Tự đóng hộp thoại", "Bấm bên ngoài hoặc nút đóng"],
+    "auto-solve-captcha": ["🧩", "Tự giải CAPTCHA", "Rotate, Drag Crop & Jigsaw khi đang chạy"],
+    "auto-reload": ["↻", "Làm mới mỗi ngày", "07:00 · Giờ Việt Nam (UTC+7)"],
+    "social-help": ["🤝", "Tự giúp farm", "Dọn rác, dự án và thăm pet"],
+    "social-cheer": ["📣", "Tự gửi Cheers", "Tặng Cheer khi ghé thăm bạn bè"],
+    "auto-giant-fruit": ["🍊", "Big Orange / Apple / Banana", "Tự nhận thưởng & làm mới bằng Coin"],
+    "pet-wake": ["🐾", "Đánh thức / vuốt pet", "Nhận +10 EXP khi pet đang ngủ (mỗi 2 giờ)"],
+    "pet-feed": ["🍖", "Cho pet ăn food", "Theo yêu cầu hàng ngày của pet và món đã chọn"],
+    "pet-auto-cook": ["🍳", "Tự nấu món thiếu", "Gửi sang Fire Pit / Kitchen / Deli / Smoothie Shack"],
+  };
+  for (const [id, [icon, title, description]] of Object.entries(optionDescriptions)) {
+    const input = ui.getElementById(id), label = input.closest("label");
+    label.classList.add("option-card");
+    const symbol = document.createElement("span");
+    symbol.className = "option-icon";
+    symbol.setAttribute("aria-hidden", "true");
+    symbol.textContent = icon;
+    const copy = document.createElement("span");
+    copy.className = "option-copy";
+    const name = document.createElement("b"), hint = document.createElement("small");
+    name.textContent = title;
+    hint.textContent = description;
+    copy.append(name, hint);
+    label.replaceChildren(symbol, copy, input);
+  }
+  for (const kind of ["crop", "fruit"]) {
+    const seeds = ui.querySelector(`.seed-priority-row[data-kind="${kind}"]`);
+    const block = document.createElement("div");
+    block.className = "seed-block";
+    const caption = document.createElement("span");
+    caption.className = "block-caption";
+    caption.textContent = "HẠT GIỐNG · ƯU TIÊN 1 → 4";
+    seeds.before(block);
+    block.append(caption, seeds, ui.getElementById(`${kind}-seed-status`));
+    const fertilizerLabel = ui.getElementById(`${kind}-fertilizer`).closest("label");
+    const fertilizerPicker = fertilizerLabel.nextElementSibling;
+    const fertilizerBlock = document.createElement("div");
+    fertilizerBlock.className = "field-card";
+    fertilizerLabel.before(fertilizerBlock);
+    fertilizerBlock.append(fertilizerLabel);
+    if (fertilizerPicker?.classList.contains("item-picker")) fertilizerBlock.append(fertilizerPicker);
+  }
+  for (const id of ["auto-hen", "auto-pet", "auto-honey", "auto-salt", "auto-firepit", "auto-kitchen", "auto-bakery", "auto-deli", "auto-smoothie", "auto-fishmarket"]) {
+    const input = ui.getElementById(id);
+    const label = input?.closest("label");
+    if (!label) continue;
+    label.classList.add("feature-switch");
+    const span = document.createElement("span");
+    span.textContent = label.textContent.trim();
+    label.replaceChildren(span, input);
+  }
+  for (const [kind, cardId, labelText] of [
+    ["wood", "wood-settings", "Bật Chặt cây"],
+    ["stone", "stone-settings", "Bật Đào đá"],
+    ["crop", "crop-settings", "Bật Trồng & thu Hoa màu"],
+    ["fruit", "fruit-settings", "Bật Trồng & thu Trái cây"],
+    ["compost", "composter-settings", "Bật Ủ phân (Composter)"],
+  ]) {
+    const card = ui.getElementById(cardId);
+    const mirror = priorityRows.get(kind)?.input;
+    if (!card || !mirror) continue;
+    const label = document.createElement("label");
+    label.className = "feature-switch";
+    const span = document.createElement("span");
+    span.textContent = labelText;
+    const toggle = document.createElement("input");
+    toggle.type = "checkbox";
+    toggle.id = `toggle-${kind}`;
+    toggle.dataset.uiOnly = "true";
+    toggle.checked = mirror.checked;
+    toggle.addEventListener("change", () => {
+      mirror.checked = toggle.checked;
+      enabled[kind] = toggle.checked;
+      renderGroupPriorities();
+      saveSettings();
+    });
+    mirror.addEventListener("change", () => { toggle.checked = mirror.checked; });
+    label.append(span, toggle);
+    card.querySelector("summary").after(label);
+  }
+  const panelNav = ui.querySelector(".panel-nav");
+  const panelCards = [...panelContent.querySelectorAll(":scope > details.panel-card")];
+  for (const card of panelCards) {
+    if (typeof savedSettings.groupOpen?.[card.id] === "boolean") card.open = savedSettings.groupOpen[card.id];
+    if (!settingsGroups.includes(card) && card.id !== "priority-section" && card.id !== "stone-settings")
+      card.addEventListener("toggle", saveSettings);
+  }
+  function showPanelTab(tab) {
+    for (const card of panelCards) card.hidden = card.dataset.tab !== tab;
+    for (const button of panelNav.querySelectorAll("button"))
+      button.setAttribute("aria-pressed", String(button.dataset.tab === tab));
+    panelContent.scrollTop = 0;
+    fitPanelHeight();
+  }
+  const panelTabs = [
+    ["farm", "Trồng trọt"],
+    ["mining", "Khai thác"],
+    ["care", "Chăm sóc"],
+    ["cooking", "Cooking"],
+    ["social", "Bạn bè"],
+    ["settings", "Cài đặt"],
+  ];
+  for (const [tab, label] of panelTabs) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.tab = tab;
+    button.textContent = label;
+    button.addEventListener("click", () => { showPanelTab(tab); saveSettings(); });
+    panelNav.append(button);
+  }
+  showPanelTab(panelTabs.some(([tab]) => tab === savedSettings.uiTab) ? savedSettings.uiTab : "farm");
+  function syncPetFoodSummary() {
+    const boxes = [...ui.querySelectorAll("[data-pet-food]")];
+    const checkedCount = boxes.filter(b => b.checked).length;
+    const summary = uiEl("pet-food-summary");
+    if (summary) summary.textContent = `Món được phép cho ăn (${checkedCount}/${boxes.length})`;
+  }
+  for (const img of ui.querySelectorAll(".pet-food-icon")) img.addEventListener("error", () => img.remove());
+  syncPetFoodSummary();
+  uiEl("pet-food-picker")?.addEventListener("change", syncPetFoodSummary);
+  function filterPetFoods() {
+    const query = (uiEl("pet-food-search")?.value || "").trim().toLowerCase();
+    for (const label of ui.querySelectorAll(".pet-food-list label")) {
+      label.hidden = Boolean(query && !label.dataset.search?.includes(query));
+    }
+  }
+  uiEl("pet-food-search")?.addEventListener("input", filterPetFoods);
+  uiEl("pet-food-all")?.addEventListener("click", () => {
+    for (const label of ui.querySelectorAll(".pet-food-list label")) {
+      if (!label.hidden) { const box = label.querySelector("input"); if (box) box.checked = true; }
+    }
+    syncPetFoodSummary();
+    saveSettings();
+  });
+  uiEl("pet-food-none")?.addEventListener("click", () => {
+    for (const label of ui.querySelectorAll(".pet-food-list label")) {
+      if (!label.hidden) { const box = label.querySelector("input"); if (box) box.checked = false; }
+    }
+    syncPetFoodSummary();
+    saveSettings();
+  });
+  for (const btn of ui.querySelectorAll("[data-pet-diff]")) {
+    btn.addEventListener("click", () => {
+      const diff = btn.dataset.petDiff;
+      const boxes = [...ui.querySelectorAll(`.pet-food-list label[data-diff="${diff}"] input`)];
+      const target = !boxes.length || boxes.some(b => !b.checked);
+      for (const box of boxes) box.checked = target;
+      syncPetFoodSummary();
+      saveSettings();
+    });
+  }
+
+  let fruitSeedSignature = null;
+  let flowerSeasonSignature = null;
+  function syncFlowerSeason(game) {
+    const season = game.season?.season, seeds = seasonalFlowerSeeds(season);
+    const signature = seeds.join("|");
+    if (signature === flowerSeasonSignature) return;
+    flowerSeasonSignature = signature;
+    const select = ui.getElementById("flower-seed");
+    const previous = select.value && select.value !== "none" ? select.value : savedSettings.controls?.["flower-seed"] || "Sunpetal Seed";
+    select.replaceChildren(new Option(seeds.length ? "Chọn hạt đúng mùa" : "Đang đọc mùa…", "none"),
+      ...seeds.map(seed => new Option(seed, seed)));
+    select.disabled = !seeds.length;
+    select.value = seeds.includes(previous) ? previous : "none";
+    syncFlowerManualControls();
+    priorityRenderers.get(select)?.();
+    ui.getElementById("flower-season").textContent = seeds.length
+      ? `Mùa ${{ spring: "Xuân", summer: "Hè", autumn: "Thu", winter: "Đông" }[season]} · ${seeds.length} loại hạt hoa`
+      : "Chưa đọc được mùa — tạm chờ trồng hoa.";
+    if (seeds.length && select.value === "none")
+      ui.getElementById("flower-plant-status").textContent = "Hãy chọn hạt hoa phù hợp mùa hiện tại; giữ nguyên nguyên liệu lai đã chọn.";
+  }
+  function syncFruitSeason(game) {
+    const seeds = seasonalFruitSeeds(game);
+    const signature = seeds.join("|");
+    if (signature === fruitSeedSignature) return;
+    fruitSeedSignature = signature;
+    const group = ui.querySelector('.seed-priority-row[data-kind="fruit"]');
+    group.dataset.allowed = JSON.stringify(seeds);
+    for (const select of group.querySelectorAll("select")) priorityRenderers.get(select)?.();
+  }
+  let cropSeason = null, cropIconBase = "", cropSeedSignature = "";
+  function syncCropSeason(game) {
+    syncSeedInventory(game);
+    syncFruitSeason(game);
+    syncFlowerSeason(game);
+    const season = game.season?.season;
+    const seeds = seasonalCropSeeds(season, game);
+    const signature = seeds.join("|");
+    // Asset URLs stay fixed during this page session. Avoid querying every
+    // image on every farming tick once the season and icon base are known.
+    if (season === cropSeason && cropIconBase && signature === cropSeedSignature) return;
+    const image = [...document.querySelectorAll("img")].find(img => /\/crops\/[^/]+\/(?:seed|seedling|halfway|almost|ready|crop)\.png(?:\?|$)/.test(img.src));
+    const base = image?.src.match(/^(.*?)\/crops\//)?.[1]?.replace(/\/volcano$/, "");
+    const iconBase = base ? `${base}/crops` : (cropIconBase || "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets/crops");
+    if (season === cropSeason && iconBase === cropIconBase && signature === cropSeedSignature) return;
+    cropSeason = season;
+    cropSeedSignature = signature;
+    cropIconBase = iconBase;
+    const priorityGroup = ui.querySelector('.seed-priority-row[data-kind="crop"]');
+    priorityGroup.dataset.allowed = JSON.stringify(seeds);
+    priorityGroup.dataset.iconBase = iconBase;
+    for (const id of ["flower-seed", "flower-crossbreed"]) priorityRenderers.get(ui.getElementById(id))?.();
+    for (const select of priorityGroup.querySelectorAll("select")) priorityRenderers.get(select)?.();
+    const previous = cropSeedSelect.value || savedSettings.controls?.["crop-seed"];
+    cropSeedSelect.replaceChildren(...seeds.map(seed => {
+      const option = document.createElement("option");
+      option.value = option.textContent = seed;
+      return option;
+    }));
+    cropSeedSelect.disabled = !seeds.length;
+    cropSeedSelect.value = seeds.includes(previous) ? previous
+      : seeds.find(seed => Number(game.inventory[seed] ?? 0) >= 1) || seeds[0] || "";
+    uiEl("crop-season").textContent = seeds.length
+      ? `Mùa ${{ spring: "Xuân", summer: "Hè", autumn: "Thu", winter: "Đông" }[season]} · ${seeds.length} loại hạt`
+      : "Chưa đọc được mùa — tạm chờ trồng crop.";
+    if (seeds.length) saveSettings();
+  }
+  window.setInterval(() => {
+    if (running || document.hidden || isMinimized) return;
+    try {
+      const context = gameContext(fibers(reactRoot()));
+      const snapshot = context?.gameService?.getSnapshot?.() ?? context?.gameService?.state;
+      if (snapshot?.context?.state?.inventory) {
+        syncCropSeason(snapshot.context.state);
+        renderPowerSkills(Object.keys(snapshot.context.state.bumpkin?.skills || {}));
+      }
+    } catch {}
+  }, 10000);
+
+  const dragHandle = uiEl("drag-handle");
+  const positionKey = "sfl-auto-farmer-panel-position";
+  let drag = null;
+  function fitPanelHeight() {
+    const viewportHeight = window.visualViewport?.height || innerHeight;
+    const top = Math.max(0, Math.min(host.getBoundingClientRect().top, Math.max(0, viewportHeight - 160)));
+    host.style.top = `${top}px`;
+    host.style.setProperty("--panel-top", `${top}px`);
+    ui.querySelector("section").style.maxHeight = `${Math.max(0, viewportHeight - top - 12)}px`;
+  }
+  function movePanel(x, y) {
+    const rect = host.getBoundingClientRect();
+    host.style.right = "auto";
+    host.style.left = `${Math.max(0, Math.min(x, innerWidth - rect.width))}px`;
+    host.style.top = `${Math.max(0, Math.min(y, innerHeight - rect.height))}px`;
+    fitPanelHeight();
+  }
+  function savePanelPosition() {
+    const { left: x, top: y } = host.getBoundingClientRect();
+    try { localStorage.setItem(positionKey, JSON.stringify({ x, y })); } catch {}
+  }
+  try {
+    const position = JSON.parse(localStorage.getItem(positionKey));
+    if (Number.isFinite(position?.x) && Number.isFinite(position?.y))
+      movePanel(position.x, position.y);
+  } catch {}
+  const UI_RECOVERY_KEY = "sfl-auto-farmer-ui-restored-v1.9.7";
+  function recoverPanel(reset = false) {
+    mountPanel();
+    // Keep the shadow UI above the game, including after page/fullscreen changes.
+    for (const [name, value] of Object.entries({
+      display: "block", visibility: "visible", opacity: "1", "z-index": "2147483647",
+      position: "fixed"
+    })) {
+      if (host.style.getPropertyValue(name) !== value || host.style.getPropertyPriority(name) !== "important")
+        host.style.setProperty(name, value, "important");
+    }
+    if (reset) {
+      isMinimized = false;
+      renderMinimized();
+      host.style.left = "12px";
+      host.style.right = "auto";
+      host.style.top = "70px";
+      fitPanelHeight();
+      savePanelPosition();
+      saveSettings();
+      return;
+    }
+    const rect = host.getBoundingClientRect();
+    if (rect.width < 100 || rect.height < 20 || rect.right < 30 || rect.bottom < 20 ||
+        rect.left > innerWidth - 30 || rect.top > innerHeight - 20) {
+      host.style.left = "12px";
+      host.style.right = "auto";
+      host.style.top = "70px";
+      savePanelPosition();
+    }
+    fitPanelHeight();
+  }
+  window.visualViewport?.addEventListener("resize", fitPanelHeight);
+  // On the first run of this UI repair version, open the panel and reset its
+  // saved position once so a previously hidden panel becomes visible again.
+  try {
+    if (localStorage.getItem(UI_RECOVERY_KEY) !== "1") {
+      recoverPanel(true);
+      localStorage.setItem(UI_RECOVERY_KEY, "1");
+    } else recoverPanel();
+  } catch { recoverPanel(); }
+  window.setInterval(() => { if (!document.hidden) recoverPanel(); }, 5000);
+  document.addEventListener("fullscreenchange", () => recoverPanel());
+  window.addEventListener("keydown", event => {
+    if (event.ctrlKey && event.altKey && event.key.toLowerCase() === "f") {
+      event.preventDefault();
+      recoverPanel(true);
+      console.info("[AutoBot] Đã khôi phục giao diện Auto Farmer.");
+    }
+  }, true);
+  dragHandle.addEventListener("pointerdown", event => {
+    if (event.target === minimizeBtn) return;
+    if (event.button !== 0 || !event.isPrimary) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const rect = host.getBoundingClientRect();
+    drag = { id: event.pointerId, dx: event.clientX - rect.left, dy: event.clientY - rect.top };
+    dragHandle.setPointerCapture(event.pointerId);
+    dragHandle.classList.add("dragging");
+  });
+  dragHandle.addEventListener("pointermove", event => {
+    if (!drag || event.pointerId !== drag.id) return;
+    event.preventDefault();
+    event.stopPropagation();
+    movePanel(event.clientX - drag.dx, event.clientY - drag.dy);
+  });
+  function endPanelDrag(event) {
+    if (!drag || event.pointerId !== drag.id) return;
+    drag = null;
+    dragHandle.classList.remove("dragging");
+    if (dragHandle.hasPointerCapture(event.pointerId))
+      dragHandle.releasePointerCapture(event.pointerId);
+    savePanelPosition();
+  }
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
+    dragHandle.addEventListener(type, endPanelDrag);
+  window.addEventListener("resize", () => {
+    const rect = host.getBoundingClientRect();
+    movePanel(rect.left, rect.top);
+    savePanelPosition();
+  });
+
+  const status = uiEl("status");
+  function miningSpeed(kind = "wood") {
+    const prefix = kind === "stone" ? "stone" : "mining";
+    const read = (id, fallback, min, max) => {
+      const value = Number(ui.querySelector(id).value);
+      return Number.isFinite(value) && value > 0 ?
+        Math.min(max, Math.max(min, Math.floor(value))) : fallback;
+    };
+    return {
+      clicks: read(`#${prefix}-clicks`, 3, 1, 30),
+      interval: read(`#${prefix}-interval`, 300, 10, 60000),
+    };
+  }
+  function showMiningSpeed() {
+    for (const kind of ["wood", "stone"]) {
+      const { clicks, interval } = miningSpeed(kind);
+      const rateEl = ui.querySelector(kind === "stone" ? "#stone-rate" : "#mining-rate");
+      if (rateEl) rateEl.textContent = `${clicks} click / ${interval} ms · tối đa ~${Math.round(clicks * 1000 / interval)} click/s`;
+    }
+  }
+  function actionInterval(candidate) {
+    const id = candidate.action === "bón phân crop" || candidate.action === "bón phân fruit"
+      ? "#fertilizer-interval"
+      : ["crop", "fruit"].includes(candidate.kind)
+        ? candidate.action === "thu hoạch" ? "#harvest-interval"
+          : candidate.action === "trồng" ? "#grow-interval" : null
+        : null;
+    if (!id) return MIN_DELAY;
+    const value = Number(ui.querySelector(id).value);
+    return Number.isFinite(value) && value > 0
+      ? Math.min(60000, Math.max(100, Math.floor(value))) : id === "#fertilizer-interval" ? 300 : 1500;
+  }
+  function henInterval() {
+    const value = Number(uiEl("hen-interval").value);
+    return Number.isFinite(value) && value > 0 ? Math.min(60000, Math.max(100, Math.floor(value))) : 100;
+  }
+  uiEl("hen-interval").addEventListener("change", () => {
+    uiEl("hen-interval").value = henInterval();
+    saveSettings();
+  });
+  for (const id of ["#fertilizer-interval", "#grow-interval", "#harvest-interval"]) {
+    ui.querySelector(id).addEventListener("change", () => {
+      const candidate = id === "#fertilizer-interval"
+        ? { action: "bón phân crop" } : id === "#grow-interval"
+          ? { kind: "crop", action: "trồng" }
+          : { kind: "crop", action: "thu hoạch" };
+      ui.querySelector(id).value = actionInterval(candidate);
+      if (running && !power && !saving) {
+        clearTimeout(timer);
+        timer = window.setTimeout(tick, 0);
+      }
+    });
+  }
+  for (const id of ["#mining-clicks", "#mining-interval", "#stone-clicks", "#stone-interval"]) {
+    ui.querySelector(id).addEventListener("input", showMiningSpeed);
+    ui.querySelector(id).addEventListener("change", () => {
+      const prefix = id.startsWith("#stone") ? "stone" : "mining";
+      const speed = miningSpeed(prefix === "stone" ? "stone" : "wood");
+      uiEl(`${prefix}-clicks`).value = speed.clicks;
+      uiEl(`${prefix}-interval`).value = speed.interval;
+      showMiningSpeed();
+    });
+  }
+  showMiningSpeed();
+  ui.querySelectorAll("input[data-kind]").forEach(input => {
+    input.addEventListener("change", () => { enabled[input.dataset.kind] = input.checked; });
+  });
+  for (const id of ["auto-plant-flower", "auto-harvest-flower", "buy-seed-flower"]) {
+    ui.getElementById(id).addEventListener("change", event => {
+      if (!event.target.checked) return;
+      ui.getElementById("auto-flower").checked = enabled.flower = true;
+      renderGroupPriorities();
+    });
+  }
+  uiEl("power").addEventListener("change", () => {
+    nextPowerCheck = 0;
+    if (power) stop("Đã đổi tùy chọn Power Skills; hãy đóng bảng skill rồi bấm Bật lại.");
+  });
+
+  let reloadTimer = 0, reloadAt = 0, reloading = false;
+  function checkAutoReload() {
+    if (socialTask || flowerPlantTask || cookingTask) return;
+    if (reloading || !uiEl("auto-reload").checked ||
+      !reloadAt || Date.now() < reloadAt) return;
+    reloading = true;
+    stop("Đã đến 07:00 (UTC+7); đang tự làm mới trang.", true);
+    window.location.reload();
+  }
+  function scheduleAutoReload() {
+    window.clearTimeout(reloadTimer);
+    reloadAt = 0;
+    if (!uiEl("auto-reload").checked) return;
+    const now = Date.now();
+    reloadAt = (Math.floor(now / RELOAD_DAY) + 1) * RELOAD_DAY;
+    reloadTimer = window.setTimeout(function waitForReload() {
+      checkAutoReload();
+      if (!reloading && reloadAt && uiEl("auto-reload").checked)
+        reloadTimer = window.setTimeout(waitForReload, Math.min(60000, Math.max(1, reloadAt - Date.now())));
+    }, Math.min(60000, reloadAt - now));
+  }
+  uiEl("auto-reload").addEventListener("change", scheduleAutoReload);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) checkAutoReload();
+  });
+  window.addEventListener("pageshow", checkAutoReload);
+  scheduleAutoReload();
+
+  function visible(el) {
+    if (!(el instanceof Element) || !el.isConnected) return false;
+    const r = el.getBoundingClientRect(), css = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && css.display !== "none" &&
+      css.visibility === "visible" && Number(css.opacity) > 0;
+  }
+
+  function suspendDialogClosing() {
+    const input = uiEl("auto-close-dialog");
+    if (autoCloseBeforePower === null) autoCloseBeforePower = input.checked;
+    input.checked = false;
+    input.disabled = true;
+    input.title = "Tạm ngưng trong khi kiểm tra Power Skills";
+  }
+  function restoreDialogClosing() {
+    if (autoCloseBeforePower === null) return;
+    const input = uiEl("auto-close-dialog");
+    input.checked = autoCloseBeforePower;
+    input.disabled = false;
+    input.title = "";
+    autoCloseBeforePower = null;
+  }
+  let _keepAliveCtx = null, _keepAliveUnlock = null;
+  function startKeepAlive() {
+    if (!_keepAliveUnlock && navigator.locks?.request) {
+      navigator.locks.request("sfl-auto-farmer-keepalive", { mode: "exclusive" },
+        () => new Promise(resolve => { _keepAliveUnlock = resolve; })).catch(() => {});
+    }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!_keepAliveCtx) {
+        _keepAliveCtx = new AC();
+        const osc = _keepAliveCtx.createOscillator();
+        const gain = _keepAliveCtx.createGain();
+        gain.gain.value = 0;
+        osc.connect(gain);
+        gain.connect(_keepAliveCtx.destination);
+        osc.start();
+      }
+      if (_keepAliveCtx.state === "suspended") _keepAliveCtx.resume().catch(() => {});
+    } catch {}
+  }
+  function stopKeepAlive() {
+    if (_keepAliveUnlock) { _keepAliveUnlock(); _keepAliveUnlock = null; }
+    if (_keepAliveCtx) { _keepAliveCtx.close().catch(() => {}); _keepAliveCtx = null; }
+  }
+
+  function stop(reason, preserveResume = false) {
+    petWakePending = null;
+    nextPetWakeCheck = 0;
+    cookingTask = null;
+    flowerPlantTask = null;
+    socialTask = null;
+    axeRestockTask = null;
+    seedBuyTask = null;
+    henTask = null;
+    saltTask = null;
+    saltNodeTask = null;
+    giantFruitTask = null;
+    honeyTask = null;
+    compostTask = null;
+    stopKeepAlive();
+    restoreDialogClosing();
+    if (!preserveResume) {
+      rememberRunning(false);
+    }
+    autoStartPending = false;
+    clearTimeout(autoStartTimer);
+    running = false;
+    woodRow = null;
+    lastWoodChopAt = null;
+    activeKind = null;
+    activeKindEmptySince = null;
+    itemSelection = null;
+    preparedTarget = null;
+    idleScans = 0;
+    dialogWaitAt = null;
+    nextCaptchaAttemptAt = 0;
+    lastCaptchaSolvedAt = 0;
+    clearTimeout(timer);
+    pending = null;
+    power = null;
+    saving = null;
+    log(reason, "warn");
+  }
+
+  function danger(allowedDialog = null) {
+    if (!navigator.onLine) return "Mất kết nối mạng.";
+    if (location.href !== initialURL) return "Game đã chuyển trang.";
+    const snap = errorDialogSnapshot();
+    if (snap.hasCaptchaEl) return DIALOG_WAIT;
+    if (!snap.allDialogs.length) return "";
+    const allowed = allowedDialog || (power ? powerDialog() : null);
+    if (snap.allDialogs.some(el => el !== allowed)) return DIALOG_WAIT;
+    return "";
+  }
+
+  function dispatchClickEvents(types, point, dialog = null, guard = null, onClick = null) {
+    for (const type of types) {
+      if (guard && guard() === false) return false;
+      if (!point.hit.isConnected || (dialog && !visible(dialog)) ||
+        document.elementFromPoint(point.x, point.y) !== point.hit) return false;
+      if (type === "click" && onClick && onClick() === false) return false;
+      const options = {
+        bubbles: true, cancelable: true, composed: true, view: window,
+        clientX: point.x, clientY: point.y, button: 0,
+        buttons: type.endsWith("down") ? 1 : 0,
+      };
+      point.hit.dispatchEvent(type.startsWith("pointer")
+        ? new PointerEvent(type, { ...options, pointerId: 1, pointerType: "mouse", isPrimary: true })
+        : new MouseEvent(type, options));
+    }
+    _snapTick = -1;
+    return true;
+  }
+
+  function simClick(point, dialog = null, guard = null, onClick = null) {
+    return dispatchClickEvents(["mousedown", "mouseup", "click"], point, dialog, guard, onClick);
+  }
+
+  function simPointerClick(point, dialog = null, guard = null) {
+    return dispatchClickEvents(["pointerdown", "mousedown", "pointerup", "mouseup", "click"], point, dialog, guard);
+  }
+
+  const continuedDisasters = new WeakMap();
+  function tryContinueDisaster(snapshot = errorDialogSnapshot()) {
+    if ((!running && !autoStartPending) || power || !uiEl("auto-continue-disaster").checked) return false;
+    if (snapshot.blocked || snapshot.dialogs.length !== 1) return false;
+    const dialog = snapshot.dialogs[0];
+    // Only acknowledge known weather/event notices, not other Continue flows.
+    // Adjacent React elements can produce "TsunamiYou protected..." in textContent.
+    const compact = (dialog.textContent || "").toLowerCase().replace(/[^a-z]/g, "");
+    // Protection and damage variants have different body text, but the same title.
+    // Documented events: https://docs.sunflower-land.com/game-guides/seasons-and-weather
+    const eventName = ["Tsunami", "Tornado", "Great Freeze", "Insect Plague",
+      "Sunshower", "Bountiful Harvest", "Fish Frenzy", "Full Moon", "Double Delivery"]
+      .find(name => compact.includes(`specialevent${name.toLowerCase().replace(/\s/g, "")}`));
+    const season = ["Spring", "Summer", "Autumn", "Winter"].find(name =>
+      compact.includes(`${name.toLowerCase()}hasbegun`) && compact.includes(`enter${name.toLowerCase()}`));
+    if (!eventName && !season) return false;
+    const action = season ? `Enter ${season}` : "Continue";
+    const stage = season || eventName;
+    const previousAttempt = continuedDisasters.get(dialog);
+    const attempt = previousAttempt?.stage === stage ? previousAttempt : null;
+    if (attempt && Date.now() - attempt.at < 2000) return true;
+    // Give Continue time to complete, then dismiss a lingering weather notice.
+    if (attempt && !season && tryCloseDialog(false, snapshot)) return true;
+    if (attempt?.count >= 3) {
+      status.textContent = `Chưa đóng được thông báo sau 3 lần; hãy bấm ${action} thủ công.`;
+      return true;
+    }
+    const button = powerButton(dialog, action);
+    if (!button) {
+      status.textContent = `Đã nhận diện sự kiện; đang chờ nút ${action}.`;
+      return true;
+    }
+    const point = hitPoint(button);
+    if (!point) {
+      status.textContent = `Nút ${action} đang bị che; chờ nút có thể bấm.`;
+      return true;
+    }
+    continuedDisasters.set(dialog, { stage, at: Date.now(), count: (attempt?.count || 0) + 1 });
+    simClick(point, dialog, () => running || autoStartPending);
+    log(`Đã bấm ${action} ở thông báo ${stage}; chờ game tiếp tục.`);
+    return true;
+  }
+
+  let connectionRetryAt = 0;
+  let connectionRetryCount = 0;
+  let _tickId = 0, _snapTick = -1, _snapVal = null;
+  function errorDialogSnapshot() {
+    if (_tickId && _snapTick === _tickId) return _snapVal;
+    const allDialogs = [...new Set(document.querySelectorAll('[role="dialog"],[aria-modal="true"],.modal.show'))].filter(visible);
+    const hasCaptchaEl = [...document.querySelectorAll(CAPTCHA_SELECTOR)].some(visible);
+    const snap = {
+      hasCaptchaEl,
+      allDialogs,
+      blocked: hasCaptchaEl ||
+        allDialogs.some(el => /captcha|quick check|complete this challenge|verify you are human|xác minh.*con người|drag the crop into the empty slot|rotate the item until it is upright/i.test(el.textContent || "")),
+      dialogs: allDialogs.filter(el => !allDialogs.some(other => other !== el && el.contains(other))),
+    };
+    if (_tickId) { _snapTick = _tickId; _snapVal = snap; }
+    return snap;
+  }
+  const CAPTCHA_SOLVER_CONFIG = {
+    // Build-dependent DOM selectors — UNVERIFIED, cần inspect lại bằng DevTools (F12) trên game thật
+    rotate: {
+      selectors: {
+        modalContainer: '[data-testid="captcha-modal"]',
+        captchaImage: 'img[alt="captcha"]',
+        rotateLeftBtn: 'button[aria-label="Rotate Left"]',
+        rotateRightBtn: 'button[aria-label="Rotate Right"]',
+      },
+      clickDelayMs: 300, // uncalibrated
+      maxRotateClicks: 16,
+      // Optional: endpoint nhận { imageBase64 } -> trả { stepsRight: 0 | 1 | 2 | 3 }
+      visionApiUrl: null,
+    },
+    jigsaw: {
+      selectors: {
+        modalContainer: '[data-testid="jigsaw-modal"]',
+        bgCanvasOrImg: 'canvas.jigsaw-bg, img.jigsaw-bg',
+        pieceCanvasOrImg: 'canvas.jigsaw-piece, img.jigsaw-piece',
+        sliderHandle: '[role="slider"], .slider-handle, input[type="range"]',
+      },
+      scan: {
+        minXRatio: 0.2,    // uncalibrated
+        maxXRatio: 0.92,   // uncalibrated
+        stepPx: 2,
+        edgeThreshold: 35, // uncalibrated
+      },
+      drag: {
+        steps: 24,         // uncalibrated
+        stepDelayMs: 16,   // uncalibrated
+        maxDistancePx: 500,
+      },
+    },
+    dragCrop: {
+      // Verified from DOM dump: single <canvas> (~454x227) with onPointerDown/Move/Up
+      bgDiffThreshold: 55, // uncalibrated: L1 RGB distance from median grass background
+      minBlobPixels: 80,   // uncalibrated: filter out tiny grass tufts & decorative flowers
+      sampleStep: 2,       // downsample step for fast connected-component scan
+      dragSteps: 22,       // uncalibrated
+      stepDelayMs: 16,     // uncalibrated
+    },
+    cooldownMs: 3000,
+    maxAttemptsPerDialog: 3,
+  };
+
+  let captchaSolving = false;
+  let nextCaptchaAttemptAt = 0;
+  let lastCaptchaSolvedAt = 0;
+  const captchaDialogAttempts = new WeakMap();
+  const captchaSleep = ms => new Promise(resolve => window.setTimeout(resolve, ms));
+  const captchaCanRun = () => (running || autoStartPending) && Boolean(uiEl("auto-solve-captcha")?.checked);
+
+  function captureCaptchaImageData(el) {
+    const width = el.naturalWidth || el.width || el.clientWidth;
+    const height = el.naturalHeight || el.height || el.clientHeight;
+    if (!width || !height) return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(el, 0, 0, width, height);
+    try {
+      return { width, height, data: ctx.getImageData(0, 0, width, height).data };
+    } catch (err) {
+      console.error("[AutoBot][Captcha] Không đọc được pixel (CORS tainted canvas):", err);
+      return null;
+    }
+  }
+
+  function captchaElementToBase64(el) {
+    const width = el.naturalWidth || el.width || el.clientWidth;
+    const height = el.naturalHeight || el.height || el.clientHeight;
+    if (!width || !height) return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(el, 0, 0, width, height);
+    try {
+      return canvas.toDataURL("image/png");
+    } catch (err) {
+      console.error("[AutoBot][Captcha] Không xuất được base64 (CORS tainted canvas):", err);
+      return null;
+    }
+  }
+
+  function findRotateContext(snapshot) {
+    let root = document.querySelector(CAPTCHA_SOLVER_CONFIG.rotate.selectors.modalContainer) ||
+      [...snapshot.allDialogs].reverse().find(el => /rotate the item until it is upright/i.test(el.textContent || "")) ||
+      null;
+    if (!root) {
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        if (node.nodeValue && /rotate the item until it is upright/i.test(node.nodeValue)) {
+          root = node.parentElement?.closest('[role="dialog"],[aria-modal="true"],div');
+          break;
+        }
+      }
+    }
+    if (!root || !visible(root)) return null;
+
+    const media = [...root.querySelectorAll("img, canvas")].filter(visible);
+    // Verified from DOM dump: arrow_left/arrow_right are 24x26 icons inside buttons;
+    // the rotated item is the larger image (e.g. 91x91) outside buttons with CSS matrix transform.
+    const isArrowIcon = el => el.tagName === "IMG" && /arrow_(?:left|right)/i.test(el.currentSrc || el.getAttribute("src") || "");
+    const nonArrow = media.filter(el => !isArrowIcon(el) && !el.closest('button,[role="button"]'));
+    const img = root.querySelector(CAPTCHA_SOLVER_CONFIG.rotate.selectors.captchaImage) ||
+      nonArrow.find(el => getCssRotationDegrees(el) !== null) ||
+      nonArrow.sort((a, b) => {
+        const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+        return (rb.width * rb.height) - (ra.width * ra.height);
+      })[0] ||
+      null;
+
+    const buttons = [...root.querySelectorAll('button,[role="button"]')].filter(visible);
+    const submitBtn = buttons.find(b => b.textContent?.trim().toLowerCase() === "submit") || null;
+    const leftArrowImg = media.find(el => el.tagName === "IMG" && /arrow_left/i.test(el.currentSrc || el.getAttribute("src") || ""));
+    const rightArrowImg = media.find(el => el.tagName === "IMG" && /arrow_right/i.test(el.currentSrc || el.getAttribute("src") || ""));
+    const rotateLeftBtn = root.querySelector(CAPTCHA_SOLVER_CONFIG.rotate.selectors.rotateLeftBtn) ||
+      (leftArrowImg && clickableElement(leftArrowImg)) ||
+      buttons.find(b => b !== submitBtn) || null;
+    const rotateRightBtn = root.querySelector(CAPTCHA_SOLVER_CONFIG.rotate.selectors.rotateRightBtn) ||
+      (rightArrowImg && clickableElement(rightArrowImg)) ||
+      buttons.find(b => b !== submitBtn && b !== rotateLeftBtn) || null;
+
+    if (!img || !rotateRightBtn || !submitBtn) return null;
+    return { root, img, rotateLeftBtn, rotateRightBtn, submitBtn };
+  }
+
+  function normalizeAngleDeg(deg) {
+    return ((Math.round(deg) % 360) + 360) % 360;
+  }
+
+  function parseRotationString(str) {
+    if (!str || str === "none") return null;
+    const degMatch = str.match(/rotate(?:Z)?\(\s*(-?\d+(?:\.\d+)?)deg\s*\)/i) ||
+      str.match(/^\s*(-?\d+(?:\.\d+)?)deg\s*$/i);
+    if (degMatch) {
+      const deg = Number(degMatch[1]);
+      return Number.isFinite(deg) ? normalizeAngleDeg(deg) : null;
+    }
+    const radMatch = str.match(/rotate(?:Z)?\(\s*(-?\d+(?:\.\d+)?)rad\s*\)/i) ||
+      str.match(/^\s*(-?\d+(?:\.\d+)?)rad\s*$/i);
+    if (radMatch) {
+      const rad = Number(radMatch[1]);
+      return Number.isFinite(rad) ? normalizeAngleDeg(rad * (180 / Math.PI)) : null;
+    }
+    const turnMatch = str.match(/rotate(?:Z)?\(\s*(-?\d+(?:\.\d+)?)turn\s*\)/i) ||
+      str.match(/^\s*(-?\d+(?:\.\d+)?)turn\s*$/i);
+    if (turnMatch) {
+      const turn = Number(turnMatch[1]);
+      return Number.isFinite(turn) ? normalizeAngleDeg(turn * 360) : null;
+    }
+    const matMatch = str.match(/^matrix(?:3d)?\(([^)]+)\)$/);
+    if (matMatch) {
+      const values = matMatch[1].split(",").map(Number);
+      if (values.length >= 2 && values.every(Number.isFinite)) {
+        const [a, b] = values;
+        return normalizeAngleDeg(Math.atan2(b, a) * (180 / Math.PI));
+      }
+    }
+    return null;
+  }
+
+  function getCssRotationDegrees(el) {
+    // 1. Prefer inline style first so CSS transition interpolation never causes overshoot
+    for (const target of [el, el.parentElement]) {
+      if (!target || !target.style) continue;
+      const inlineAngle = parseRotationString(target.style.transform) ??
+        parseRotationString(target.style.rotate);
+      if (inlineAngle !== null) return inlineAngle;
+    }
+    // 2. Fallback to computed style (supports matrix, matrix3d, and standalone CSS rotate)
+    for (const target of [el, el.parentElement]) {
+      if (!target) continue;
+      const style = window.getComputedStyle(target);
+      const computedAngle = parseRotationString(style.transform || style.webkitTransform) ??
+        parseRotationString(style.rotate);
+      if (computedAngle !== null) return computedAngle;
+    }
+    return null;
+  }
+
+  async function detectRotateStepsFromPixels(imgEl) {
+    if (!CAPTCHA_SOLVER_CONFIG.rotate.visionApiUrl) {
+      log("CAPTCHA Rotate: ảnh không dùng CSS transform và chưa cấu hình visionApiUrl; hãy xử lý thủ công.", "warn");
+      return null;
+    }
+    const imageBase64 = captchaElementToBase64(imgEl);
+    if (!imageBase64) return null;
+    const res = await fetch(CAPTCHA_SOLVER_CONFIG.rotate.visionApiUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ imageBase64 }),
+    });
+    if (!res.ok) throw new Error(`Vision API HTTP ${res.status}`);
+    const data = await res.json();
+    const steps = Number(data?.stepsRight);
+    return Number.isInteger(steps) && steps >= 0 && steps <= 3 ? steps : null;
+  }
+
+  function clickCaptchaButton(btn, root) {
+    const point = hitPoint(btn);
+    if (point) return simClick(point, root, captchaCanRun);
+    if (!captchaCanRun() || !btn.isConnected) return false;
+    btn.click();
+    _snapTick = -1;
+    return true;
+  }
+
+  function angleDistanceToZero(deg) {
+    const n = ((deg % 360) + 360) % 360;
+    return Math.min(n, 360 - n);
+  }
+
+  async function solveRotateCaptcha(ctx) {
+    const { root, img, rotateLeftBtn, rotateRightBtn, submitBtn } = ctx;
+    let cssDeg = getCssRotationDegrees(img);
+
+    if (cssDeg === null) {
+      const style = window.getComputedStyle(img);
+      const transform = style.transform || style.webkitTransform;
+      if (transform === "none") {
+        cssDeg = 0;
+      } else {
+        const stepsRight = await detectRotateStepsFromPixels(img);
+        if (stepsRight === null) return false;
+        const plan = stepsRight === 3
+          ? { direction: "left", clicks: 1 }
+          : { direction: "right", clicks: stepsRight };
+        const clicks = Math.min(plan.clicks, CAPTCHA_SOLVER_CONFIG.rotate.maxRotateClicks);
+        const targetBtn = plan.direction === "left" && rotateLeftBtn ? rotateLeftBtn : rotateRightBtn;
+        for (let i = 0; i < clicks; i++) {
+          if (!captchaCanRun() || !targetBtn.isConnected || !visible(root)) return false;
+          if (!clickCaptchaButton(targetBtn, root)) return false;
+          await captchaSleep(CAPTCHA_SOLVER_CONFIG.rotate.clickDelayMs);
+        }
+        if (!captchaCanRun() || !submitBtn.isConnected || !visible(root)) return false;
+        if (clickCaptchaButton(submitBtn, root)) {
+          log("CAPTCHA Rotate: đã xoay và bấm Submit.", "success");
+          return true;
+        }
+        return false;
+      }
+    }
+
+    // Closed-loop CSS rotation: supports 15°/30°/45°/90°/any step size and auto-verifies direction
+    let preferLeft = cssDeg > 0 && cssDeg <= 180;
+    let unchangedStreak = 0;
+    for (let i = 0; i < CAPTCHA_SOLVER_CONFIG.rotate.maxRotateClicks; i++) {
+      const currentDeg = getCssRotationDegrees(img) ?? 0;
+      const distBefore = angleDistanceToZero(currentDeg);
+      if (distBefore <= 5) break;
+
+      const btn = preferLeft && rotateLeftBtn ? rotateLeftBtn : rotateRightBtn;
+      if (!captchaCanRun() || !btn.isConnected || !visible(root)) return false;
+      if (!clickCaptchaButton(btn, root)) return false;
+      await captchaSleep(CAPTCHA_SOLVER_CONFIG.rotate.clickDelayMs);
+
+      const nextDeg = getCssRotationDegrees(img) ?? 0;
+      const distAfter = angleDistanceToZero(nextDeg);
+      if (distAfter <= 5) break;
+      if (nextDeg === currentDeg) {
+        if (++unchangedStreak >= 3) break;
+        continue;
+      }
+      unchangedStreak = 0;
+      if (distAfter > distBefore) preferLeft = !preferLeft;
+    }
+
+    const finalDeg = getCssRotationDegrees(img) ?? 0;
+    if (angleDistanceToZero(finalDeg) > 5) {
+      log(`CAPTCHA Rotate: góc cuối còn ${finalDeg}° sau khi xoay; dừng để tránh bấm Submit sai.`, "warn");
+      return false;
+    }
+
+    if (!captchaCanRun() || !submitBtn.isConnected || !visible(root)) return false;
+    if (clickCaptchaButton(submitBtn, root)) {
+      log("CAPTCHA Rotate: đã xoay về 0° và bấm Submit.", "success");
+      return true;
+    }
+    return false;
+  }
+
+  function findJigsawContext(snapshot) {
+    const root = document.querySelector(CAPTCHA_SOLVER_CONFIG.jigsaw.selectors.modalContainer) ||
+      snapshot.dialogs[0] || document;
+    const bgEl = root.querySelector(CAPTCHA_SOLVER_CONFIG.jigsaw.selectors.bgCanvasOrImg);
+    const pieceEl = root.querySelector(CAPTCHA_SOLVER_CONFIG.jigsaw.selectors.pieceCanvasOrImg);
+    const handleEl = root.querySelector(CAPTCHA_SOLVER_CONFIG.jigsaw.selectors.sliderHandle);
+    if (!bgEl || !pieceEl || !handleEl || !visible(bgEl) || !visible(handleEl)) return null;
+    return { root: root === document ? bgEl.closest("div") || document.body : root, bgEl, pieceEl, handleEl };
+  }
+
+  function toGrayscale(rgba, width, height) {
+    const gray = new Float32Array(width * height);
+    for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
+      gray[i] = 0.299 * rgba[p] + 0.587 * rgba[p + 1] + 0.114 * rgba[p + 2];
+    }
+    return gray;
+  }
+
+  function getPieceBounds(pieceImg) {
+    const { width, height, data } = pieceImg;
+    let minX = width, minY = height, maxX = -1, maxY = -1;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        if (data[(y * width + x) * 4 + 3] > 128) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX <= minX || maxY <= minY) return null;
+    return { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 };
+  }
+
+  function findJigsawOffsetX(bgImg, pieceImg) {
+    const bounds = getPieceBounds(pieceImg);
+    if (!bounds) return null;
+    const bgGray = toGrayscale(bgImg.data, bgImg.width, bgImg.height);
+    const pieceAlpha = pieceImg.data;
+    const edgePoints = [];
+
+    for (let y = bounds.y + 1; y < bounds.y + bounds.h - 1; y++) {
+      for (let x = bounds.x + 1; x < bounds.x + bounds.w - 1; x++) {
+        if (pieceAlpha[(y * pieceImg.width + x) * 4 + 3] <= 128) continue;
+        const leftA = pieceAlpha[(y * pieceImg.width + (x - 1)) * 4 + 3];
+        const rightA = pieceAlpha[(y * pieceImg.width + (x + 1)) * 4 + 3];
+        const upA = pieceAlpha[((y - 1) * pieceImg.width + x) * 4 + 3];
+        const downA = pieceAlpha[((y + 1) * pieceImg.width + x) * 4 + 3];
+        if (leftA <= 128 || rightA <= 128 || upA <= 128 || downA <= 128) {
+          edgePoints.push({ dx: x - bounds.x, dy: y - bounds.y });
+        }
+      }
+    }
+    if (!edgePoints.length) return null;
+
+    const { minXRatio, maxXRatio, stepPx, edgeThreshold } = CAPTCHA_SOLVER_CONFIG.jigsaw.scan;
+    const startX = Math.max(1, Math.floor(bgImg.width * minXRatio));
+    const endX = Math.min(bgImg.width - bounds.w - 2, Math.floor(bgImg.width * maxXRatio));
+    let bestX = null, bestScore = -1;
+
+    for (let candidateX = startX; candidateX <= endX; candidateX += stepPx) {
+      let score = 0;
+      for (let i = 0; i < edgePoints.length; i++) {
+        const px = candidateX + edgePoints[i].dx;
+        const py = bounds.y + edgePoints[i].dy;
+        if (px <= 0 || px >= bgImg.width - 1 || py <= 0 || py >= bgImg.height - 1) continue;
+        const idx = py * bgImg.width + px;
+        const grad = Math.abs(bgGray[idx + 1] - bgGray[idx - 1]) +
+          Math.abs(bgGray[idx + bgImg.width] - bgGray[idx - bgImg.width]);
+        if (grad >= edgeThreshold) score += grad;
+      }
+      if (score > bestScore) { bestScore = score; bestX = candidateX; }
+    }
+    return bestX === null ? null : Math.max(0, bestX - bounds.x);
+  }
+
+  async function dragJigsawSlider(handleEl, distancePx) {
+    const { steps, stepDelayMs, maxDistancePx } = CAPTCHA_SOLVER_CONFIG.jigsaw.drag;
+    if (!Number.isFinite(distancePx) || distancePx <= 0 || distancePx > maxDistancePx) return false;
+
+    if (handleEl.tagName === "INPUT" && handleEl.type === "range") {
+      if (!captchaCanRun()) return false;
+      const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
+      const min = Number(handleEl.min) || 0;
+      const max = Number(handleEl.max) || 100;
+      const trackWidth = handleEl.getBoundingClientRect().width || distancePx;
+      const ratio = Math.min(1, Math.max(0, distancePx / trackWidth));
+      const targetVal = String(Math.round(min + ratio * (max - min)));
+      if (nativeSetter) nativeSetter.call(handleEl, targetVal);
+      else handleEl.value = targetVal;
+      handleEl.dispatchEvent(new Event("input", { bubbles: true }));
+      handleEl.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    }
+
+    const rect = handleEl.getBoundingClientRect();
+    const startX = rect.left + rect.width / 2;
+    const startY = rect.top + rect.height / 2;
+    let lastX = startX, lastY = startY;
+    const firePointer = (type, clientX, clientY, buttons) => {
+      const opts = { bubbles: true, cancelable: true, composed: true, view: window, clientX, clientY, buttons, button: 0 };
+      handleEl.dispatchEvent(new PointerEvent(type.replace("mouse", "pointer"), { ...opts, pointerId: 1, pointerType: "mouse", isPrimary: true }));
+      handleEl.dispatchEvent(new MouseEvent(type, opts));
+    };
+
+    firePointer("mousedown", startX, startY, 1);
+    try {
+      for (let i = 1; i <= steps; i++) {
+        if (!captchaCanRun() || !handleEl.isConnected) return false;
+        const t = i / steps;
+        const eased = 1 - Math.pow(1 - t, 3);
+        lastX = startX + distancePx * eased;
+        lastY = startY + (Math.random() - 0.5) * 2;
+        firePointer("mousemove", lastX, lastY, 1);
+        await captchaSleep(stepDelayMs);
+      }
+      lastX = startX + distancePx;
+      lastY = startY;
+      return true;
+    } finally {
+      if (handleEl.isConnected) firePointer("mouseup", lastX, lastY, 0);
+    }
+  }
+
+  async function solveJigsawCaptcha(ctx) {
+    const { bgEl, pieceEl, handleEl } = ctx;
+    const bgImg = captureCaptchaImageData(bgEl);
+    const pieceImg = captureCaptchaImageData(pieceEl);
+    if (!bgImg || !pieceImg) return false;
+    const rawOffsetX = findJigsawOffsetX(bgImg, pieceImg);
+    if (rawOffsetX === null) return false;
+    const scaleX = bgEl.getBoundingClientRect().width / bgImg.width;
+    const cssDistancePx = rawOffsetX * scaleX;
+    const ok = await dragJigsawSlider(handleEl, cssDistancePx);
+    if (ok) log(`CAPTCHA Jigsaw: đã kéo slider ${cssDistancePx.toFixed(1)}px.`, "success");
+    return ok;
+  }
+
+  function findDragCropContext(snapshot) {
+    let root = [...snapshot.allDialogs].reverse().find(el => /drag the crop into the empty slot/i.test(el.textContent || "")) || null;
+    if (!root) {
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        if (node.nodeValue && /drag the crop into the empty slot/i.test(node.nodeValue)) {
+          root = node.parentElement?.closest('[role="dialog"],[aria-modal="true"],div');
+          break;
+        }
+      }
+    }
+    if (!root || !visible(root)) return null;
+    const canvas = [...root.querySelectorAll("canvas")].find(el => {
+      if (!visible(el)) return false;
+      const r = el.getBoundingClientRect();
+      return r.width >= 150 && r.height >= 100;
+    }) || null;
+    if (!canvas) return null;
+    return { root, canvas };
+  }
+
+  function analyzeDragCropCanvas(canvas) {
+    const img = captureCaptchaImageData(canvas);
+    if (!img) return null;
+    const { width, height, data } = img;
+    const { bgDiffThreshold, minBlobPixels, sampleStep } = CAPTCHA_SOLVER_CONFIG.dragCrop;
+
+    // 1. Estimate dominant grass background color via coarse sampling
+    const rHist = new Uint32Array(16), gHist = new Uint32Array(16), bHist = new Uint32Array(16);
+    for (let y = 0; y < height; y += 4) {
+      for (let x = 0; x < width; x += 4) {
+        const p = (y * width + x) * 4;
+        if (data[p + 3] < 200) continue;
+        rHist[data[p] >> 4]++;
+        gHist[data[p + 1] >> 4]++;
+        bHist[data[p + 2] >> 4]++;
+      }
+    }
+    const peakBin = hist => {
+      let best = 0;
+      for (let i = 1; i < hist.length; i++) if (hist[i] > hist[best]) best = i;
+      return best * 16 + 8;
+    };
+    const bgR = peakBin(rHist), bgG = peakBin(gHist), bgB = peakBin(bHist);
+
+    // 2. Build downsampled foreground mask (pixels differing significantly from grass)
+    const gw = Math.ceil(width / sampleStep);
+    const gh = Math.ceil(height / sampleStep);
+    const mask = new Uint8Array(gw * gh);
+    const lumGrid = new Float32Array(gw * gh);
+
+    for (let gy = 0; gy < gh; gy++) {
+      const y = Math.min(height - 1, gy * sampleStep);
+      for (let gx = 0; gx < gw; gx++) {
+        const x = Math.min(width - 1, gx * sampleStep);
+        const p = (y * width + x) * 4;
+        if (data[p + 3] < 128) continue;
+        const r = data[p], g = data[p + 1], b = data[p + 2];
+        const diff = Math.abs(r - bgR) + Math.abs(g - bgG) + Math.abs(b - bgB);
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const idx = gy * gw + gx;
+        lumGrid[idx] = lum;
+        if (diff >= bgDiffThreshold || lum < 75) {
+          mask[idx] = 1;
+        }
+      }
+    }
+
+    // 3. Connected-components (radius-2 neighborhood so sprite parts merge into 1 blob)
+    const visited = new Uint8Array(gw * gh);
+    const blobs = [];
+    const minCells = Math.max(12, Math.floor(minBlobPixels / (sampleStep * sampleStep)));
+    const queue = new Int32Array(gw * gh);
+
+    for (let gy = 0; gy < gh; gy++) {
+      for (let gx = 0; gx < gw; gx++) {
+        const start = gy * gw + gx;
+        if (!mask[start] || visited[start]) continue;
+
+        let head = 0, tail = 0;
+        queue[tail++] = start;
+        visited[start] = 1;
+
+        let count = 0, sumX = 0, sumY = 0, sumLum = 0, sumLumSq = 0;
+        while (head < tail) {
+          const cur = queue[head++];
+          const cy = Math.floor(cur / gw);
+          const cx = cur - cy * gw;
+          count++;
+          sumX += cx;
+          sumY += cy;
+          const lum = lumGrid[cur];
+          sumLum += lum;
+          sumLumSq += lum * lum;
+
+          for (let dy = -2; dy <= 2; dy++) {
+            const ny = cy + dy;
+            if (ny < 0 || ny >= gh) continue;
+            for (let dx = -2; dx <= 2; dx++) {
+              const nx = cx + dx;
+              if (nx < 0 || nx >= gw) continue;
+              const nIdx = ny * gw + nx;
+              if (mask[nIdx] && !visited[nIdx]) {
+                visited[nIdx] = 1;
+                queue[tail++] = nIdx;
+              }
+            }
+          }
+        }
+
+        if (count >= minCells) {
+          const meanLum = sumLum / count;
+          const varLum = Math.max(0, (sumLumSq / count) - meanLum * meanLum);
+          blobs.push({
+            count,
+            cx: (sumX / count) * sampleStep,
+            cy: (sumY / count) * sampleStep,
+            meanLum,
+            stdLum: Math.sqrt(varLum),
+          });
+        }
+      }
+    }
+
+    if (blobs.length < 2) return null;
+    blobs.sort((a, b) => b.count - a.count);
+    const [a, b] = blobs;
+
+    const scoreA = a.meanLum + a.stdLum * 0.8;
+    const scoreB = b.meanLum + b.stdLum * 0.8;
+    const crop = scoreA >= scoreB ? a : b;
+    const slot = scoreA >= scoreB ? b : a;
+
+    return { width, height, crop, slot };
+  }
+
+  async function dragCanvasPointer(canvas, startX, startY, endX, endY) {
+    const { dragSteps, stepDelayMs } = CAPTCHA_SOLVER_CONFIG.dragCrop;
+    let lastX = startX, lastY = startY;
+    const fire = (type, clientX, clientY, buttons) => {
+      const opts = {
+        bubbles: true, cancelable: true, composed: true, view: window,
+        clientX, clientY, button: 0, buttons,
+        pointerId: 1, pointerType: "mouse", isPrimary: true,
+      };
+      canvas.dispatchEvent(new PointerEvent(type, opts));
+    };
+
+    fire("pointerdown", startX, startY, 1);
+    try {
+      for (let i = 1; i <= dragSteps; i++) {
+        if (!captchaCanRun() || !canvas.isConnected) return false;
+        const t = i / dragSteps;
+        const eased = 1 - Math.pow(1 - t, 3);
+        lastX = startX + (endX - startX) * eased;
+        lastY = startY + (endY - startY) * eased;
+        fire("pointermove", lastX, lastY, 1);
+        await captchaSleep(stepDelayMs);
+      }
+      lastX = endX;
+      lastY = endY;
+      return true;
+    } finally {
+      if (canvas.isConnected) fire("pointerup", lastX, lastY, 0);
+    }
+  }
+
+  async function solveDragCropCaptcha(ctx) {
+    const { canvas } = ctx;
+    const analysis = analyzeDragCropCanvas(canvas);
+    if (!analysis) {
+      log("CAPTCHA Drag Crop: không phân tách được cây và ô bóng đen trên canvas.", "warn");
+      return false;
+    }
+
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = rect.width / analysis.width;
+    const scaleY = rect.height / analysis.height;
+    const startX = rect.left + analysis.crop.cx * scaleX;
+    const startY = rect.top + analysis.crop.cy * scaleY;
+    const endX = rect.left + analysis.slot.cx * scaleX;
+    const endY = rect.top + analysis.slot.cy * scaleY;
+
+    const ok = await dragCanvasPointer(canvas, startX, startY, endX, endY);
+    if (ok) {
+      log(`CAPTCHA Drag Crop: đã kéo từ (${Math.round(analysis.crop.cx)}, ${Math.round(analysis.crop.cy)}) → (${Math.round(analysis.slot.cx)}, ${Math.round(analysis.slot.cy)}).`, "success");
+    }
+    return ok;
+  }
+
+  function trySolveCaptcha(snapshot = errorDialogSnapshot()) {
+    if (!captchaCanRun() || !snapshot.blocked) return false;
+    if (captchaSolving || Date.now() < nextCaptchaAttemptAt) return true;
+
+    const rotateCtx = findRotateContext(snapshot);
+    const dragCropCtx = rotateCtx ? null : findDragCropContext(snapshot);
+    const jigsawCtx = (rotateCtx || dragCropCtx) ? null : findJigsawContext(snapshot);
+    const activeCtx = rotateCtx || dragCropCtx || jigsawCtx;
+    if (!activeCtx) return false;
+
+    const mode = rotateCtx ? "Rotate" : dragCropCtx ? "Drag Crop" : "Jigsaw";
+    const attempts = captchaDialogAttempts.get(activeCtx.root) || 0;
+    if (attempts >= CAPTCHA_SOLVER_CONFIG.maxAttemptsPerDialog) {
+      status.textContent = "Tự giải CAPTCHA thất bại sau 3 lần; hãy xử lý thủ công.";
+      return true;
+    }
+
+    captchaDialogAttempts.set(activeCtx.root, attempts + 1);
+    captchaSolving = true;
+    log(`Đang tự động giải CAPTCHA (${mode}) lần ${attempts + 1}...`);
+
+    const runner = rotateCtx
+      ? solveRotateCaptcha(rotateCtx)
+      : dragCropCtx
+        ? solveDragCropCaptcha(dragCropCtx)
+        : solveJigsawCaptcha(jigsawCtx);
+
+    for (const t of [saltTask, cookingTask, axeRestockTask, seedBuyTask, henTask, henTask?.mix]) {
+      if (t) t.captchaInterrupted = true;
+    }
+    runner
+      .then(ok => { if (ok) lastCaptchaSolvedAt = Date.now(); })
+      .catch(err => console.error("[AutoBot][Captcha] Lỗi khi giải:", err))
+      .finally(() => {
+        captchaSolving = false;
+        _snapTick = -1;
+        nextCaptchaAttemptAt = Date.now() + CAPTCHA_SOLVER_CONFIG.cooldownMs;
+      });
+    return true;
+  }
+
+  const captchaSuccessAttempts = new WeakMap();
+  function tryContinueCaptchaSuccess(snapshot = errorDialogSnapshot()) {
+    if (!captchaCanRun() || snapshot.blocked) return false;
+    // Scan innermost/topmost dialogs and nested modal panels so CAPTCHA Success is handled
+    // even when a building modal (e.g. Aging Shed, Deli, Market) is open underneath.
+    let dialog = null, button = null;
+    const containers = [];
+    for (let i = snapshot.allDialogs.length - 1; i >= 0; i--) {
+      const d = snapshot.allDialogs[i];
+      const panels = [...d.querySelectorAll('[id^="headlessui-dialog-panel"],[data-headlessui-dialog-panel],.modal-dialog')].filter(visible);
+      for (let j = panels.length - 1; j >= 0; j--) containers.push(panels[j]);
+      containers.push(d);
+    }
+    for (const candidate of containers) {
+      const compact = (candidate.textContent || "").replace(/\s+/g, " ").trim();
+      if (!/\bsuccess!/i.test(compact) || compact.length > 120) continue;
+      const btn = powerButton(candidate, "Continue");
+      if (btn) { dialog = candidate; button = btn; break; }
+    }
+    if (!dialog && lastCaptchaSolvedAt && Date.now() - lastCaptchaSolvedAt < 30000) {
+      for (const btn of document.querySelectorAll('button,[role="button"]')) {
+        if (!visible(btn) || btn.closest('[disabled],[aria-disabled="true"],[inert]')) continue;
+        if ((btn.textContent || "").trim().toLowerCase() !== "continue") continue;
+        for (let p = btn.parentElement, depth = 0; p && depth < 6 && p !== document.body; p = p.parentElement, depth++) {
+          const compact = (p.textContent || "").replace(/\s+/g, " ").trim();
+          if (/\bsuccess!/i.test(compact) && compact.length <= 120) {
+            dialog = p; button = btn; break;
+          }
+        }
+        if (dialog) break;
+      }
+    }
+    if (!dialog || !button) return false;
+
+    const prev = captchaSuccessAttempts.get(dialog);
+    if (prev && Date.now() - prev.at < 2000) return true;
+    if (prev?.count >= 3) {
+      status.textContent = "CAPTCHA Success: chưa đóng sau 3 lần bấm Continue; hãy bấm thủ công.";
+      return true;
+    }
+
+    if (clickCaptchaButton(button, dialog)) {
+      captchaSuccessAttempts.set(dialog, { at: Date.now(), count: (prev?.count || 0) + 1 });
+      log("CAPTCHA Success: đã bấm Continue; chờ đóng hộp thoại.", "success");
+    }
+    return true;
+  }
+
+  let nextDialogActionAt = 0;
+  function handleWaitingDialog(snapshot = errorDialogSnapshot()) {
+    if ((!running && !autoStartPending) || Date.now() < nextDialogActionAt) return;
+    nextDialogActionAt = Date.now() + 1000;
+    if (snapshot.blocked) {
+      trySolveCaptcha(snapshot);
+      return;
+    }
+    if (tryContinueCaptchaSuccess(snapshot)) return;
+    if (!tryErrorRefresh(snapshot) && !tryConnectionAgain(snapshot) && !tryCloseDialog(true, snapshot) &&
+      !tryOpenRewardBox(snapshot) && !tryContinueDisaster(snapshot)) tryCloseDialog(false, snapshot);
+  }
+  const openedRewardBoxes = new WeakSet();
+  function tryOpenRewardBox(snapshot) {
+    if (snapshot.blocked || power || (!running && !autoStartPending) || snapshot.dialogs.length !== 1) return false;
+    const dialog = snapshot.dialogs[0];
+    const text = (dialog.textContent || "").replace(/\s+/g, " ").trim();
+    if (/Reward\s*Discovered/i.test(text)) return false; // Existing Claim flow.
+    if (openedRewardBoxes.has(dialog)) return true; // Wait for the reveal.
+    // A whole modal can have exactly this text too. Start from the leaf
+    // label, then find the chest image and its shared clickable container.
+    const isOpenLabel = el => /^Tap\s+to\s+open$/i.test((el.textContent || "").trim());
+    const label = [...dialog.querySelectorAll("span,p,div")].find(el =>
+      isOpenLabel(el) && ![...el.children].some(isOpenLabel) && visible(el));
+    if (!label) return false;
+    let point = null;
+    for (let parent = label.parentElement; parent && dialog.contains(parent); parent = parent.parentElement) {
+      for (const icon of parent.querySelectorAll("img")) {
+        if (!visible(icon)) continue;
+        const opener = clickableElement(icon);
+        if (!opener || !dialog.contains(opener) || !opener.contains(label)) continue;
+        point = hitPoint(icon);
+        if (point) break;
+      }
+      if (point || parent === dialog) break;
+    }
+    if (!point) {
+      status.textContent = "Đã nhận diện Tap to open; chưa tìm được vùng rương có thể bấm.";
+      return true;
+    }
+    if (!simClick(point, dialog, () => running || autoStartPending, () => openedRewardBoxes.add(dialog))) return true;
+    log("Đã bấm mở rương; chờ hiện phần thưởng để nhận.");
+    return true;
+  }
+  const ERROR_REFRESH_KEY = "sfl-auto-farmer-error-refresh-history";
+  function readErrorRefreshHistory(now = Date.now()) {
+    let history;
+    try {
+      const stored = JSON.parse(sessionStorage.getItem(ERROR_REFRESH_KEY) || "[]");
+      history = (Array.isArray(stored) ? stored : []).filter(at => Number.isFinite(at) && now - at < 600000);
+    } catch {
+      return { ok: false, message: "Không lưu được giới hạn tải lại; hãy tải lại trang thủ công." };
+    }
+    if (history.length >= 3) {
+      return { ok: false, message: "Lỗi lặp lại: đã tải lại 3 lần trong 10 phút; đang chờ, hãy kiểm tra game." };
+    }
+    const retryAt = history.length ? Math.max(...history) + 60000 : 0;
+    if (!navigator.onLine || now < retryAt) {
+      return {
+        ok: false,
+        message: !navigator.onLine ? "Mất mạng; đang chờ kết nối để tải lại."
+          : `Chờ ${Math.ceil((retryAt - now) / 1000)} giây trước lần tải lại tiếp theo.`,
+      };
+    }
+    return { ok: true, history };
+  }
+  function recordErrorRefresh(history, now = Date.now()) {
+    try {
+      sessionStorage.setItem(ERROR_REFRESH_KEY, JSON.stringify([...history, now]));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function tryConnectionAgain(snapshot = errorDialogSnapshot()) {
+    if (!running && !autoStartPending) return false;
+    if (snapshot.blocked) return false;
+    const { dialogs } = snapshot;
+    if (dialogs.length !== 1) return false;
+    const dialog = dialogs[0];
+    const text = (dialog.textContent || "").replace(/\s+/g, " ");
+    const matchesError = /Connection problem|AUTOSAVE_TIMEOUT|AUTOSAVE_FAILED|Could not reach the server|Network\s*Error|Failed to fetch|Unable to connect/i.test(text);
+    if (!matchesError) return false;
+    const button = powerButton(dialog, "Try again") || powerButton(dialog, "Retry");
+    if (!button && !/Connection problem/i.test(text)) return false;
+    // Own this error dialog so generic closing never dismisses a failed save.
+    const now = Date.now();
+    if (!navigator.onLine || now < connectionRetryAt) return true;
+    if (connectionRetryCount >= 3) {
+      const guard = readErrorRefreshHistory(now);
+      if (!guard.ok) {
+        status.textContent = guard.message;
+        return true;
+      }
+      if (!recordErrorRefresh(guard.history, now)) {
+        status.textContent = "Không lưu được giới hạn tải lại; hãy tải lại trang thủ công.";
+        return true;
+      }
+      if (running || autoStartPending) rememberRunning(true);
+      log("Kết nối chưa phục hồi sau 3 lần thử; tự tải lại trang.");
+      location.reload();
+      return true;
+    }
+    if (!connectionRetryAt) {
+      connectionRetryAt = now + 3000;
+      status.textContent = "Lỗi kết nối; chờ 3 giây rồi bấm thử lại.";
+      return true;
+    }
+    const point = button && hitPoint(button);
+    if (!point) return true;
+    if (!simClick(point, dialog, () => running || autoStartPending)) return true;
+    connectionRetryCount++;
+    connectionRetryAt = now + Math.min(60000, 10000 * 2 ** (connectionRetryCount - 1));
+    log(`Đã bấm thử lại lần ${connectionRetryCount}; chờ game kết nối và lưu lại.`);
+    return true;
+  }
+
+  const refreshErrorSeen = new WeakMap();
+  const refreshedErrors = new WeakSet();
+  function tryErrorRefresh(snapshot = errorDialogSnapshot()) {
+    if (!running && !autoStartPending) return false;
+    if (snapshot.blocked) return false;
+    const dialogs = snapshot.dialogs.filter(el => /Oops!\s*Something\s+went\s+wrong!/i.test(el.textContent || ""));
+    if (dialogs.length !== 1) return false;
+    const dialog = dialogs[0];
+    if (refreshedErrors.has(dialog)) return true;
+    const now = Date.now();
+    if (!refreshErrorSeen.has(dialog)) refreshErrorSeen.set(dialog, now);
+    if (now - refreshErrorSeen.get(dialog) < 3000) {
+      status.textContent = "Oops! Something went wrong! — chờ 3 giây rồi bấm Refresh.";
+      return true;
+    }
+    const guard = readErrorRefreshHistory(now);
+    if (!guard.ok) {
+      status.textContent = guard.message;
+      return true;
+    }
+    const button = powerButton(dialog, "Refresh");
+    const point = button && hitPoint(button);
+    if (!point) {
+      status.textContent = "Đã nhận diện lỗi; chờ nút Refresh có thể bấm.";
+      return true;
+    }
+    simClick(point, dialog, () => running || autoStartPending, () => {
+      // Persist before clicking: Refresh can unload the page synchronously.
+      if (!recordErrorRefresh(guard.history, now)) {
+        status.textContent = "Không lưu được giới hạn tải lại; hãy bấm Refresh thủ công.";
+        return false;
+      }
+      refreshedErrors.add(dialog);
+      log("Đã gửi Refresh ở hộp thoại Oops! Something went wrong!; chờ game tải lại.");
+    });
+    return true;
+  }
+
+  function waitForDialog() {
+    const reason = danger();
+    if (reason && reason !== DIALOG_WAIT) {
+      stop(reason);
+      return true;
+    }
+    if (reason === DIALOG_WAIT) {
+      const snap = errorDialogSnapshot();
+      if (dialogWaitAt === null) {
+        dialogWaitAt = Date.now();
+        log(snap.blocked && captchaCanRun()
+          ? "Phát hiện CAPTCHA; đang tự động xử lý..."
+          : "Đang chờ hộp thoại đóng; sẽ tự tiếp tục. Nếu có CAPTCHA, hãy xử lý thủ công.", "warn");
+      }
+      if (snap.blocked && captchaCanRun()) {
+        trySolveCaptcha(snap);
+      } else if (Date.now() - dialogWaitAt >= 800) {
+        handleWaitingDialog(snap);
+      }
+      return true;
+    }
+    if (dialogWaitAt !== null) {
+      nextDialogActionAt = 0;
+      connectionRetryAt = 0;
+      connectionRetryCount = 0;
+      const elapsed = Math.max(0, Date.now() - dialogWaitAt);
+      // Exclude time spent in an unrelated dialog from action timeouts.
+      if (power) power.started += elapsed;
+      if (saving) saving.started += elapsed;
+      if (pending) pending.sentAt += elapsed;
+      dialogWaitAt = null;
+      log("Hộp thoại đã đóng; tiếp tục tự động.");
+    }
+    return false;
+  }
+
+  const dialogCloseAttempts = new WeakMap();
+  const dailyRewardActions = new WeakMap();
+  function tryCloseDialog(rewardOnly = false, snapshot = errorDialogSnapshot()) {
+    if ((!running && !autoStartPending) || power) return false;
+    if (snapshot.blocked || snapshot.dialogs.length !== 1) return false;
+    const dialog = snapshot.dialogs[0];
+    // Only click a recognised modal's own overlay, never the map underneath it.
+    const panel = dialog.querySelector('[id^="headlessui-dialog-panel"],[data-headlessui-dialog-panel],.modal-dialog');
+    const yearInReview = /year\s*in\s*review/i.test(dialog.textContent);
+    if (yearInReview) {
+      const notNow = powerButton(panel || dialog, "Not now");
+      const point = notNow && hitPoint(notNow);
+      if (point && simClick(point, dialog, () => running || autoStartPending)) {
+        log("Year in Review: đã bấm Not now để tiếp tục farm.");
+        return true;
+      }
+    }
+    const rewardDiscovered = /reward\s*discovered/i.test(dialog.textContent);
+    const marketplaceSold = /item\s*sold/i.test(dialog.textContent) &&
+      /your\s*item\(s\)\s*sold\s*while\s*you\s*were\s*away/i.test(dialog.textContent);
+    const giftReceived = /sent\s*you\s*a\s*gift|gift\s*received/i.test(dialog.textContent);
+    const beeSwarm = /bee\s*swarm/i.test(dialog.textContent);
+    if (/daily\s*reward/i.test(dialog.textContent) || rewardDiscovered || marketplaceSold || giftReceived || beeSwarm) {
+      const claimButton = powerButton(panel || dialog, "Claim");
+      const continueButton = !marketplaceSold && !claimButton ? powerButton(panel || dialog, "Continue") : null;
+      const closeRewardBtn = !marketplaceSold && !claimButton && !continueButton && (giftReceived || beeSwarm)
+        ? powerButton(panel || dialog, "Close") : null;
+      const button = claimButton || continueButton || closeRewardBtn;
+      const action = claimButton ? "Claim" : closeRewardBtn ? "Close" : "Continue";
+      const stage = marketplaceSold ? "Marketplace" : rewardDiscovered ? "Reward Discovered" : giftReceived ? "Gift" : beeSwarm ? "Bee Swarm" : "Daily Reward";
+      const actionKey = `${stage}:${action}`;
+      const previous = dailyRewardActions.get(dialog);
+      const attempt = previous?.actionKey === actionKey ? previous : null;
+      // Wait for the reward response rather than closing the panel prematurely.
+      if (!button) {
+        status.textContent = `${stage}: đang chờ nút Claim / Continue.`;
+        return true;
+      }
+      if (attempt && Date.now() - attempt.at < 5000) return true;
+      if (attempt?.count >= 3) {
+        status.textContent = `${stage}: chưa có phản hồi sau 3 lần; hãy nhận thưởng thủ công.`;
+        return true;
+      }
+      const point = hitPoint(button);
+      if (!point) return true;
+      if (simClick(point, dialog, () => running || autoStartPending)) {
+        dailyRewardActions.set(dialog, { actionKey, at: Date.now(), count: (attempt?.count || 0) + 1 });
+        log(`${stage}: đã bấm ${action}; chờ game phản hồi.`);
+      }
+      return true;
+    }
+    dailyRewardActions.delete(dialog);
+    if (rewardOnly || !uiEl("auto-close-dialog").checked) return false;
+    if (!panel || !visible(panel)) return false;
+    const closeAttempt = dialogCloseAttempts.get(dialog);
+    if (closeAttempt && (Date.now() - closeAttempt.at < 2000 || closeAttempt.count >= 3)) return false;
+    const findCloseBtn = () => {
+      const closes = [...new Set([...panel.querySelectorAll('button,[role="button"],img,[aria-label],[title]')]
+        .filter(el => {
+          const label = [el.getAttribute("alt"), el.getAttribute("aria-label"), el.getAttribute("title"),
+            el.getAttribute("src")].filter(Boolean).join(" ");
+          return visible(el) && (/close|cross|exit/i.test(label) || /^(?:Close|×|✕|✖|X)$/.test(el.textContent?.trim()));
+        }).map(clickableElement).filter(el => el && panel.contains(el) && visible(el) && hitPoint(el)))];
+      return closes.length === 1 ? closes[0] : (powerButton(panel, "Close") || powerCloseButton(dialog));
+    };
+    const isDisasterAfterContinue = /special\s*event\s*[-–—:]\s*(tsunami|tornado|great\s*freeze)/i.test(dialog.textContent) &&
+      continuedDisasters.has(dialog);
+    // Prefer clicking outside on attempt 1 (except post-Continue weather notices), then fall back to Close/X.
+    if (!isDisasterAfterContinue && !closeAttempt) {
+      const r = panel.getBoundingClientRect();
+      const points = [[r.left - 16, r.top + r.height / 2], [r.right + 16, r.top + r.height / 2],
+        [r.left + r.width / 2, r.top - 16], [r.left + r.width / 2, r.bottom + 16]];
+      for (const [x, y] of points) {
+        if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+        const hit = document.elementFromPoint(x, y);
+        if (!hit || !dialog.contains(hit) || panel.contains(hit) ||
+          hit.closest('button,a,input,select,textarea,[role="button"]')) continue;
+        dialogCloseAttempts.set(dialog, { at: Date.now(), count: 1 });
+        simPointerClick({ x, y, hit }, dialog, () => running || autoStartPending);
+        log("Đã bấm ngoài hộp thoại; chờ đóng để tiếp tục.");
+        return true;
+      }
+    }
+    const closeBtn = findCloseBtn();
+    const closePoint = closeBtn && hitPoint(closeBtn);
+    if (closePoint) {
+      dialogCloseAttempts.set(dialog, { at: Date.now(), count: (closeAttempt?.count || 0) + 1 });
+      simClick(closePoint, dialog, () => running || autoStartPending);
+      log(isDisasterAfterContinue
+        ? "Đã bấm đóng thông báo thiên tai sau Continue; chờ tiếp tục farm."
+        : "Đã bấm nút đóng hộp thoại (Close/×); chờ tiếp tục farm.");
+      return true;
+    }
+    return false;
+  }
+
+  let _cachedRoot = null;
+  function reactRoot() {
+    if (_cachedRoot?.containerInfo?.isConnected && _cachedRoot.current) return _cachedRoot.current;
+    for (const rootEl of document.querySelectorAll("#root,#__next")) {
+      for (const el of [rootEl, ...rootEl.children]) {
+        const key = Object.keys(el).find(k => k.startsWith("__reactFiber$") ||
+          k.startsWith("__reactContainer$"));
+        let fiber = key && el[key];
+        if (!fiber) continue;
+        while (fiber.return) fiber = fiber.return;
+        if (fiber.stateNode?.current) {
+          _cachedRoot = fiber.stateNode;
+          return _cachedRoot.current;
+        }
+      }
+    }
+    _cachedRoot = null;
+    return null;
+  }
+
+  function fibers(root) {
+    if (!root) return [];
+    const result = [], stack = [root];
+    let sp = 1;
+    while (sp > 0 && result.length < 60000) {
+      const f = stack[--sp];
+      result.push(f);
+      if (f.sibling) stack[sp++] = f.sibling;
+      if (f.child) stack[sp++] = f.child;
+    }
+    return result;
+  }
+
+  let lastMapBoard = null, mapViewRequested = false;
+  function applyMapView() {
+    const board = document.getElementById("game-board");
+    const island = document.getElementById("genesisBlock");
+    if (!board || !island || !board.contains(island)) {
+      const nodes = fibers(reactRoot());
+      const scene = phaserScene(nodes);
+      const cam = scene?.farmCamera;
+      if (!scene || scene.location !== "farm" || !cam) { lastMapBoard = null; return false; }
+      const canvas = scene.game?.canvas || document.querySelector("canvas");
+      if (!mapViewRequested && (!uiEl("auto-map-view").checked || lastMapBoard === canvas)) return false;
+      if (pending || preparedTarget || itemSelection || power || saving || henTask || compostTask || honeyTask || seedBuyTask || giantFruitTask || saltNodeTask) return false;
+      const dialogState = errorDialogSnapshot();
+      if (dialogState.blocked || dialogState.dialogs.length) return false;
+      const input = uiEl("map-zoom");
+      const zoom = Math.min(100, Math.max(50, Number(input.value) || 75));
+      input.value = String(zoom);
+      if (typeof cam.setUserZoom === "function") cam.setUserZoom(zoom / 100);
+      else { cam.userZoom = zoom / 100; cam.applyZoom?.(); }
+      const season = gameContext(nodes)?.gameService?.getSnapshot?.()?.context?.state?.season?.season;
+      const cx = season === "winter" ? 0 : -12;
+      const cy = 1 / 2.625;
+      scene.cameras?.main?.centerOn?.(cx, cy);
+      scene.bridge?.anchors?.reprojectAll?.();
+      lastMapBoard = canvas || true;
+      mapViewRequested = false;
+      saveSettings();
+      log(`Bản đồ (Phaser): zoom ${zoom}%, đã căn giữa đảo.`);
+      return true;
+    }
+    if (!mapViewRequested && (!uiEl("auto-map-view").checked || lastMapBoard === board)) return false;
+    if (pending || preparedTarget || itemSelection || power || saving || henTask || compostTask || honeyTask || seedBuyTask || giantFruitTask || saltNodeTask) return false;
+    const dialogState = errorDialogSnapshot();
+    if (dialogState.blocked || dialogState.dialogs.length) return false;
+    const key = Object.keys(board).find(name => name.startsWith("__reactFiber$"));
+    let scale = null;
+    for (let node = key && board[key]; node && !scale; node = node.return) {
+      for (let context = node.dependencies?.firstContext; context; context = context.next) {
+        const candidate = context.memoizedValue?.scale;
+        if (typeof candidate?.get === "function" && typeof candidate?.set === "function") { scale = candidate; break; }
+      }
+    }
+    if (!scale) return false;
+    const input = uiEl("map-zoom");
+    const zoom = Math.min(100, Math.max(50, Number(input.value) || 75));
+    input.value = String(zoom);
+    scale.set(zoom / 100);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (island.isConnected && document.getElementById("game-board") === board)
+        island.scrollIntoView({ behavior: "instant", block: "center", inline: "center" });
+    }));
+    lastMapBoard = board;
+    mapViewRequested = false;
+    saveSettings();
+    log(`Bản đồ: zoom ${zoom}%, đã căn giữa đảo.`);
+    return true;
+  }
+  uiEl("apply-map-view").addEventListener("click", () => {
+    mapViewRequested = true;
+    if (!applyMapView()) log("Chờ về đảo và hoàn tất thao tác hiện tại để áp dụng zoom.");
+  });
+  uiEl("map-zoom").addEventListener("change", () => {
+    mapViewRequested = true;
+    applyMapView();
+  });
+  uiEl("auto-map-view").addEventListener("change", () => { lastMapBoard = null; });
+  window.addEventListener("resize", () => { lastMapBoard = null; });
+
+  let _ctxTick = -1, _ctxNodes = null, _ctxVal = null;
+  function gameContext(nodes) {
+    if (_tickId && _ctxTick === _tickId && _ctxNodes === nodes) return _ctxVal;
+    for (const f of nodes) {
+      for (let d = f.dependencies?.firstContext; d; d = d.next) {
+        const value = d.memoizedValue;
+        if (value?.gameService && "selectedItem" in value) {
+          if (_tickId) { _ctxTick = _tickId; _ctxNodes = nodes; _ctxVal = value; }
+          return value;
+        }
+      }
+      const value = f.memoizedProps?.value;
+      if (value?.gameService && "selectedItem" in value) {
+        if (_tickId) { _ctxTick = _tickId; _ctxNodes = nodes; _ctxVal = value; }
+        return value;
+      }
+    }
+    return null;
+  }
+
+  let _bridgeTick = -1, _bridgeNodes = null, _bridgeVal = null;
+  function gameBridge(nodes) {
+    if (typeof _tickId === "number" && _tickId && _bridgeTick === _tickId && _bridgeNodes === nodes) return _bridgeVal;
+    const check = list => {
+      for (const f of list || []) {
+        const b = f?.memoizedProps?.bridge;
+        if (typeof b?.dispatch === "function" && typeof b?.farmModal?.open === "function") return b;
+      }
+      return null;
+    };
+    let found = check(nodes);
+    if (!found && typeof document !== "undefined" && document.body) {
+      for (const el of document.body.children) {
+        const key = Object.keys(el).find(k => k.startsWith("__reactFiber$"));
+        if (!key) continue;
+        const stack = [el[key]];
+        let seen = 0;
+        while (stack.length && seen++ < 500) {
+          const f = stack.pop();
+          const b = f?.memoizedProps?.bridge;
+          if (typeof b?.dispatch === "function" && typeof b?.farmModal?.open === "function") { found = b; break; }
+          if (f.sibling) stack.push(f.sibling);
+          if (f.child) stack.push(f.child);
+        }
+        if (found) break;
+      }
+    }
+    if (found && typeof _tickId === "number" && _tickId) { _bridgeTick = _tickId; _bridgeNodes = nodes; _bridgeVal = found; }
+    return found;
+  }
+
+  function phaserScene(nodes) {
+    for (const f of nodes || []) {
+      const s = f?.memoizedProps?.scene;
+      if (s?.farmCamera && s?.cameras?.main) return s;
+      if (typeof f?.memoizedProps?.getCamera === "function") {
+        const cam = f.memoizedProps.getCamera();
+        if (cam?.scene) return cam.scene;
+      }
+    }
+    return null;
+  }
+
+  function openPhaserModal(nodes, modalName, data) {
+    const bridge = gameBridge(nodes);
+    if (!bridge || errorDialogSnapshot().blocked) return false;
+    bridge.farmModal.open(modalName, data);
+    _snapTick = -1;
+    return true;
+  }
+
+  function randomCropId() {
+    return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID().slice(0, 8)
+      : Math.random().toString(36).slice(2, 10).padEnd(8, "0");
+  }
+
+  const CROP_GROW_SECONDS = {
+    Sunflower: 60, Potato: 300, Rhubarb: 600, Pumpkin: 1800, Zucchini: 1800,
+    Carrot: 3600, Yam: 3600, Cabbage: 7200, Broccoli: 7200, Soybean: 10800,
+    Beetroot: 14400, Pepper: 14400, Cauliflower: 28800, Parsnip: 43200,
+    Eggplant: 57600, Corn: 72000, Onion: 72000, Radish: 86400, Wheat: 86400,
+    Turnip: 86400, Kale: 129600, Artichoke: 129600, Barley: 172800,
+    Saltwort: 3600, "Crystal Leaf": 3600,
+  };
+  const FRUIT_GROW_SECONDS = {
+    Tomato: 7200, Lemon: 14400, Blueberry: 21600, Orange: 28800,
+    Apple: 43200, Banana: 43200, Celestine: 21600, Lunara: 43200, Duskberry: 86400,
+  };
+  const FLOWER_GROW_DAYS = {
+    "Sunpetal Seed": 1, "Bloom Seed": 2, "Lily Seed": 5,
+    "Edelweiss Seed": 3, "Gladiolus Seed": 3, "Lavender Seed": 3, "Clover Seed": 3,
+  };
+  const BOOST_EXPIRY_MS = {
+    "Super Totem": 7 * 86400000, "Time Warp Totem": 2 * 3600000,
+    "Harvest Hourglass": 6 * 3600000, "Orchard Hourglass": 6 * 3600000,
+    "Timber Hourglass": 4 * 3600000, "Ore Hourglass": 3 * 3600000,
+    "Blossom Hourglass": 4 * 3600000,
+    "Sparrow Shrine": 7 * 86400000, "Toucan Shrine": 7 * 86400000,
+    "Badger Shrine": 7 * 86400000, "Mole Shrine": 7 * 86400000,
+    "Moth Shrine": 7 * 86400000, "Bantam Shrine": 7 * 86400000,
+  };
+  function collectBoostWindows(game, speedMap, extra = []) {
+    const windows = [...extra];
+    const surfaces = [game.collectibles, game.home?.collectibles, game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles].filter(Boolean);
+    for (const [name, speed] of Object.entries(speedMap)) {
+      const dur = BOOST_EXPIRY_MS[name];
+      if (!dur) continue;
+      for (const s of surfaces) {
+        for (const item of s[name] || []) {
+          if (!Number.isFinite(item?.createdAt)) continue;
+          const exp = item.createdAt + dur + (item.extendedMs || 0);
+          const to = item.removedAt !== undefined ? Math.min(exp, item.removedAt) : exp;
+          if (to > item.createdAt) windows.push({ from: item.createdAt, to, speed });
+        }
+      }
+      for (const w of game.boostHistory?.[name] || []) {
+        if (w?.to > w?.from) windows.push({ from: w.from, to: w.to, speed });
+      }
+    }
+    return windows;
+  }
+  function workAccruedAt(startedAt, at, windows) {
+    if (at <= startedAt) return 0;
+    const clipped = windows.map(w => ({ from: Math.max(w.from, startedAt), to: w.to, speed: w.speed })).filter(w => w.to > w.from);
+    if (!clipped.length) return at - startedAt;
+    const bounds = [...new Set([startedAt, ...clipped.flatMap(w => [w.from, w.to])])].sort((a, b) => a - b);
+    let work = 0;
+    for (let i = 0; i < bounds.length - 1; i++) {
+      const from = bounds[i], to = bounds[i + 1];
+      if (at <= from) return work;
+      const mid = (from + to) / 2;
+      const speed = clipped.reduce((acc, w) => (w.from <= mid && mid < w.to ? acc * w.speed : acc), 1);
+      work += (Math.min(at, to) - from) * speed;
+      if (at <= to) return work;
+    }
+    const tail = bounds[bounds.length - 1];
+    return at > tail ? work + (at - tail) : work;
+  }
+  function computeReadyAt(startedAt, baseDurationMs, windows) {
+    if (baseDurationMs <= 0) return startedAt;
+    const clipped = windows.map(w => ({ from: Math.max(w.from, startedAt), to: w.to, speed: w.speed })).filter(w => w.to > w.from);
+    if (!clipped.length) return startedAt + baseDurationMs;
+    const bounds = [...new Set([startedAt, ...clipped.flatMap(w => [w.from, w.to])])].sort((a, b) => a - b);
+    let acc = 0;
+    for (let i = 0; i < bounds.length - 1; i++) {
+      const from = bounds[i], to = bounds[i + 1], mid = (from + to) / 2;
+      const speed = clipped.reduce((s, w) => (w.from <= mid && mid < w.to ? s * w.speed : s), 1);
+      const segWork = (to - from) * speed;
+      if (acc + segWork >= baseDurationMs) return from + (baseDurationMs - acc) / speed;
+      acc += segWork;
+    }
+    return bounds[bounds.length - 1] + (baseDurationMs - acc);
+  }
+  function phaserPlotWeatherLocked(id, plot, game, now) {
+    const cal = game.calendar;
+    if (!cal) return false;
+    const active = ["tornado", "tsunami", "greatFreeze"].find(ev => {
+      const e = cal[ev];
+      return e?.startedAt && new Date(e.startedAt).getTime() > now - 86400000 && !e.protected;
+    });
+    if (!active) return false;
+    const frozen = game.calendar?.greatFreeze?.plotIds;
+    if (active === "greatFreeze" && Array.isArray(frozen)) return frozen.includes(id);
+    return Boolean(plot?.weather?.[active]);
+  }
+  function phaserPlotFertile(id, game) {
+    const level = Number(game.waterWell?.level || 1);
+    const hasWell = (game.buildings?.["Water Well"] || []).some(b => b.coordinates);
+    if (!hasWell && Object.keys(game.crops || {}).length <= 9) return true;
+    const supported = level >= 4 ? Infinity : [0, 9, 15, 22][level] || 9;
+    const ids = Object.keys(game.crops || {});
+    return ids.indexOf(id) < supported;
+  }
+  function phaserCropReady(plot, game, now) {
+    const crop = plot?.crop;
+    if (!crop) return false;
+    const baseMs = crop.baseDurationMs ?? (CROP_GROW_SECONDS[crop.name] || 60) * 1000;
+    const extra = [];
+    if (plot.fertiliser?.name === "Rapid Root" || plot.fertiliser?.name === "Sproutroot Surprise") {
+      extra.push({ from: plot.fertiliser.fertilisedAt || 0, to: Number.MAX_SAFE_INTEGER, speed: 2 });
+    }
+    const windows = collectBoostWindows(game, {
+      "Sparrow Shrine": 1.35, "Harvest Hourglass": 1.35, "Super Totem": 2, "Time Warp Totem": 2,
+    }, extra);
+    return workAccruedAt(crop.plantedAt, now, windows) >= baseMs;
+  }
+  function phaserFruitStage(patch, game, now) {
+    const fruit = patch?.fruit;
+    if (!fruit) return "Empty";
+    if (!fruit.harvestsLeft) return "Dead";
+    const startedAt = fruit.harvestedAt || fruit.plantedAt;
+    const baseMs = fruit.baseDurationMs ?? (FRUIT_GROW_SECONDS[fruit.name] || 7200) * 1000;
+    const extra = patch.fertiliser?.name === "Turbofruit Mix"
+      ? [{ from: patch.fertiliser.fertilisedAt || 0, to: Number.MAX_SAFE_INTEGER, speed: 1.25 }] : [];
+    const windows = collectBoostWindows(game, {
+      "Super Totem": 2, "Time Warp Totem": 2, "Orchard Hourglass": 1.35, "Toucan Shrine": 1.35,
+    }, extra);
+    if (workAccruedAt(startedAt, now, windows) < baseMs) return fruit.harvestedAt ? "Replenishing" : "Seedling";
+    return "Replenished";
+  }
+  function phaserTreeReadyAt(tree, game) {
+    const baseMs = tree.wood?.baseDurationMs ?? 7200 * 1000;
+    const windows = collectBoostWindows(game, {
+      "Super Totem": 2, "Time Warp Totem": 2, "Timber Hourglass": 1.35, "Badger Shrine": 1.35,
+    });
+    return computeReadyAt(Number(tree.wood?.choppedAt || 0), baseMs, windows);
+  }
+  function phaserStoneReadyAt(rock, game) {
+    const baseMs = rock.stone?.baseDurationMs ?? 14400 * 1000;
+    const windows = collectBoostWindows(game, {
+      "Super Totem": 2, "Time Warp Totem": 2, "Ore Hourglass": 2, "Badger Shrine": 1.35,
+    });
+    return computeReadyAt(Number(rock.stone?.minedAt || 0), baseMs, windows);
+  }
+
+  function clickHost(f) {
+    for (let p = f.return, depth = 0; p && depth < 15; p = p.return, depth++) {
+      if (p.stateNode instanceof HTMLElement && typeof p.memoizedProps?.onClick === "function")
+        return p.stateNode;
+    }
+    return null;
+  }
+
+  function resourceID(f, table) {
+    for (let p = f, depth = 0; p && depth < 20; p = p.return, depth++) {
+      const id = p.memoizedProps?.id;
+      if (id != null && Object.hasOwn(table || {}, id)) return String(id);
+    }
+    return null;
+  }
+
+  function fingerprint(resource) {
+    return JSON.stringify(resource);
+  }
+
+  function recoveringTreeID(f, trees) {
+    const p = f.memoizedProps;
+    if (!Number.isFinite(p?.timeLeft) || p.timeLeft <= 0 || !p.island || !p.season)
+      return null;
+    const id = resourceID(f, trees), tree = id === null ? null : trees[id];
+    if (!tree?.wood) return null;
+    if (p.name === (tree.name ?? "Tree")) return id;
+    if (p.name !== undefined) return null;
+    const stack = f.child ? [f.child] : [];
+    let visited = 0;
+    while (stack.length && visited++ < 500) {
+      const child = stack.pop(), src = child.memoizedProps?.src;
+      if (typeof src === "string" && /\/resources\/(?:tree\/[^?#]*|[^/?#]*)stump[^/?#]*\.(png|webp)/i.test(src))
+        return id;
+      if (child.sibling) stack.push(child.sibling);
+      if (child.child) stack.push(child.child);
+    }
+    return null;
+  }
+
+  function powerStatus(message) {
+    const pStatus = uiEl("power-status");
+    const text = `Power Skills: ${message}`;
+    if (pStatus && pStatus.textContent !== text) pStatus.textContent = text;
+  }
+
+  function renderPowerSkills(skills) {
+    const list = uiEl("power-skills-list");
+    if (!list) return;
+    const names = SUPPORTED_POWER_SKILLS.filter(name => skills.includes(name));
+    if (names.join("|") === list.dataset.skills) return;
+    list.dataset.skills = names.join("|");
+    list.replaceChildren(...names.map(name => {
+      const label = document.createElement("label");
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.dataset.powerSkill = name;
+      input.checked = powerSkillSelections[name] !== false;
+      input.addEventListener("change", () => {
+        powerSkillSelections[name] = input.checked;
+        saveSettings();
+      });
+      label.append(input, document.createTextNode(name));
+      return label;
+    }));
+  }
+
+  function clickableElement(el) {
+    for (let node = el; node && node !== document.body; node = node.parentElement) {
+      if (node.matches('[disabled],[aria-disabled="true"],[inert]')) return null;
+      const key = Object.keys(node).find(k => k.startsWith("__reactProps$"));
+      if (key && typeof node[key]?.onClick === "function") return node;
+      if (node.matches('button,[role="button"]')) return node;
+    }
+    return null;
+  }
+
+  const seedControls = Object.fromEntries(["crop", "fruit"].map(kind => [kind, {
+    selected: uiEl(`${kind}-seed`),
+    fertilizer: uiEl(`${kind}-fertilizer`),
+    status: uiEl(`${kind}-seed-status`),
+    priorities: [1, 2, 3, 4].map(rank => ui.querySelector(rank === 2 ? `#${kind}-backup-seed` : `#${kind}-priority-${rank}`)),
+  }]));
+  const autoNextSeedControl = uiEl("auto-next-seed");
+  function selectAvailableSeed(game) {
+    for (const kind of ["crop", "fruit"]) {
+      if (!enabled[kind]) continue;
+      const controls = seedControls[kind];
+      const select = controls.selected;
+      const allowed = kind === "crop" ? seasonalCropSeeds(game.season?.season, game) : seasonalFruitSeeds(game);
+      const ranks = autoNextSeedControl.checked ? [1, 2, 3, 4] : [1];
+      const next = ranks.map(rank => controls.priorities[rank - 1].value)
+        .find(seed => seed !== "none" && (!allowed || allowed.includes(seed)) && Number(game.inventory[seed] ?? 0) >= 1);
+      const value = next || "";
+      const seedStatus = controls.status;
+      const message = next ? `Hạt đang dùng: ${next} · còn ${Number(game.inventory[next] ?? 0)}.`
+        : ranks.map(rank => {
+          const seed = controls.priorities[rank - 1].value;
+          return seed === "none" ? null : `${seed}: ${Number(game.inventory[seed] ?? 0)}${allowed && !allowed.includes(seed) ? " (ngoài mùa/sự kiện)" : ""}`;
+        }).filter(Boolean).join(" · ") || "Chưa chọn hạt.";
+      if (seedStatus.textContent !== message) seedStatus.textContent = message;
+      if (next && ![...select.options].some(option => option.value === next))
+        select.append(new Option(next, next));
+      if (select.value === value) continue;
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      log(next ? `Chọn ${next} theo thứ tự ưu tiên ${kind}.` : `Chưa có hạt ${kind} phù hợp trong 4 ô đã chọn; đang chờ.`);
+    }
+  }
+
+  function scan(nodes = null) {
+    const root = reactRoot();
+    if (!root) throw new Error("Không tìm thấy React Fiber; adapter chưa tương thích.");
+    nodes ??= fibers(root);
+    const context = gameContext(nodes);
+    const service = context?.gameService;
+    const snapshot = service?.getSnapshot?.() ?? service?.state;
+    const game = snapshot?.context?.state;
+    if (!game?.inventory || !game.crops) throw new Error("Không đọc được trạng thái game.");
+    syncCropSeason(game);
+    selectAvailableSeed(game);
+    syncSaltNodeStatus(game);
+
+    const tables = { wood: game.trees, stone: game.stones, crop: game.crops, fruit: game.fruitPatches };
+    const candidates = new Map();
+    const recoveringTrees = new Map();
+    const needsTreeRecovery = uiEl("power").checked;
+    const waiting = new Set();
+    const cropSeed = seedControls.crop.selected.value.trim();
+    const cropFertilizer = seedControls.crop.fertilizer.value.trim();
+    // Fertilise configured crops even after the last seed has been planted.
+    // The active planting select becomes empty when inventory runs out.
+    const fertilizableCrops = new Set(seedControls.crop.priorities
+      .slice(0, autoNextSeedControl.checked ? 4 : 1)
+      .map(select => select.value)
+      .filter(seed => seed && seed !== "none")
+      .map(seed => seed.replace(/ Seed$/, "")));
+    const fruitSeed = seedControls.fruit.selected.value.trim();
+    const fruitFertilizer = seedControls.fruit.fertilizer.value.trim();
+    let requiredItem = null;
+    const requireItem = item => {
+      if (!item || item === "none") {
+        waiting.add("Chưa chọn được hạt Fruit còn trong kho theo thứ tự ưu tiên.");
+        return false;
+      }
+      if (Number(game.inventory[item] ?? 0) < 1) {
+        waiting.add(`Hết ${item} trong kho.`);
+        return false;
+      }
+      if (context.selectedItem !== item && typeof context.shortcutItem !== "function") {
+        waiting.add(`Hãy chọn ${item} trên thanh công cụ game (đang chọn ${context.selectedItem || "trống"}).`);
+        return false;
+      }
+      requiredItem = item;
+      return true;
+    };
+
+    for (const f of nodes) {
+      requiredItem = null;
+      if (typeof f.type === "string") continue;
+      const p = f.memoizedProps;
+      if (!p || typeof p !== "object") continue;
+
+      const treeID = needsTreeRecovery ? recoveringTreeID(f, game.trees) : null;
+      if (treeID !== null) recoveringTrees.set(treeID, p.timeLeft);
+
+      let kind, action, fruitHost;
+      // FruitTree renders a host whose handler identifies the live growth stage.
+      // Reuse that decision so boosts/cooldowns stay owned by the game.
+      if (["plantTree", "harvestFruit", "removeTree", "fertilise"].every(key =>
+        typeof p[key] === "function")) {
+        const host = f.child;
+        const handler = host?.memoizedProps?.onClick;
+        fruitHost = host?.stateNode;
+        if (handler === p.harvestFruit) { kind = "fruit"; action = "thu hoạch"; }
+        else if (handler === p.removeTree) {
+          if (!p.hasAxes) { if (enabled.fruit) waiting.add("Không đủ Axe để chặt cây trái đã hết lượt thu hoạch."); continue; }
+          kind = "fruitStump"; action = "chặt gốc trái cây";
+        } else if (handler === p.plantTree) {
+          kind = "fruit";
+          action = "trồng";
+        } else if (handler === p.fertilise && !p.fertiliser &&
+          fruitFertilizer !== "none") {
+          kind = "fruit"; action = "bón phân fruit";
+        }
+      }
+      if (enabled.wood && p.hasTool === false && "showHelper" in p && "touchCount" in p)
+        waiting.add("Không đủ Axe để chặt cây gỗ.");
+      if (p.hasTool === true && typeof p.touchCount === "number" && p.island && p.season) {
+        if ("stoneRockName" in p) kind = "stone";
+        else if ("id" in p && "showHelper" in p) kind = "wood";
+        action = "khai thác";
+      } else if ("cropName" in p && "stage" in p && p.island) {
+        kind = "crop";
+        const needsFertilizer = cropFertilizer !== "none";
+
+        if (p.stage === "ready" && p.cropName) {
+          action = "thu hoạch";
+        } else if (!p.cropName && p.stage === undefined) {
+          action = "trồng";
+        } else if (p.cropName && ["seedling", "halfway", "almost"].includes(p.stage) && needsFertilizer) {
+          action = "bón phân crop";
+        }
+      }
+
+      if (!kind || !action) continue;
+      if (!enabled[kind === "fruitStump" ? "fruit" : kind]) continue;
+      const targetTable = kind === "fruitStump" ? game.fruitPatches : tables[kind];
+      const id = resourceID(f, targetTable);
+      const el = fruitHost || clickHost(f);
+      if (id === null || !el) continue;
+
+      const resource = targetTable[id];
+
+      if (kind === "crop") {
+        const seed = cropSeed;
+        const fert = cropFertilizer;
+        if (action === "trồng" && !seed) {
+          const ranks = uiEl("auto-next-seed").checked ? [1, 2, 3, 4] : [1];
+          const details = ranks.map(rank => {
+            const name = ui.querySelector(rank === 2 ? "#crop-backup-seed" : `#crop-priority-${rank}`).value;
+            return name === "none" ? null : `${name}: ${Number(game.inventory[name] ?? 0)}`;
+          }).filter(Boolean);
+          waiting.add(`Crop đang chờ hạt: ${details.join(", ") || "chưa chọn hạt"}.${ranks.length === 1 ? " Chế độ 1 → 4 đang tắt." : ""}`);
+          continue;
+        }
+
+        if (action === "bón phân crop") {
+          if (!resource.crop || !fertilizableCrops.has(resource.crop.name)) continue;
+          if (resource.fertiliser || !requireItem(fert)) continue;
+        }
+
+        if (action === "trồng") {
+          if (!seasonalCropSeeds(game.season?.season, game).includes(seed)) {
+            waiting.add("Chưa có hạt Crop phù hợp mùa hiện tại.");
+            continue;
+          }
+          if (resource.crop || !requireItem(seed)) continue;
+        }
+      }
+
+      if (kind === "fruit") {
+        const seed = fruitSeed;
+        const fert = fruitFertilizer;
+
+        if (action === "bón phân fruit") {
+          if (!resource.fruit || resource.fruit.name !== seed.replace(/ (Seed|Plant)$/, "")) continue;
+          if (resource.fertiliser || !requireItem(fert)) continue;
+        }
+
+        if (action === "trồng") {
+          if (resource.fruit || !requireItem(seed)) continue;
+        }
+      }
+
+      const key = `${kind}:${id}`;
+      // Several fibers can identify the same plot. Perform layout reads only
+      // once, and only after inventory and growth checks have passed.
+      if (candidates.has(key) || !visible(el)) continue;
+      candidates.set(key, { key, kind, id, el, action, requiredItem, touchCount: p.touchCount, before: fingerprint(resource) });
+    }
+    const bridge = typeof gameBridge === "function" ? gameBridge(nodes) : null;
+    const isPhaser = Boolean(bridge || (typeof document !== "undefined" && !document.getElementById("genesisBlock") && document.querySelector("canvas")));
+    if (isPhaser) {
+      const now = Date.now();
+      const surfaces = [game.collectibles, game.home?.collectibles, game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles].filter(Boolean);
+      const hasBuilt = name => surfaces.some(s => s?.[name]?.some(item => item?.coordinates));
+      if (enabled.crop) {
+        const fert = cropFertilizer;
+        const seed = cropSeed;
+        const allowedCrops = seasonalCropSeeds(game.season?.season, game);
+        for (const [id, plot] of Object.entries(game.crops || {})) {
+          if (!Number.isFinite(plot?.x) || !Number.isFinite(plot?.y)) continue;
+          if (!phaserPlotFertile(id, game) || phaserPlotWeatherLocked(id, plot, game, now)) continue;
+          const key = `crop:${id}`;
+          if (candidates.has(key)) continue;
+          requiredItem = null;
+          if (plot.crop) {
+            if (phaserCropReady(plot, game, now)) {
+              candidates.set(key, {
+                key, kind: "crop", id: String(id), action: "thu hoạch", phaser: true, bridge, service,
+                event: { type: "crop.harvested", index: String(id) },
+                before: fingerprint(plot),
+              });
+            } else if (fert !== "none" && !plot.fertiliser && fertilizableCrops.has(plot.crop.name) && requireItem(fert)) {
+              candidates.set(key, {
+                key, kind: "crop", id: String(id), action: "bón phân crop", requiredItem, phaser: true, bridge, service,
+                event: { type: "plot.fertilised", plotID: String(id), fertiliser: fert },
+                before: fingerprint(plot),
+              });
+            }
+          } else {
+            if (!seed) {
+              const ranks = uiEl("auto-next-seed").checked ? [1, 2, 3, 4] : [1];
+              const details = ranks.map(rank => {
+                const name = ui.querySelector(rank === 2 ? "#crop-backup-seed" : `#crop-priority-${rank}`).value;
+                return name === "none" ? null : `${name}: ${Number(game.inventory[name] ?? 0)}`;
+              }).filter(Boolean);
+              waiting.add(`Crop đang chờ hạt: ${details.join(", ") || "chưa chọn hạt"}.${ranks.length === 1 ? " Chế độ 1 → 4 đang tắt." : ""}`);
+            } else if (!allowedCrops.includes(seed)) {
+              waiting.add("Chưa có hạt Crop phù hợp mùa hiện tại.");
+            } else if (requireItem(seed)) {
+              candidates.set(key, {
+                key, kind: "crop", id: String(id), action: "trồng", requiredItem, seedItem: seed, phaser: true, bridge, service,
+                before: fingerprint(plot),
+              });
+            }
+          }
+        }
+      }
+      if (enabled.fruit) {
+        const fert = fruitFertilizer;
+        const seed = fruitSeed;
+        const hasBeaver = hasBuilt("Foreman Beaver");
+        const noAxeSkill = Boolean(game.bumpkin?.skills?.["No Axe No Worries"]);
+        for (const [id, patch] of Object.entries(game.fruitPatches || {})) {
+          if (!Number.isFinite(patch?.x) || !Number.isFinite(patch?.y)) continue;
+          const stage = phaserFruitStage(patch, game, now);
+          requiredItem = null;
+          if (stage === "Replenished") {
+            const key = `fruit:${id}`;
+            if (!candidates.has(key)) candidates.set(key, {
+              key, kind: "fruit", id: String(id), action: "thu hoạch", phaser: true, bridge, service,
+              event: { type: "fruit.harvested", index: String(id) },
+              before: fingerprint(patch),
+            });
+          } else if (stage === "Dead") {
+            if (!hasBeaver && !noAxeSkill && Number(game.inventory?.Axe || 0) < 1) {
+              waiting.add("Không đủ Axe để chặt cây trái đã hết lượt thu hoạch.");
+              continue;
+            }
+            const key = `fruitStump:${id}`;
+            if (!candidates.has(key)) candidates.set(key, {
+              key, kind: "fruitStump", id: String(id), action: "chặt gốc trái cây", phaser: true, bridge, service,
+              event: { type: "fruitTree.removed", index: String(id), selectedItem: "Axe" },
+              before: fingerprint(patch),
+            });
+          } else if (stage === "Empty") {
+            const key = `fruit:${id}`;
+            if (!candidates.has(key) && requireItem(seed)) candidates.set(key, {
+              key, kind: "fruit", id: String(id), action: "trồng", requiredItem, phaser: true, bridge, service,
+              event: { type: "fruit.planted", index: String(id), seed },
+              before: fingerprint(patch),
+            });
+          } else if (fert !== "none" && !patch.fertiliser && patch.fruit?.name === seed.replace(/ (Seed|Plant)$/, "") && requireItem(fert)) {
+            const key = `fruit:${id}`;
+            if (!candidates.has(key)) candidates.set(key, {
+              key, kind: "fruit", id: String(id), action: "bón phân fruit", requiredItem, phaser: true, bridge, service,
+              event: { type: "fruitPatch.fertilised", patchID: String(id), fertiliser: fert },
+              before: fingerprint(patch),
+            });
+          }
+        }
+      }
+      if (enabled.wood || needsTreeRecovery) {
+        const hasBeaver = hasBuilt("Foreman Beaver");
+        const hasLogger = Number(game.inventory?.Logger || 0) >= 1;
+        for (const [id, tree] of Object.entries(game.trees || {})) {
+          if (!Number.isFinite(tree?.x) || !Number.isFinite(tree?.y)) continue;
+          const readyAt = phaserTreeReadyAt(tree, game);
+          if (now <= readyAt) {
+            if (needsTreeRecovery) recoveringTrees.set(String(id), Math.max(1, (readyAt - now) / 1000));
+            continue;
+          }
+          if (!enabled.wood) continue;
+          const reqAxe = hasBeaver ? 0 : (hasLogger ? 0.5 : 1) * (tree.multiplier ?? 1);
+          if (Number(game.inventory?.Axe || 0) < reqAxe) {
+            waiting.add("Không đủ Axe để chặt cây gỗ.");
+            continue;
+          }
+          const key = `wood:${id}`;
+          if (!candidates.has(key)) candidates.set(key, {
+            key, kind: "wood", id: String(id), action: "khai thác", phaser: true, bridge, service,
+            event: { type: "timber.chopped", index: String(id), item: "Axe" },
+            before: fingerprint(tree),
+          });
+        }
+      }
+      if (enabled.stone) {
+        for (const [id, rock] of Object.entries(game.stones || {})) {
+          if (!Number.isFinite(rock?.x) || !Number.isFinite(rock?.y)) continue;
+          if (now <= phaserStoneReadyAt(rock, game)) continue;
+          const reqPick = rock.multiplier ?? 1;
+          if (Number(game.inventory?.Pickaxe || 0) < reqPick) {
+            waiting.add("Không đủ Pickaxe để đào đá.");
+            continue;
+          }
+          const key = `stone:${id}`;
+          if (!candidates.has(key)) candidates.set(key, {
+            key, kind: "stone", id: String(id), action: "khai thác", phaser: true, bridge, service,
+            event: { type: "stoneRock.mined", index: String(id) },
+            before: fingerprint(rock),
+          });
+        }
+      }
+    }
+    // Finish harvesting/planting the crop batch before switching to fertiliser.
+    // Only actionable plots count, so unavailable seeds do not block fertilising.
+    const cropPlantingPending = [...candidates.values()].some(candidate =>
+      candidate.kind === "crop" && ["thu hoạch", "trồng"].includes(candidate.action));
+    if (cropPlantingPending) {
+      for (const [key, candidate] of candidates) {
+        if (candidate.kind === "crop" && candidate.action === "bón phân crop") candidates.delete(key);
+      }
+    }
+    return { candidates, tables, game, context, recoveringTrees, waiting: [...waiting], saveState: {
+      playing: snapshot.matches?.("playing") === true,
+      autosaving: snapshot.matches?.("autosaving") === true,
+      unsaved: Array.isArray(snapshot.context?.actions) ? snapshot.context.actions.length : null,
+    } };
+  }
+
+  function powerDialog() {
+    const dialogs = [...document.querySelectorAll('[role="dialog"],[aria-modal="true"],.modal.show')]
+      .filter(el => visible(el) && /Power Skills/.test(el.textContent || ""));
+    if (dialogs.length === 1) return dialogs[0];
+    // The game sometimes builds its pixel-art popup with ordinary divs.
+    const titles = [...document.querySelectorAll("div,span,h1,h2,h3,h4,p")].filter(el =>
+      visible(el) && /^(?:⚡\s*)?Power Skills$/.test(el.textContent?.trim() || "") &&
+      ![...el.children].some(child => /^(?:⚡\s*)?Power Skills$/.test(child.textContent?.trim() || "")));
+    for (const title of titles) {
+      for (let node = title.parentElement; node && node !== document.body; node = node.parentElement) {
+        const rect = node.getBoundingClientRect();
+        if (rect.width >= 340 && rect.height >= 180 &&
+          /\bUse\b/.test(node.textContent || "") &&
+          /Instant Growth|Tree Blitz/.test(node.textContent || "")) return node;
+      }
+    }
+    return null;
+  }
+
+  function powerButton(dialog, text) {
+    // React can split a label across nodes; CSS can change its displayed case.
+    const normalize = value => (value || "").normalize("NFKC")
+      .replace(/[\s\u200B-\u200D\uFEFF]+/g, "").toLowerCase();
+    const target = normalize(text);
+    const matches = el => normalize(el.textContent) === target;
+    const available = el => visible(el) &&
+      !el.closest('[disabled],[aria-disabled="true"],[inert]');
+    const button = [...dialog.querySelectorAll('button,[role="button"]')].find(el =>
+      available(el) && matches(el));
+    if (button) return button;
+    // The game's button may be a clickable div around a text label.
+    return [...dialog.querySelectorAll("span,div,p,a")]
+      .filter(el => matches(el) && available(el) &&
+        ![...el.children].some(matches))
+      .map(el => {
+        const clickable = clickableElement(el);
+        return clickable && dialog.contains(clickable) ? clickable : el;
+      }).find(available);
+  }
+
+  function powerAlertVisible(icon, opener) {
+    // Only open Power Skills when the orange ! badge is present.
+    const a = icon.getBoundingClientRect(), b = opener.getBoundingClientRect();
+    const r = b.width > a.width ? b : a;
+    let scope = opener;
+    for (let node = opener.parentElement, depth = 0; node && depth < 3; node = node.parentElement, depth++) {
+      const x = node.getBoundingClientRect();
+      if (x.width > 300 || x.height > 400) break;
+      scope = node;
+    }
+    const nearBadge = el => {
+      if (el === icon || el === opener || el.contains(icon) || !visible(el)) return false;
+      const x = el.getBoundingClientRect();
+      if (x.width < 4 || x.height < 8 || x.width > 24 || x.height > 35) return false;
+      return x.left >= r.right - 13 && x.left <= r.right + 18 &&
+        x.top >= r.top - 19 && x.top <= r.top + r.height * 0.32;
+    };
+    const isBadge = el => {
+      if (!nearBadge(el)) return false;
+      const label = [el.getAttribute("alt"), el.getAttribute("title"),
+        el.getAttribute("aria-label"), el.getAttribute("src"),
+        el.getAttribute("class")].filter(Boolean).join(" ");
+      if (/exclamation|alert|notification|warning|badge|attention|indicator/i.test(label)) return true;
+      if (!el.children.length && el.textContent?.trim() === "!") return true;
+      const box = el.getBoundingClientRect();
+      const image = getComputedStyle(el).backgroundImage;
+      if (/exclamation|alert|notification|warning|badge/i.test(image)) return true;
+      // Match the thin pixel-art sprite in the supplied screenshot, including
+      // sprites rendered as CSS backgrounds instead of <img> elements.
+      return box.width >= 6 && box.width <= 16 && box.height >= 12 && box.height <= 29 &&
+        box.left >= r.right - 9 && box.top <= r.top + r.height * 0.23 &&
+        (el.matches("img,svg") || image !== "none");
+    };
+    if ([...scope.querySelectorAll("img,svg,span,div,[aria-label],[title]")].some(isBadge)) return true;
+    // Some game themes draw the indicator using ::before/::after.
+    for (const node of [opener, opener.parentElement]) {
+      if (!node) continue;
+      for (const pseudo of ["::before", "::after"]) {
+        const css = getComputedStyle(node, pseudo);
+        if (/^['"]!['"]$/.test(css.content) ||
+          /exclamation|alert|notification|warning|badge/i.test(`${css.content} ${css.backgroundImage}`)) return true;
+      }
+    }
+    return false;
+  }
+
+  function powerOpener() {
+    const isBottomLeft = el => {
+      const r = el.getBoundingClientRect();
+      return visible(el) && r.left < innerWidth * 0.18 && r.top > innerHeight * 0.48;
+    };
+    const namedImages = [...document.querySelectorAll("img")].filter(el =>
+      /(?:lightning|power[-_ ]?skills?|skill[-_ ]?power|bolt)/i.test(
+        [el.currentSrc, el.getAttribute("src"), el.alt, el.title].filter(Boolean).join(" ")) &&
+      isBottomLeft(el));
+    const namedButtons = [...new Set(namedImages.map(clickableElement)
+      .filter(el => el && isBottomLeft(el) && hitPoint(el)))];
+    if (namedButtons.length === 1) {
+      const icon = namedImages.filter(el => clickableElement(el) === namedButtons[0])
+        .sort((a, b) => {
+          const x = a.getBoundingClientRect(), y = b.getBoundingClientRect();
+          return y.width * y.height - x.width * x.height;
+        })[0];
+      return { icon, opener: namedButtons[0] };
+    }
+    if (namedButtons.length > 1) return null;
+
+    // The left sidebar in the screenshot contains exactly four round buttons:
+    // chat, Power Skills, fruit, world. The second is ⚡. This fallback is used
+    // only when the icon image has no descriptive filename or alt text.
+    const buttons = [...new Set([...document.querySelectorAll("img")]
+      .filter(isBottomLeft).map(clickableElement).filter(el => {
+        if (!el || !isBottomLeft(el) || !hitPoint(el)) return false;
+        const r = el.getBoundingClientRect();
+        return r.left < 90 && r.width >= 32 && r.width <= 80 &&
+          r.height >= 32 && r.height <= 80;
+      }))].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+    if (buttons.length === 4) return { icon: buttons[1], opener: buttons[1] };
+    // Fallback when new widgets (e.g. Year in Review) shift left-bar count: locate PowerSkillsButton via React fiber.
+    for (const f of fibers(reactRoot())) {
+      if (!/PowerSkillsButton/i.test(f.type?.displayName || f.type?.name || "")) continue;
+      let stack = f.child ? [f.child] : [], seen = 0;
+      while (stack.length && seen++ < 60) {
+        const cur = stack.pop();
+        const el = cur.stateNode;
+        if (el instanceof HTMLElement && isBottomLeft(el) && hitPoint(el) &&
+          (typeof cur.memoizedProps?.onClick === "function" || el.matches('button,[role="button"]'))) {
+          const icon = el.querySelector("img") || el;
+          return { icon, opener: el };
+        }
+        if (cur.sibling) stack.push(cur.sibling);
+        if (cur.child) stack.push(cur.child);
+      }
+    }
+    return null;
+  }
+
+  function powerCardState(dialog, skillName, sharedNodes = null) {
+    // SkillBox is keyed by the skill name and exposes isSelected; neither
+    // depends on viewport size, image filenames or card order.
+    for (const f of (sharedNodes || fibers(reactRoot()))) {
+      const p = f.memoizedProps;
+      if (f.key !== skillName || typeof p?.isSelected !== "boolean" ||
+        typeof p.onClick !== "function" || p.disabled || p.locked) continue;
+      const stack = f.child ? [f.child] : [];
+      while (stack.length) {
+        const child = stack.pop();
+        const el = child.stateNode;
+        if (el instanceof HTMLElement && child.memoizedProps?.onClick === p.onClick &&
+          dialog.contains(el) && visible(el)) return { el, selected: p.isSelected };
+        if (child.sibling) stack.push(child.sibling);
+        if (child.child) stack.push(child.child);
+      }
+    }
+    return null;
+  }
+
+  function powerCard(dialog, skillName, sharedNodes = null) {
+    const card = powerCardState(dialog, skillName, sharedNodes);
+    if (card) return card.el;
+    const slug = skillName.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const images = [...dialog.querySelectorAll("img")];
+    const icon = images.find(el => {
+      const label = [el.currentSrc, el.getAttribute("src"), el.getAttribute("alt"),
+        el.getAttribute("title")].filter(Boolean).join(" ").toLowerCase().replace(/[^a-z0-9]/g, "");
+      return label.includes(slug) && clickableElement(el);
+    });
+    if (icon) return clickableElement(icon);
+
+    return null;
+  }
+
+  function selectedPowerSkill(dialog, skillName, sharedNodes = null) {
+    const card = powerCardState(dialog, skillName, sharedNodes);
+    if (card) return card.selected;
+    return [...dialog.querySelectorAll("span,p,h1,h2,h3,h4,strong")].some(el =>
+      visible(el) && el.textContent?.trim() === skillName && !clickableElement(el));
+  }
+
+  function powerCloseButton(dialog) {
+    const r = dialog.getBoundingClientRect();
+    const close = [...dialog.querySelectorAll("img,button,[role='button']")].find(el => {
+      if (!visible(el)) return false;
+      const b = el.getBoundingClientRect();
+      const label = [el.getAttribute("src"), el.getAttribute("alt"),
+        el.getAttribute("aria-label"), el.getAttribute("title"), el.textContent].filter(Boolean).join(" ");
+      return b.left >= r.right - 95 && b.top <= r.top + 75 &&
+        (/\bclose\b|\bcross\b|\bexit\b/i.test(label) || label.trim() === "×" || label.trim() === "X");
+    });
+    return clickableElement(close) || clickableElement([...dialog.querySelectorAll('img[alt="back"]')].find(visible));
+  }
+
+  function powerClick(el, action) {
+    if (!el || !visible(el)) return false;
+    return click({ el, key: "Power Skills", action });
+  }
+
+  function allTreesChopped(game, recoveringTrees) {
+    const ids = Object.keys(game.trees || {});
+    return ids.length > 0 && ids.every(id => {
+      const seconds = recoveringTrees.get(id);
+      return Number.isFinite(seconds) && seconds >= 90 * 60;
+    });
+  }
+
+  function powerReadyAt(game, name) {
+    const ranks = name === "Tree Blitz" ? [24, 18, 12] : [72, 60, 48];
+    const level = Math.max(1, Math.min(3, Number(game.bumpkin?.skills?.[name]) || 1));
+    const equipped = new Set([
+      ...Object.values(game.bumpkin?.equipped || {}),
+      ...Object.values(game.farmHands?.bumpkins || {}).flatMap(hand => Object.values(hand.equipped || {})),
+    ]);
+    let cooldown = ranks[Math.floor(level) - 1] * 60 * 60 * 1000;
+    if (equipped.has("Luna's Crescent")) cooldown *= 0.5;
+    if (equipped.has("Ascension Staff")) cooldown *= 0.9;
+    return Number(game.bumpkin?.previousPowerUseAt?.[name] || 0) + cooldown;
+  }
+
+  function tickPower(game, candidates, recoveringTrees, sharedNodes = null) {
+    const unlockedSkills = SUPPORTED_POWER_SKILLS.filter(name =>
+      Object.hasOwn(game.bumpkin?.skills || {}, name));
+    renderPowerSkills(unlockedSkills);
+    if (!power) {
+      const now = Date.now();
+      const selectedSkills = unlockedSkills.filter(name => powerSkillSelections[name] !== false &&
+        (name !== "Tree Blitz" || (enabled.wood && !saving &&
+          ![...candidates.values()].some(candidate => candidate.kind === "wood") &&
+          allTreesChopped(game, recoveringTrees))));
+      const readySkills = selectedSkills.filter(name => powerReadyAt(game, name) <= now);
+      let waiting = "";
+      const powerCb = uiEl("power");
+      if (!powerCb || !powerCb.checked) waiting = "đang tắt.";
+      else if (!unlockedSkills.length) waiting = "chưa mở khóa skill nào.";
+      else if (!unlockedSkills.some(name => powerSkillSelections[name] !== false)) waiting = "chưa chọn skill nào để tự dùng.";
+      else if (pending) waiting = "chờ xác nhận thao tác cuối.";
+      else if (Date.now() < nextPowerCheck) waiting = "chờ lần kiểm tra tiếp theo.";
+      else if (!selectedSkills.length) waiting = "Tree Blitz chờ chặt/lưu hết cây và thời gian hồi mỗi cây từ 1 giờ 30 phút.";
+      if (waiting) { powerStatus(waiting); return false; }
+      if (!readySkills.length) {
+        const minutes = Math.max(1, Math.ceil((Math.min(...selectedSkills.map(name => powerReadyAt(game, name))) - now) / 60000));
+        powerStatus(`skill đã chọn đang hồi; còn ${Math.floor(minutes / 60)} giờ ${minutes % 60} phút.`);
+        return false;
+      }
+      nextPowerCheck = Date.now() + 2000;
+      const target = powerOpener();
+      if (!target) {
+        powerStatus("chưa xác định được nút ⚡; chờ giao diện ổn định.");
+        return false;
+      }
+      if (!powerAlertVisible(target.icon, target.opener)) {
+        powerStatus("chưa có dấu ! trên nút ⚡; chưa có skill sẵn sàng.");
+        return false;
+      }
+      power = { stage: "open", started: Date.now(), beforeUses: { ...(game.bumpkin.previousPowerUseAt || {}) },
+        unlockedSkills, skills: readySkills,
+        skillIndex: 0, skillName: "" };
+      suspendDialogClosing();
+      if (!powerClick(target.opener, "mở Power Skills")) {
+        power = null;
+        restoreDialogClosing();
+      }
+      return true;
+    }
+    const powerCb = uiEl("power");
+    if (!powerCb || !powerCb.checked) {
+      stop("Tự dùng Power Skills đã tắt; hãy đóng bảng skill.");
+      return true;
+    }
+    const dialog = powerDialog();
+    if (Date.now() - power.started > 15000) {
+      if (power.stage === "close" || !dialog) {
+        log("Power Skills: quá thời gian chờ; thử lại sau.", "warn");
+        power = null;
+        nextPowerCheck = Date.now() + 10000;
+        return false;
+      }
+      stop("Power Skills quá thời gian chờ; hãy kiểm tra bảng skill thủ công.");
+      return true;
+    }
+    powerStatus(`đang xử lý bước ${power.stage}.`);
+    const usedAt = game.bumpkin?.previousPowerUseAt?.[power.skillName] ?? 0;
+    if (["confirm", "verify"].includes(power.stage) &&
+      usedAt > (power.beforeUses[power.skillName] ?? 0)) {
+      log(`Đã xác nhận dùng ${power.skillName}.`, "success");
+      power.used = true;
+      power.stage = "close";
+    }
+    if (power.stage === "closing") {
+      if (!dialog) {
+        nextPowerCheck = Date.now() + (power.used ? 10000 : 60000);
+        power = null;
+        restoreDialogClosing();
+        pending = null;
+      }
+      return true;
+    }
+    if (power.stage === "close") {
+      if (!dialog) {
+        nextPowerCheck = Date.now() + (power.used ? 10000 : 60000);
+        power = null;
+        restoreDialogClosing();
+        pending = null;
+        return true;
+      }
+      if (powerClick(powerCloseButton(dialog), "đóng Power Skills")) power.stage = "closing";
+      return true;
+    }
+    if (!dialog) return true;
+    if (power.stage === "open") {
+      while (power.skills[power.skillIndex] &&
+        (powerSkillSelections[power.skills[power.skillIndex]] === false ||
+          powerReadyAt(game, power.skills[power.skillIndex]) > Date.now()))
+        power.skillIndex++;
+      power.skillName = power.skills[power.skillIndex] || "";
+      if (!power.skillName) { power.stage = "close"; }
+      else if (power.skillName === "Tree Blitz" &&
+        (!enabled.wood || saving || !allTreesChopped(game, recoveringTrees))) {
+        powerStatus("Tree Blitz chờ chặt/lưu hết cây và thời gian hồi mỗi cây từ 1 giờ 30 phút.");
+        power.skillIndex++;
+      }
+      else {
+        const card = selectedPowerSkill(dialog, power.skillName, sharedNodes) ? true : powerCard(dialog, power.skillName, sharedNodes);
+        if (card === true || (card && powerClick(card, `chọn ${power.skillName}`))) {
+          power.stage = "selected";
+          power.selectedAt = Date.now();
+        } else {
+          powerStatus(`chưa tìm thấy thẻ ${power.skillName} có thể bấm; hãy kiểm tra bảng skill.`);
+        }
+      }
+      return true;
+    }
+    const skillName = power.skillName;
+    if (!skillName) return true;
+    if (["selected", "confirm"].includes(power.stage) && powerSkillSelections[skillName] === false) {
+      power.stage = "close";
+      return true;
+    }
+    if (power.stage === "selected" && !selectedPowerSkill(dialog, skillName, sharedNodes)) {
+      if (Date.now() - power.selectedAt >= 1800) {
+        powerStatus(`không xác nhận được mục ${skillName}; bỏ qua.`);
+        power.skillIndex++;
+        power.stage = "open";
+      }
+      return true;
+    }
+    if (skillName === "Tree Blitz" && ["selected", "confirm"].includes(power.stage) &&
+      (!enabled.wood || saving || !allTreesChopped(game, recoveringTrees))) {
+      powerStatus("Bỏ qua Tree Blitz: cây chưa chặt/lưu xong hoặc còn hồi dưới 1 giờ 30 phút.");
+      power.skillIndex++;
+      power.stage = "open";
+    }
+    if (power.stage === "selected") {
+      if (!/Power Skill Ready/.test(dialog.textContent)) {
+        powerStatus(`${skillName} chưa sẵn sàng; thử skill đã chọn tiếp theo.`);
+        power.skillIndex++;
+        power.stage = "open";
+      } else {
+        const use = powerButton(dialog, "Use");
+        if (use && !powerButton(dialog, "Cancel") && powerClick(use, `sử dụng ${skillName}`)) {
+          power.stage = "confirm";
+          power.confirmAt = Date.now();
+        }
+      }
+    } else if (power.stage === "confirm") {
+      if (/Power Skill Ready/.test(dialog.textContent) && powerButton(dialog, "Cancel") &&
+        powerClick(powerButton(dialog, "Use"), `xác nhận ${skillName}`)) {
+        power.stage = "verify";
+      } else if (Date.now() - power.confirmAt >= 1500) {
+        // Some skills activate immediately without a second confirmation dialog.
+        power.stage = "verify";
+      }
+    }
+    return true;
+  }
+
+  function hitPoint(el) {
+    const r = el.getBoundingClientRect();
+    for (const [fx, fy] of [[0.5, 0.5], [0.3, 0.6], [0.7, 0.6]]) {
+      const x = r.left + r.width * fx, y = r.top + r.height * fy;
+      if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+      const hit = document.elementFromPoint(x, y);
+      if (hit && (hit === el || el.contains(hit)) &&
+        !hit.closest('[disabled],[aria-disabled="true"],[inert]')) return { x, y, hit };
+    }
+    return null;
+  }
+
+  function click(candidate) {
+    if (candidate?.phaser) {
+      if (waitForDialog() || !running) return false;
+      const evt = candidate.event || (candidate.kind === "crop" && candidate.action === "trồng"
+        ? { type: "seed.planted", index: String(candidate.id), item: candidate.seedItem || candidate.requiredItem, cropId: randomCropId() }
+        : null);
+      if (!evt) return false;
+      const dispatch = candidate.bridge?.dispatch || candidate.service?.send;
+      if (typeof dispatch !== "function") return false;
+      if (candidate.kind === "wood" || candidate.kind === "fruitStump") {
+        candidate.bridge?.selectItem?.("Axe");
+      }
+      dispatch(evt);
+      _snapTick = -1;
+      lastClick = performance.now();
+      log(`Đã gửi thao tác ${candidate.action}: ${candidate.key}; chờ xác nhận.`);
+      return true;
+    }
+    const point = hitPoint(candidate.el);
+    if (!point || waitForDialog()) return false;
+    if (!simClick(point, null, () => {
+      if (waitForDialog()) return false;
+      if (!running || !point.hit.isConnected) {
+        stop("Trạng thái thay đổi trong lúc tương tác.");
+        return false;
+      }
+      return true;
+    })) return false;
+    lastClick = performance.now();
+    log(`Đã gửi thao tác ${candidate.action}: ${candidate.key}; chờ xác nhận.`);
+    return true;
+  }
+
+  function findSaveButtons() {
+    const matches = [];
+    for (const button of document.querySelectorAll('button,[role="button"],div.cursor-pointer')) {
+      if (!visible(button) || button.closest('[disabled],[aria-disabled="true"],[inert]')) continue;
+      const rect = button.getBoundingClientRect();
+      if (rect.left <= innerWidth * 0.75 || rect.top <= innerHeight * 0.5 ||
+        rect.width < 16 || rect.height < 16 || rect.width > 120 || rect.height > 120) continue;
+      if (!button.querySelector("img")) continue;
+      const key = Object.keys(button).find(name => name.startsWith("__reactProps$"));
+      const handler = key && button[key]?.onClick;
+      if (typeof handler !== "function") continue;
+      const source = Function.prototype.toString.call(handler);
+      // Inspect the UI handler only; never invoke it or climb to map containers.
+      if (!/\.send\(\s*["']SAVE["']\s*\)/.test(source) || !hitPoint(button)) continue;
+      matches.push(button);
+    }
+    return matches;
+  }
+
+  function tickSave(saveState, finishWoodRow = false) {
+    // RoundButton is a div: disabled is represented by absence of cursor-pointer,
+    // not a disabled attribute. Use its own icon and immediate button container.
+    const buttons = findSaveButtons();
+    const saveAvailable = buttons.length === 1;
+    if (!saveAvailable && saveState.playing && saveState.unsaved === 0) {
+      if (saving) log("Đã xác nhận game lưu xong.", "success");
+      saving = null;
+      return false;
+    }
+    if (!saving && (saveAvailable || saveState.unsaved > 0)) {
+      saving = { started: Date.now(), clicked: false };
+    }
+    if (saveState.autosaving && !saveAvailable) return true;
+    if (saving?.clicked) {
+      if (Date.now() - saving.clickedAt < 5000 || !saveAvailable) return true;
+      if (saving.attempts >= 3) {
+        stop("Đã bấm Save 3 lần nhưng chưa xác nhận lưu; kiểm tra kết nối/game rồi bấm Bật.");
+        return true;
+      }
+      saving.clicked = false;
+    }
+    if (!saving || power) return finishWoodRow;
+    if (saveAvailable && !waitForDialog() && running) {
+      const point = hitPoint(buttons[0]);
+      if (!point) return true;
+      buttons[0].dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true,
+        composed: true, view: window, clientX: point.x, clientY: point.y, button: 0 }));
+      saving.clicked = true;
+      saving.clickedAt = Date.now();
+      saving.attempts = (saving.attempts || 0) + 1;
+      log(`Đã chủ động bấm Save (lần ${saving.attempts}); chờ game xác nhận.`);
+      return true;
+    }
+    if (!saveAvailable && saveState.playing && saveState.unsaved > 0 && !saveState.autosaving &&
+      !waitForDialog() && running && Date.now() - saving.started > 4000) {
+      const service = gameContext(fibers(reactRoot()))?.gameService;
+      if (typeof service?.send === "function") {
+        service.send({ type: "SAVE" });
+        saving.clicked = true;
+        saving.clickedAt = Date.now();
+        saving.attempts = (saving.attempts || 0) + 1;
+        log(`Đã gửi lệnh SAVE trực tiếp (lần ${saving.attempts}); chờ game xác nhận.`);
+        return true;
+      }
+    }
+    status.textContent = "Còn thay đổi chưa lưu; đang chờ nút Save trên giao diện có thể bấm.";
+    return true;
+  }
+
+  function beginWoodRow(candidates, trees) {
+    const ready = [...candidates.values()].filter(c => c.kind === "wood" &&
+      Number.isFinite(trees[c.id]?.x) && Number.isFinite(trees[c.id]?.y));
+    ready.sort((a, b) => trees[b.id].y - trees[a.id].y || trees[a.id].x - trees[b.id].x);
+    if (!ready.length) return null;
+    const y = trees[ready[0].id].y;
+    return { y, ids: ready.filter(c => trees[c.id].y === y).map(c => c.id) };
+  }
+
+  const compostTypes = { "Compost Bin": "compost-bin", "Turbo Composter": "compost-turbo", "Premium Composter": "compost-premium" };
+  const compostRetry = new Map();
+  const compostBlocked = new Map();
+  function requirementsAvailable(requirements, game) {
+    return Object.entries(requirements.resources || {}).every(([name, amount]) =>
+      Number(game.inventory?.[name] || 0) >= Number(amount)) &&
+      Number(game.coins || 0) >= Number(requirements.coins || 0);
+  }
+  let saltNodeTask = null, nextSaltNodeCheck = 0;
+  const saltNodeCooldown = new Map();
+  function saltNodeFiberId(f, saltNodes) {
+    for (let p = f, depth = 0; p && depth < 20; p = p.return, depth++) {
+      const props = p.memoizedProps;
+      for (const candidate of [props?.id, props?.nodeId, props?.saltNodeId, p.key]) {
+        if (candidate != null && Object.hasOwn(saltNodes, candidate)) return String(candidate);
+      }
+    }
+    return null;
+  }
+  function saltNodeReady(node, now = Date.now()) {
+    const s = node?.salt;
+    if (!s) return false;
+    return Number(s.storedCharges || 0) > 0 ||
+      (Number.isFinite(Number(s.nextChargeAt)) && Number(s.nextChargeAt) <= now);
+  }
+  function syncSaltNodeStatus(game) {
+    const el = uiEl("salt-node-status");
+    if (!el || !game) return;
+    const saltNodes = game.saltFarm?.nodes || game.saltNodes;
+    const rakes = Number(game.inventory?.["Salt Rake"] || 0);
+    if (!saltNodes || typeof saltNodes !== "object" || !Object.keys(saltNodes).length) {
+      el.textContent = `Salt Nodes: chưa mở khóa · Salt Rake: ${rakes}.`;
+      return;
+    }
+    const now = Date.now();
+    const list = Object.values(saltNodes);
+    const readyNodes = list.filter(n => saltNodeReady(n, now)).length;
+    const nextTimes = list.map(n => Number(n?.salt?.nextChargeAt)).filter(t => Number.isFinite(t) && t > now);
+    const nextStr = nextTimes.length ? new Date(Math.min(...nextTimes)).toLocaleTimeString("vi-VN") : "—";
+    el.textContent = readyNodes > 0
+      ? `Salt Nodes: ${readyNodes}/${list.length} ô sẵn sàng cào · Salt Rake: ${rakes}.`
+      : `Salt Nodes: ${list.length} ô đang hồi (mốc tiếp: ${nextStr}) · Salt Rake: ${rakes}.`;
+  }
+  function findSaltNodeCandidate(game, nodes) {
+    const saltNodes = game.saltFarm?.nodes || game.saltNodes;
+    if (!saltNodes || typeof saltNodes !== "object") return null;
+    const now = Date.now();
+    const readyIds = Object.keys(saltNodes).filter(id =>
+      (saltNodeCooldown.get(id) || 0) <= now && saltNodeReady(saltNodes[id], now));
+    if (!readyIds.length) return null;
+    for (const f of nodes) {
+      const el = f.stateNode;
+      const p = f.memoizedProps;
+      if (!(el instanceof HTMLElement) || typeof p?.onClick !== "function") continue;
+      const id = saltNodeFiberId(f, saltNodes);
+      if (id === null || !readyIds.includes(id)) continue;
+      let hasSaltAnc = false, blocked = false;
+      for (let anc = f, depth = 0; anc && depth < 12; anc = anc.return, depth++) {
+        const ap = anc.memoizedProps;
+        if (ap?.charges !== undefined && Number(ap.charges) <= 0) { blocked = true; break; }
+        if (ap?.canHarvest === false) { blocked = true; break; }
+        if (ap?.salt || ap?.node?.salt ||
+          /salt/i.test(`${ap?.name || ""} ${anc.type?.displayName || ""} ${anc.type?.name || ""}`))
+          hasSaltAnc = true;
+      }
+      if (blocked || !visible(el) || !hitPoint(el)) continue;
+      const imgs = [...el.querySelectorAll("img")];
+      if (imgs.some(img => /salt[_-]?(?:node[_-]?)?0\b|empty/i.test(img.src))) continue;
+      const hasSaltImg = imgs.some(img => /salt/i.test(`${img.src} ${img.alt}`) &&
+        !/stone|rock|tree|wood|shed|sculpture|gnome|lick|rake/i.test(`${img.src} ${img.alt}`));
+      if (!hasSaltAnc && !hasSaltImg) continue;
+      return {
+        key: `saltNode:${id}`, id, el, action: "cào muối",
+        before: fingerprint(saltNodes[id]),
+        beforeSalt: Number(game.inventory?.Salt || 0),
+        sentAt: performance.now(),
+      };
+    }
+    const board = document.getElementById("game-board");
+    if (board) {
+      for (const img of board.querySelectorAll("img")) {
+        if (!visible(img)) continue;
+        const label = `${img.src} ${img.alt}`;
+        if (!/salt/i.test(label) || /stone|rock|tree|wood|shed|sculpture|gnome|lick|rake|bag|jar|salt[_-]?(?:node[_-]?)?0\b|empty/i.test(label)) continue;
+        const el = clickableElement(img);
+        if (!el || !board.contains(el) || !hitPoint(el)) continue;
+        const key = img.src.split(/[?#]/)[0];
+        if ((saltNodeCooldown.get(key) || 0) > now) continue;
+        return {
+          key: `saltNode:${key}`, id: null, cooldownKey: key, el, action: "cào muối",
+          before: fingerprint(saltNodes),
+          beforeSalt: Number(game.inventory?.Salt || 0),
+          sentAt: performance.now(),
+        };
+      }
+    }
+    const bridge = gameBridge(nodes);
+    if (bridge && !document.getElementById("game-board") && readyIds.length) {
+      const id = readyIds[0];
+      return {
+        key: `saltNode:${id}`, id, phaser: true, bridge, action: "cào muối",
+        event: { type: "salt.harvested", id: String(id) },
+        before: fingerprint(saltNodes[id]),
+        beforeSalt: Number(game.inventory?.Salt || 0),
+        sentAt: performance.now(),
+      };
+    }
+    return null;
+  }
+  function tickSaltNode(game, nodes, saveState) {
+    if (saltNodeTask) {
+      const current = saltNodeTask.id != null ? game.saltFarm?.nodes?.[saltNodeTask.id] : game.saltFarm?.nodes;
+      const changed = (current && fingerprint(current) !== saltNodeTask.before) ||
+        Number(game.inventory?.Salt || 0) > saltNodeTask.beforeSalt;
+      if (changed) {
+        log(`Đã cào muối ở Salt Node${saltNodeTask.id != null ? ` ${saltNodeTask.id}` : ""}.`, "success");
+        if (saveState.unsaved > 0 && !saving) saving = { started: Date.now(), clicked: false };
+        saltNodeTask = null;
+        nextSaltNodeCheck = Date.now() + 800;
+        return false;
+      }
+      if (performance.now() - saltNodeTask.sentAt > 8000) {
+        saltNodeCooldown.set(saltNodeTask.cooldownKey || saltNodeTask.id, Date.now() + 60000);
+        saltNodeTask = null;
+        nextSaltNodeCheck = Date.now() + 2000;
+        return false;
+      }
+      status.textContent = `Đang chờ xác nhận cào muối Salt Node${saltNodeTask.id != null ? ` ${saltNodeTask.id}` : ""}...`;
+      return true;
+    }
+    if (!enabled.saltNode || Date.now() < nextSaltNodeCheck ||
+      activeKind || pending || preparedTarget || itemSelection || power || saving ||
+      woodRow || saltTask || axeRestockTask || seedBuyTask || henTask || compostTask ||
+      honeyTask || !saveState.playing || saveState.autosaving) return false;
+    const hasIdol = Boolean(game.collectibles?.["Ascended Idol"]?.some(item => item.coordinates));
+    if (!hasIdol && Number(game.inventory?.["Salt Rake"] || 0) < 1) return false;
+    nextSaltNodeCheck = Date.now() + 5000;
+    const candidate = findSaltNodeCandidate(game, nodes);
+    if (!candidate) return false;
+    if (candidate.phaser && !hasIdol) candidate.bridge?.selectItem?.("Salt Rake");
+    if (click(candidate)) {
+      saltNodeTask = candidate;
+      return true;
+    }
+    return false;
+  }
+
+  let compostTask = null;
+  let saltTask = null, nextSaltCheck = 0, agingRackCap = null;
+  let saltFishSignature = null;
+  function syncSaltFishOptions(game) {
+    const sig = SALT_FISH_NAMES.map(name => Number(game.inventory?.[name] || 0)).join(",");
+    if (sig === saltFishSignature) return;
+    saltFishSignature = sig;
+    for (let rank = 1; rank <= 4; rank++) {
+      const select = uiEl(`salt-fish-${rank}`);
+      if (!select) continue;
+      const old = select.value;
+      const available = SALT_FISH_NAMES;
+      select.replaceChildren(new Option(`Cá ${rank}`, "none"), ...available.map(name => new Option(`${name} · ${Number(game.inventory?.[name] || 0)}`, name)));
+      select.value = available.includes(old) ? old : "none";
+      priorityRenderers.get(select)?.();
+    }
+  }
+  function selectedSaltFish(game) {
+    syncSaltFishOptions(game);
+    for (let rank = 1; rank <= 4; rank++) {
+      const fish = uiEl(`salt-fish-${rank}`)?.value;
+      const amount = Number(uiEl(`salt-fish-amount-${rank}`)?.value || 0);
+      if (fish && fish !== "none" && Number.isInteger(amount) && amount > 0 && Number(game.inventory?.[fish] || 0) > 0)
+        return { fish, amount: Math.min(amount, Number(game.inventory?.[fish] || 0)), rank };
+    }
+    return null;
+  }
+  function saltWork(game, now = Date.now()) {
+    const spiceJobs = game.agingShed?.racks?.spice;
+    const agingJobs = game.agingShed?.racks?.aging || [];
+    const placed = (game.buildings?.["Aging Shed"] || []).some(b => b.coordinates && Number(b.readyAt) <= now);
+    if (!placed || !Array.isArray(spiceJobs)) return null;
+    const readyAging = agingJobs.find(job => Number(job.readyAt) <= now);
+    if (readyAging) return { action: "Collect", id: readyAging.id, rack: "aging" };
+    const readySpice = spiceJobs.find(job => job.recipe === "Refined Salt" && Number(job.readyAt) <= now);
+    if (readySpice) return { action: "Collect", id: readySpice.id };
+    const slots = Math.max(1, Math.min(6, Number(game.agingShed.level) || 1));
+    const agingCap = agingRackCap ? Math.min(slots, agingRackCap) : slots;
+    const ager = Math.max(0, Math.min(3, Math.floor(Number(game.bumpkin?.skills?.Ager || 0))));
+    const fishEnabled = typeof ui === "undefined" || uiEl("auto-salt-fish")?.checked;
+    const refinedEnabled = typeof ui === "undefined" || uiEl("auto-refined-salt")?.checked !== false;
+    const fish = fishEnabled && typeof selectedSaltFish === "function" ? selectedSaltFish(game) : null;
+    if (agingJobs.length < agingCap && fish && Number(game.inventory?.Salt || 0) >= 1 * (ager ? ager + 1 : 1))
+      return { action: "Start", recipe: fish.fish, amount: fish.amount, rank: fish.rank, rack: "aging" };
+    if (spiceJobs.length < slots && refinedEnabled && Number(game.inventory?.Salt || 0) >= 10 * (ager ? ager + 1 : 1))
+      return { action: "Start", recipe: "Refined Salt", rack: "spice" };
+    return null;
+  }
+  function tickSalt(startGame = null, sharedNodes = null) {
+    if (!saltTask) {
+      if (!startGame || !uiEl("auto-salt").checked || Date.now() < nextSaltCheck ||
+        activeKind || pending || preparedTarget || itemSelection || saving || power || henTask ||
+        compostTask || honeyTask || seedBuyTask || axeRestockTask) return false;
+      const work = saltWork(startGame);
+      if (!work) return false;
+      saltTask = { ...work, stage: "open", at: Date.now() };
+    }
+    const task = saltTask, snapshot = errorDialogSnapshot();
+    if (snapshot.blocked) { task.at = Date.now(); task.captchaInterrupted = true; return true; }
+    if (snapshot.dialogs.length > 1) { task.at = Date.now(); return true; }
+    const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
+    const state = context?.gameService?.getSnapshot?.() ?? context?.gameService?.state;
+    const game = state?.context?.state;
+    if (!game || !state.matches?.("playing")) return true;
+    const jobs = game.agingShed?.racks?.[task.rack || "spice"] || [];
+    const dialog = (task.dialog && snapshot.dialogs.includes(task.dialog)) ? task.dialog : snapshot.dialogs[0];
+    if (Date.now() - task.at > 20000) {
+      if (task.stage !== "verify" || !dialog) {
+        log(`Aging Shed: quá thời gian ở bước ${task.stage}; thử lại sau.`, "warn");
+        if (dialog) {
+          const icons = [...dialog.querySelectorAll("img")].filter(el => /close|cross/i.test(`${el.getAttribute("src")} ${el.alt}`))
+            .map(clickableElement).filter(el => el && hitPoint(el));
+          const close = powerCloseButton(dialog) || ([...new Set(icons)].length === 1 ? icons[0] : null);
+          if (close) compostClick(close);
+        }
+        saltTask = null;
+        nextSaltCheck = Date.now() + 30000;
+        return false;
+      }
+      stop("Aging Shed: chưa xác nhận thao tác; hãy kiểm tra cửa sổ Spice."); return true;
+    }
+    const keyed = key => nodes.find(node => {
+      if (!(node.stateNode instanceof HTMLElement) || !dialog?.contains(node.stateNode) ||
+        typeof node.memoizedProps?.onClick !== "function") return false;
+      for (let p = node; p; p = p.return) if (p.key === key || p.key?.endsWith(`$${key}`)) return true;
+      return false;
+    })?.stateNode;
+    const send = (el, stage) => {
+      if (el && compostClick(el)) { task.stage = stage; task.at = Date.now(); return true; }
+      return false;
+    };
+    if (task.stage === "open") {
+      if (dialog) { saltTask = null; nextSaltCheck = Date.now() + 10000; return false; }
+      const host = nodes.find(node => {
+        if (!(node.stateNode instanceof HTMLElement) || typeof node.memoizedProps?.onClick !== "function") return false;
+        for (let p = node.return, depth = 0; p && depth < 6; p = p.return, depth++)
+          if (p.memoizedProps?.name === "Aging Shed") return true;
+        return false;
+      })?.stateNode;
+      if (host) send(host, "tab");
+      else if (openPhaserModal(nodes, "agingShed")) { task.stage = "tab"; task.at = Date.now(); }
+      return true;
+    }
+    if (task.stage === "close") {
+      if (!dialog) {
+        if (state.context.actions?.length && !saving) saving = { started: Date.now(), clicked: false };
+        const defer = task.deferUntil;
+        saltTask = null; nextSaltCheck = defer || (Date.now() + 3000); return true;
+      }
+      if (dialog !== task.dialog || task.closeSent) return true;
+      const icons = [...dialog.querySelectorAll("img")].filter(el => /close|cross/i.test(`${el.getAttribute("src")} ${el.alt}`))
+        .map(clickableElement).filter(el => el && hitPoint(el));
+      const close = powerCloseButton(dialog) || ([...new Set(icons)].length === 1 ? icons[0] : null);
+      if (close && compostClick(close)) { task.closeSent = true; task.at = Date.now(); }
+      return true;
+    }
+    if (!dialog) return true;
+    if (task.stage === "tab") {
+      task.dialog = dialog;
+      if (nodes.some(n => n.memoizedProps?.currentTab === (task.rack === "aging" ? "agingRack" : "spiceRack"))) task.stage = "select";
+      else send(powerButton(dialog, task.rack === "aging" ? "Aging" : "Spice"), "waitTab");
+      return true;
+    }
+    if (task.stage === "waitTab") {
+      if (nodes.some(n => n.memoizedProps?.currentTab === (task.rack === "aging" ? "agingRack" : "spiceRack"))) { task.stage = "select"; task.at = Date.now(); }
+      return true;
+    }
+    if (dialog !== task.dialog) return true;
+    if (task.stage === "verify") {
+      const confirmed = task.action === "Collect" ? !jobs.some(j => j.id === task.id) :
+        task.rack === "aging"
+          ? jobs.some(j => j.fish === task.recipe && !task.before.includes(j.id))
+          : jobs.some(j => j.recipe === (task.recipe || "Refined Salt") && !task.before.includes(j.id));
+      if (confirmed) {
+        delete task.captchaInterrupted;
+        if (task.action === "Start" && task.rack === "aging" && Number.isInteger(task.rank)) {
+          const amount = uiEl(`salt-fish-amount-${task.rank}`);
+          const fish = uiEl(`salt-fish-${task.rank}`);
+          if (amount && fish?.value === task.recipe) {
+            amount.value = String(Math.max(0, Number(amount.value || 0) - 1));
+            saveSettings();
+          }
+        }
+        log(`${task.rack === "aging" ? "Aging cá" : "Refined Salt"}: đã xác nhận ${task.action}.`, "success");
+        const next = task.action === "Collect" && uiEl("auto-salt").checked ? saltWork(game) : null;
+        // Keep the Spice dialog open after collecting; select the next ready
+        // batch or start its replacement before closing once.
+        const prevRack = task.rack || "spice";
+        task.stage = next ? ((next.rack || "spice") !== prevRack ? "tab" : "select") : "close";
+        task.at = Date.now();
+        if (next) {
+          task.action = next.action;
+          task.id = next.id;
+          task.recipe = next.recipe;
+          task.rack = next.rack;
+          task.rank = next.rank;
+          task.amount = next.amount;
+          delete task.before;
+        }
+      } else if (task.captchaInterrupted && Date.now() - task.at > 4000) {
+        delete task.captchaInterrupted;
+        delete task.before;
+        task.stage = "select";
+        task.at = Date.now();
+        log("Aging Shed: tiếp tục lại thao tác sau khi giải CAPTCHA.");
+      }
+      return true;
+    }
+    if (!uiEl("auto-salt").checked || !saltWork(game)) { task.stage = "close"; return true; }
+    const selectedJob = task.rack === "aging"
+      ? nodes.find(n => n.memoizedProps?.slot && typeof n.memoizedProps?.onCollect === "function")?.memoizedProps.slot
+      : nodes.find(n => n.memoizedProps?.job && typeof n.memoizedProps?.onCollect === "function")?.memoizedProps.job;
+    if (task.stage === "select") {
+      if (task.action === "Collect") {
+        if (selectedJob?.id === task.id) task.stage = "act";
+        else send(keyed(task.id), "waitSelect");
+      } else if (selectedJob) send(keyed(selectedJob.id), "waitEmpty");
+      else if (task.rack === "aging" ? nodes.some(n => n.memoizedProps?.selectedFish === task.recipe) : nodes.some(n => n.memoizedProps?.selectedRecipeId === (task.recipe || "Refined Salt"))) task.stage = "act";
+      else send(keyed(task.recipe || "Refined Salt"), "waitSelect");
+      return true;
+    }
+    if (task.stage === "waitEmpty") {
+      if (!selectedJob) { task.stage = "select"; task.at = Date.now(); } return true;
+    }
+    if (task.stage === "waitSelect") {
+      if (task.action === "Collect" ? selectedJob?.id === task.id : task.rack === "aging" ? nodes.some(n => n.memoizedProps?.selectedFish === task.recipe) : nodes.some(n => n.memoizedProps?.selectedRecipeId === (task.recipe || "Refined Salt"))) {
+        task.stage = "act"; task.at = Date.now();
+      }
+      return true;
+    }
+    if (task.stage === "act") {
+      task.before = jobs.map(j => j.id);
+      const actionLabel = task.action === "Start" && task.rack === "aging" ? "Start Aging" : task.action;
+      if (!send(powerButton(dialog, actionLabel), "verify")) {
+        if (task.rack === "aging" && jobs.length > 0 && /upgrade your aging shed for more slots/i.test(dialog.textContent || "")) {
+          agingRackCap = jobs.length;
+        }
+        const nextReady = jobs.map(j => Number(j.readyAt)).filter(t => Number.isFinite(t) && t > Date.now());
+        task.deferUntil = nextReady.length ? Math.min(...nextReady) + 1000 : Date.now() + 60000;
+        log(`Aging Shed: nút ${actionLabel} chưa khả dụng (đầy slot hoặc thiếu nguyên liệu); thử lại sau.`, "warn");
+        task.stage = "close"; task.at = Date.now();
+      }
+    }
+    return true;
+  }
+  let honeyTask = null, nextHoneyCheck = 0;
+  function honeyProducedNow(hive, now = Date.now()) {
+    let produced = Number(hive?.honey?.produced || 0);
+    const updatedAt = Number(hive?.honey?.updatedAt || 0);
+    for (const f of hive?.flowers || []) {
+      const from = Math.max(updatedAt, Number(f.attachedAt || 0));
+      const to = Math.min(now, Number(f.attachedUntil || 0));
+      if (to > from) produced += (to - from) * Number(f.rate || 1);
+    }
+    return produced;
+  }
+  function tickHoney(game, saveState, sharedNodes = null) {
+    if (honeyTask) {
+      if (Number(game.inventory.Honey ?? 0) > honeyTask.before) honeyTask.confirmed = true;
+      if (honeyTask.confirmed) {
+        if (tickSave(saveState, true)) return true;
+        honeyTask = null;
+        log("Đã thu mật ong và xác nhận lưu xong.", "success");
+        return true;
+      }
+      if (Date.now() - honeyTask.at > 20000) {
+        log("Chưa xác nhận thu mật ong; thử lại sau.", "warn");
+        honeyTask = null;
+        nextHoneyCheck = Date.now() + 10000;
+        return false;
+      }
+      status.textContent = "Đã bấm thu mật ong; đang chờ game xác nhận.";
+      return true;
+    }
+    if (!uiEl("auto-honey").checked || Date.now() < nextHoneyCheck ||
+      activeKind || pending || preparedTarget || itemSelection || power || compostTask || saving ||
+      !saveState.playing || saveState.autosaving) return false;
+    nextHoneyCheck = Date.now() + 10000;
+    // The ready class is set by the game's honeyReady state, not by a timer estimate.
+    for (const drop of document.querySelectorAll('img.honey-drop-ready[alt="Honey Drop"]')) {
+      if (!visible(drop)) continue;
+      const hive = clickableElement(drop);
+      if (!hive || !hive.querySelector('img[alt="Beehive"]') || !hitPoint(hive)) continue;
+      const before = Number(game.inventory.Honey ?? 0);
+      if (click({ el: hive, key: "Honey", action: "thu mật ong đầy" })) {
+        honeyTask = { before, at: Date.now(), confirmed: false };
+        return true;
+      }
+    }
+    const nodes = sharedNodes || fibers(reactRoot());
+    const bridge = typeof gameBridge === "function" ? gameBridge(nodes) : null;
+    const isPhaser = Boolean(bridge || (typeof document !== "undefined" && !document.getElementById("genesisBlock") && document.querySelector("canvas")));
+    if (isPhaser) {
+      const now = Date.now();
+      for (const [id, hive] of Object.entries(game.beehives || {})) {
+        if (!Number.isFinite(hive?.x) || !Number.isFinite(hive?.y)) continue;
+        if (honeyProducedNow(hive, now) < 86400000) continue;
+        const before = Number(game.inventory?.Honey ?? 0);
+        if (click({ key: `honey:${id}`, id, phaser: true, bridge, action: "thu mật ong đầy", event: { type: "beehive.harvested", id: String(id) } })) {
+          honeyTask = { before, at: Date.now(), confirmed: false };
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+  function compostClick(el) {
+    if (!running || !el) return false;
+    const snapshot = errorDialogSnapshot();
+    if (snapshot.blocked) return false;
+    const point = hitPoint(el);
+    if (!point) return false;
+    point.hit.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true,
+      composed: true, view: window, clientX: point.x, clientY: point.y }));
+    _snapTick = -1;
+    return true;
+  }
+  function tickComposter(game = null, sharedNodes = null) {
+    if (!compostTask) {
+      if (!enabled.compost || !game || pending || preparedTarget || itemSelection || power || saving || activeKind) return false;
+      for (const [name, control] of Object.entries(compostTypes)) {
+        if (!uiEl(`${control}`).checked) continue;
+        const building = game.buildings?.[name]?.[0];
+        if (!building || building.producing?.readyAt > Date.now()) continue;
+        if (Date.now() < (compostRetry.get(name) || 0)) continue;
+        const blocked = compostBlocked.get(name);
+        if (!building.producing && blocked && !requirementsAvailable(blocked, game)) continue;
+        const icon = [...document.querySelectorAll("img")].find(el => el.alt === name && visible(el));
+        const opener = icon && clickableElement(icon);
+        const canDom = Boolean(opener && hitPoint(opener));
+        const nodes = sharedNodes || fibers(reactRoot());
+        if (!canDom && !gameBridge(nodes)) continue;
+        compostTask = { name, id: building.id, stage: "open", at: Date.now(), service: null };
+        if (canDom ? !compostClick(opener) : !openPhaserModal(nodes, "composter", { name })) { compostTask = null; continue; }
+        log(`Composter: mở ${name}.`);
+        return true;
+      }
+      return false;
+    }
+    const task = compostTask;
+    const snapshot = errorDialogSnapshot();
+    if (snapshot.blocked || snapshot.dialogs.length > 1) { task.at = Date.now(); return true; }
+    const dialog = snapshot.dialogs.length === 1 ? snapshot.dialogs[0] : null;
+    if (!task.service) {
+      const nodes = sharedNodes || fibers(reactRoot());
+      task.service = gameContext(nodes)?.gameService;
+    }
+    const state = task.service?.getSnapshot?.() ?? task.service?.state;
+    const building = state?.context?.state?.buildings?.[task.name]?.find(item => item.id === task.id);
+    const finish = () => {
+      if (state?.context?.actions?.length > 0 && !saving)
+        saving = { started: Date.now(), clicked: false };
+      compostRetry.set(task.name, building?.producing?.readyAt > Date.now()
+        ? Number(building.producing.readyAt) + 1000 : Date.now() + 60000);
+      compostTask = null;
+    };
+    if (!dialog) {
+      if (task.stage === "close" || Date.now() - task.at > 10000) finish();
+      return true;
+    }
+    const text = (dialog.textContent || "").toLowerCase();
+    if (!/compost|fertilis|fertiliz|bait|worm|sprout|rapid root|fruitful|turbo|premium/i.test(text) &&
+      !powerButton(dialog, "Collect") && !powerButton(dialog, "Compost")) {
+      finish();
+      return true;
+    }
+    if (!building) { task.stage = "close"; }
+    if (task.stage === "collect") {
+      if (!building?.producing) { task.stage = "open"; task.at = Date.now(); }
+      else if (Date.now() - task.at < 15000) return true;
+      else task.stage = "close";
+    }
+    if (task.stage === "compost") {
+      if (building?.producing?.readyAt > Date.now()) task.stage = "close";
+      else if (Date.now() - task.at < 15000) return true;
+      else task.stage = "close";
+    }
+    if (task.stage === "open") {
+      if (!building) { task.stage = "close"; return true; }
+      const action = building.producing ? "Collect" : "Compost";
+      if (building.producing?.readyAt > Date.now()) task.stage = "close";
+      else {
+        const button = powerButton(dialog, action);
+        if (button && compostClick(button)) {
+          task.stage = action.toLowerCase(); task.at = Date.now();
+          log(`${task.name}: đã bấm ${action}; chờ xác nhận.`);
+          return true;
+        }
+        if (Date.now() - task.at < 3000) return true;
+        if (action === "Compost") {
+          const currentGame = state?.context?.state;
+          const requirements = (sharedNodes || fibers(reactRoot())).filter(node => {
+            if (!node.memoizedProps?.requirements?.resources) return false;
+            let child = node.child;
+            while (child && !(child.stateNode instanceof HTMLElement)) child = child.child;
+            return child?.stateNode && dialog.contains(child.stateNode);
+          }).map(node => node.memoizedProps.requirements)
+            .find(req => Object.keys(req.resources).length && !requirementsAvailable(req, currentGame));
+          if (requirements) compostBlocked.set(task.name, requirements);
+        }
+        task.stage = "close";
+      }
+    }
+    if (task.stage === "close") {
+      const close = [...dialog.querySelectorAll("img,button,[role='button']")].find(el =>
+        visible(el) && /close|cross|^×$|^✕$/.test([el.getAttribute("src"), el.getAttribute("alt"),
+          el.getAttribute("aria-label"), el.textContent?.trim()].filter(Boolean).join(" ").toLowerCase()));
+      if (!task.closeSent && close && compostClick(clickableElement(close) || close)) {
+        task.closeSent = true;
+        task.at = Date.now();
+      }
+      status.textContent = "Composter: chờ đóng hộp thoại; nếu bị kẹt hãy đóng bằng nút X.";
+    }
+    return true;
+  }
+
+  let axeRestockTask = null, nextAxeRestockCheck = 0;
+  const nextToolBuyCheck = new Map();
+  function workbenchClick(el) {
+    if (!running || !el || errorDialogSnapshot().blocked) return false;
+    const point = hitPoint(el);
+    if (!point) return false;
+    // Headless UI tracks the pointer-down target before deciding whether a click
+    // is outside its modal. A bare click can reuse the previous map target.
+    return simPointerClick(point, null, () => running && !errorDialogSnapshot().blocked);
+  }
+  function canRestockAxes(game) {
+    return uiEl("auto-axe-restock").checked &&
+      Number(game.inventory?.Axe || 0) < 1 && Number(game.stock?.Axe || 0) <= 0 &&
+      Number(game.inventory?.Gem || 0) >= 10;
+  }
+  function workbenchCloseButton(dialog) {
+    // Headless UI's dialog fills the viewport; its X belongs to the smaller panel.
+    // Do not compare the X position with the outer dialog's top-right corner.
+    const icons = [...dialog.querySelectorAll("img,button,[role='button'],[aria-label],[title]")]
+      .filter(el => visible(el) && /(?:^|[\s/_-])(close|cross|exit)(?:[\s/_.-]|$)|^[×X]$/i.test(
+        [el.getAttribute("src"), el.getAttribute("alt"), el.getAttribute("aria-label"),
+          el.getAttribute("title"), el.tagName === "IMG" ? "" : el.textContent].filter(Boolean).join(" ").trim()))
+      .map(clickableElement).filter(el => el && dialog.contains(el) && hitPoint(el));
+    const unique = [...new Set(icons)];
+    return unique.length === 1 ? unique[0] : powerCloseButton(dialog);
+  }
+  function workbenchToolSelected(dialog, nodes, name) {
+    // Read the displayed details too: a root fiber traversal may contain stale alternates.
+    return [...dialog.querySelectorAll("p,span")].some(el =>
+      el.textContent?.trim() === name && visible(el)) ||
+      nodes.some(node => (node.key === name || node.key?.endsWith(`$${name}`)) &&
+        node.memoizedProps?.isSelected === true);
+  }
+  function toolBuyAmount(name) {
+    const control = name === "Axe" ? "axe-buy-amount" : name === "Pickaxe" ? "pickaxe-buy-amount" : "salt-rake-buy-amount";
+    const raw = String(uiEl(`${control}`)?.value ?? "").trim().toLowerCase();
+    if (raw === "max") return Infinity;
+    const value = Number(raw);
+    return Number.isFinite(value) && value > 0 ? Math.min(1000, Math.max(1, Math.floor(value))) : 10;
+  }
+  function toolBuyChoice(game) {
+    return [
+      { name: "Axe", control: "auto-buy-axe", kinds: ["wood", "fruit"] },
+      { name: "Pickaxe", control: "auto-buy-pickaxe", kinds: ["stone"] },
+      { name: "Salt Rake", control: "auto-buy-salt-rake", active: () => enabled.saltNode },
+    ].find(tool => (tool.active ? tool.active() : tool.kinds.some(kind => enabled[kind]) && (!activeKind || tool.kinds.includes(activeKind))) &&
+      uiEl(`${tool.control}`).checked &&
+      Number(game.inventory?.[tool.name] || 0) < 1 &&
+      Date.now() >= (nextToolBuyCheck.get(tool.name) || 0));
+  }
+  function tickAxeRestock(startGame = null, sharedNodes = null) {
+    if (!axeRestockTask) {
+      if (!startGame || pending || preparedTarget || itemSelection || saving || power ||
+        henTask || compostTask || honeyTask || seedBuyTask) return false;
+      const tool = toolBuyChoice(startGame);
+      if (tool) {
+        nextToolBuyCheck.set(tool.name, Date.now() + 60000);
+        axeRestockTask = { name: tool.name, control: tool.control, buying: true,
+          target: toolBuyAmount(tool.name), purchased: 0,
+          stage: "open", at: Date.now() };
+      } else {
+      if (!enabled.wood || !uiEl("auto-axe-restock").checked ||
+        Date.now() < nextAxeRestockCheck || (activeKind && activeKind !== "wood")) return false;
+      nextAxeRestockCheck = Date.now() + 60000;
+      if (!canRestockAxes(startGame)) return false;
+      axeRestockTask = { name: "Axe", control: "auto-axe-restock", stage: "open", at: Date.now(), gems: Number(startGame.inventory.Gem) };
+      }
+    }
+    const task = axeRestockTask;
+    const snapshot = errorDialogSnapshot();
+    if (snapshot.blocked) { task.at = Date.now(); task.captchaInterrupted = true; return true; }
+    const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
+    const state = context?.gameService?.getSnapshot?.() ?? context?.gameService?.state;
+    const game = state?.context?.state;
+    if (!game || !state.matches?.("playing")) return true;
+    const dialog = snapshot.dialogs[snapshot.dialogs.length - 1];
+    if (Date.now() - task.at > 20000) {
+      if (task.stage === "close" || !dialog) {
+        log(`Workbench: quá thời gian ở bước ${task.stage} (${task.name}); thử lại sau.`, "warn");
+        axeRestockTask = null;
+        nextAxeRestockCheck = Date.now() + 10000;
+        return false;
+      }
+      stop(`Workbench: quá thời gian ở bước ${task.stage} (${task.name}); hãy kiểm tra hộp thoại.`); return true;
+    }
+    status.textContent = `Workbench: ${task.name} · bước ${task.stage} · kho ${Number(game.inventory?.[task.name] || 0)} · hàng ${Number(game.stock?.[task.name] || 0)}.`;
+    if (!uiEl(`${task.control}`).checked && !["verify", "verifyBuy"].includes(task.stage)) task.stage = "close";
+    if (["restock", "confirm"].includes(task.stage) &&
+      !uiEl("auto-axe-restock").checked) task.stage = "close";
+    if (task.stage === "open") {
+      if (dialog) { axeRestockTask = null; return false; }
+      const host = nodes.find(node => {
+        if (!(node.stateNode instanceof HTMLElement) || typeof node.memoizedProps?.onClick !== "function") return false;
+        for (let p = node.return, depth = 0; p && depth < 5; p = p.return, depth++)
+          if (/^work\s?bench$/i.test(p.memoizedProps?.name || "") && typeof p.memoizedProps?.onClick === "function") return true;
+        return false;
+      })?.stateNode;
+      if (!(host ? workbenchClick(host) : openPhaserModal(nodes, "workbench"))) { axeRestockTask = null; return false; }
+      task.stage = "select"; task.at = Date.now(); return true;
+    }
+    if (task.stage === "verify") {
+      if (Number(game.stock?.Axe || 0) > 0 && Number(game.inventory.Gem) === task.gems - 10) {
+        delete task.captchaInterrupted;
+        task.restocked = true;
+        task.stage = task.buying ? "resumeBuy" : "close"; task.at = Date.now();
+        log("Đã Restock Workbench bằng 10 gem. Hàng rìu đã được bổ sung.", "success");
+        nextToolBuyCheck.delete("Axe");
+      } else if (task.captchaInterrupted && Date.now() - task.at > 4000) {
+        delete task.captchaInterrupted;
+        task.stage = "restock"; task.at = Date.now();
+        log("Workbench: tiếp tục lại bước Restock sau khi giải CAPTCHA.");
+      }
+      return true;
+    }
+    if (task.stage === "resumeBuy") {
+      if (dialog === task.shop) {
+        task.stage = "buy"; task.at = Date.now(); return true;
+      }
+      if (dialog === task.confirmation && !task.restockCloseSent) {
+        const close = workbenchCloseButton(dialog);
+        if (close && workbenchClick(close)) { task.restockCloseSent = true; task.at = Date.now(); }
+      }
+      return true;
+    }
+    if (task.stage === "close") {
+      if (!dialog) {
+        if ((task.bought || task.restocked) && !saving) saving = { started: Date.now(), clicked: false };
+        axeRestockTask = null;
+        if (!task.buying) nextAxeRestockCheck = Date.now() + 60000;
+        return true;
+      }
+      if (dialog !== task.shop && dialog !== task.confirmation) return true;
+      const close = workbenchCloseButton(dialog) || powerButton(dialog, "Cancel");
+      if (close && !task.closed?.has(dialog) && workbenchClick(close)) {
+        (task.closed ||= new WeakSet()).add(dialog);
+      }
+      return true;
+    }
+    if (!dialog) return true;
+    if (task.stage === "select") {
+      task.shop = dialog;
+      if (workbenchToolSelected(dialog, nodes, task.name)) {
+        task.stage = task.buying ? "buy" : "restock"; task.at = Date.now(); return true;
+      }
+      const box = nodes.find(node => {
+        if (!(node.stateNode instanceof HTMLElement) || !dialog.contains(node.stateNode) || typeof node.memoizedProps?.onClick !== "function") return false;
+        for (let p = node; p; p = p.return)
+          if ((p.key === task.name || p.key?.endsWith(`$${task.name}`)) && typeof p.memoizedProps?.isSelected === "boolean") return true;
+        return false;
+      })?.stateNode;
+      if (box && !hitPoint(box)) box.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+      if (box && workbenchClick(box)) { task.stage = task.buying ? "buy" : "restock"; task.at = Date.now(); }
+      else if (Date.now() - task.at > 3000) { task.stage = "close"; task.at = Date.now(); }
+      return true;
+    }
+    if (task.stage === "verifyBuy") {
+      if (Number(game.inventory?.[task.name] || 0) > task.before) {
+        delete task.captchaInterrupted;
+        task.purchased = (task.purchased || 0) + Number(game.inventory[task.name]) - task.before;
+        task.bought = true;
+        task.stage = task.target && task.purchased < task.target ? "buy" : "close";
+        task.at = Date.now();
+        log(`Đã mua ${task.amount} ${task.name} vào kho.`, "success");
+        return true;
+      }
+      if (task.amount > 10 && !task.craftConfirmed && dialog !== task.shop &&
+        new RegExp(`\\b${task.name}s?\\b`, "i").test(dialog.textContent || "")) {
+        task.confirmation = dialog;
+        if (!uiEl(`${task.control}`).checked) {
+          task.stage = "close"; task.at = Date.now(); return true;
+        }
+        const confirm = powerButton(dialog, task.craftLabel);
+        if (confirm && workbenchClick(confirm)) {
+          task.craftConfirmed = true; task.at = Date.now();
+          log(`Đã xác nhận ${task.craftLabel} ${task.name}; chờ công cụ vào kho.`);
+        }
+      } else if (task.captchaInterrupted && Date.now() - task.at > 4000) {
+        delete task.captchaInterrupted;
+        task.stage = "buy"; task.at = Date.now();
+        log(`Workbench: tiếp tục lại mua ${task.name} sau khi giải CAPTCHA.`);
+      }
+      return true;
+    }
+    if (task.stage === "buy") {
+      if (dialog !== task.shop) return true;
+      const remaining = task.target == null ? 10 : task.target - (task.purchased || 0);
+      if (remaining <= 0 || (!task.target && Number(game.inventory?.[task.name] || 0) >= 1)) {
+        task.stage = "close"; return true;
+      }
+      const selected = workbenchToolSelected(dialog, nodes, task.name);
+      if (!selected) {
+        if (Date.now() - task.at > 3000) { task.stage = "close"; task.at = Date.now(); }
+        return true;
+      }
+      // Use enabled game offers so boosts, tutorial prices and ingredients stay game-owned.
+      // Only 350 or max opts into the bottom bulk offer; other quantities use 1/10.
+      // Craft-all (>10) opens a confirmation handled by verifyBuy.
+      const offers = [...new Set([...dialog.querySelectorAll("button,div,span")]
+        .map(el => el.textContent?.trim()).filter(text => /^Craft\s+[\d,]+$/i.test(text || "")))]
+        .map(label => ({ label, amount: Number(label.replace(/[^\d]/g, "")) }))
+        .filter(offer => offer.amount > 0 && offer.amount <= remaining &&
+          (task.target === 350 || task.target === Infinity || offer.amount <= 10))
+        .sort((a, b) => b.amount - a.amount);
+      for (const offer of offers) {
+        const button = powerButton(dialog, offer.label);
+        if (!button) continue;
+        task.before = Number(game.inventory?.[task.name] || 0);
+        if (!workbenchClick(button)) continue;
+        task.amount = offer.amount; task.craftLabel = offer.label; task.craftConfirmed = false;
+        task.stage = "verifyBuy"; task.at = Date.now();
+        return true;
+      }
+      if (task.name === "Axe" && canRestockAxes(game) && !task.restocked && powerButton(dialog, "Restock")) {
+        task.stage = "restock"; task.at = Date.now();
+        log("Hết hàng rìu: chuyển sang Restock Workbench 10 gem.");
+        return true;
+      }
+      log(`Chưa mua được ${task.name}: hết hàng hoặc chưa đủ xu/nguyên liệu.`, "warn");
+      task.stage = "close"; task.at = Date.now();
+      return true;
+    }
+    if (Number(game.inventory.Axe || 0) > 0 || Number(game.stock?.Axe || 0) > 0) { task.stage = "close"; return true; }
+    if (task.stage === "restock") {
+      if (dialog !== task.shop || Number(game.inventory.Gem || 0) < 10) { task.stage = "close"; return true; }
+      const selected = workbenchToolSelected(dialog, nodes, "Axe");
+      const button = selected && powerButton(dialog, "Restock");
+      if (button && workbenchClick(button)) { task.stage = "confirm"; task.at = Date.now(); }
+      else status.textContent = `Workbench: ${selected ? "chờ nút Restock có thể bấm" : "chờ xác nhận đã chọn Axe"}.`;
+      return true;
+    }
+    if (task.stage === "confirm") {
+      const isWorkbench = /work\s?bench/i.test(dialog.textContent || "") &&
+        (/blacksmith/i.test(dialog.textContent || "") ||
+          nodes.some(node => node.memoizedProps?.npc === "blacksmith"));
+      const button = isWorkbench && powerButton(dialog, "Restock 10");
+      task.confirmation = dialog;
+      if (!button && isWorkbench && !task.optionSent) {
+        const options = [...dialog.querySelectorAll("p,span")]
+          .filter(el => /^(?:restock\s+work\s?bench|work\s?bench(?:\s+restock)?)$/i.test(el.textContent?.trim() || ""))
+          .map(clickableElement).filter(el => el && dialog.contains(el) &&
+            /(?:^|\D)10(?:\D|$)/.test(el.textContent || "") && !/full\s+restock/i.test(el.textContent || ""));
+        const unique = [...new Set(options)];
+        if (unique.length === 1 && workbenchClick(unique[0])) {
+          task.optionSent = true; task.at = Date.now();
+          log("Đã chọn Workbench Restock 10 gem; chờ nút xác nhận.");
+        } else {
+          status.textContent = "Workbench: đang tìm gói Workbench Restock 10 gem có thể bấm.";
+        }
+        return true;
+      }
+      if (!button || Number(game.inventory.Gem || 0) < 10) return true;
+      task.gems = Number(game.inventory.Gem);
+      if (workbenchClick(button)) { task.stage = "verify"; task.at = Date.now(); }
+      return true;
+    }
+    return true;
+  }
+
+  // stock, coin price, required XP, planting spot, inventory multiplier.
+  // Source: sunflower-land main constants.ts and crop/fruit/flower seed definitions.
+  const SEED_BUY_RULES = {
+    "Rice Seed": [10, 240.0, 480405, "Greenhouse", 5],
+    "Olive Seed": [10, 320.0, 480405, "Greenhouse", 5],
+    "Sunflower Seed": [800, 0.01, 0, "Crop Plot", 2.5],
+    "Potato Seed": [400, 0.1, 0, "Crop Plot", 2.5],
+    "Rhubarb Seed": [400, 0.15, 0, "Crop Plot", 2.5],
+    "Pumpkin Seed": [300, 0.2, 2, "Crop Plot", 2.5],
+    "Zucchini Seed": [400, 0.2, 2, "Crop Plot", 2.5],
+    "Carrot Seed": [200, 0.5, 2, "Crop Plot", 2.5],
+    "Yam Seed": [180, 0.5, 2, "Crop Plot", 2.5],
+    "Cabbage Seed": [180, 1.0, 22, "Crop Plot", 2.5],
+    "Broccoli Seed": [180, 1.0, 22, "Crop Plot", 2.5],
+    "Soybean Seed": [180, 1.5, 22, "Crop Plot", 2.5],
+    "Beetroot Seed": [160, 2.0, 22, "Crop Plot", 2.5],
+    "Pepper Seed": [160, 2.0, 22, "Crop Plot", 2.5],
+    "Cauliflower Seed": [160, 3.0, 205, "Crop Plot", 2.5],
+    "Parsnip Seed": [120, 5.0, 205, "Crop Plot", 2.5],
+    "Eggplant Seed": [100, 6.0, 555, "Crop Plot", 2.5],
+    "Corn Seed": [100, 7.0, 555, "Crop Plot", 2.5],
+    "Onion Seed": [100, 7.0, 555, "Crop Plot", 2.5],
+    "Radish Seed": [80, 7.0, 555, "Crop Plot", 2.5],
+    "Wheat Seed": [80, 5.0, 555, "Crop Plot", 2.5],
+    "Turnip Seed": [80, 5.0, 1155, "Crop Plot", 2.5],
+    "Kale Seed": [60, 7.0, 2155, "Crop Plot", 2.5],
+    "Artichoke Seed": [60, 7.0, 3405, "Crop Plot", 2.5],
+    "Barley Seed": [60, 10.0, 22905, "Crop Plot", 2.5],
+    "Saltwort Seed": [0, 10.0, 0, "Crop Plot", 2.5],
+    "Crystal Leaf Seed": [36, 10.0, 0, "Crop Plot", 2.5],
+    "Tomato Seed": [20, 5.0, 18405, "Fruit Patch", 2.5],
+    "Lemon Seed": [20, 15.0, 14405, "Fruit Patch", 2.5],
+    "Blueberry Seed": [20, 30.0, 18405, "Fruit Patch", 2],
+    "Orange Seed": [20, 50.0, 22905, "Fruit Patch", 2],
+    "Apple Seed": [20, 70.0, 27905, "Fruit Patch", 1.5],
+    "Banana Plant": [20, 70.0, 33655, "Fruit Patch", 1.5],
+    "Celestine Seed": [0, 300.0, 14405, "Fruit Patch", 2.5],
+    "Lunara Seed": [0, 750.0, 14405, "Fruit Patch", 2.5],
+    "Duskberry Seed": [0, 1250.0, 14405, "Fruit Patch", 2.5],
+    "Grape Seed": [10, 160.0, 480405, "Greenhouse", 5],
+    "Sunpetal Seed": [16, 16.0, 18405, "Flower Bed", 2.5],
+    "Bloom Seed": [8, 32.0, 84655, "Flower Bed", 2.5],
+    "Lily Seed": [4, 48.0, 152905, "Flower Bed", 2.5],
+    "Edelweiss Seed": [4, 96.0, 320405, "Flower Bed", 2.5],
+    "Gladiolus Seed": [4, 96.0, 320405, "Flower Bed", 2.5],
+    "Lavender Seed": [4, 96.0, 320405, "Flower Bed", 2.5],
+    "Clover Seed": [4, 96.0, 320405, "Flower Bed", 2.5],
+  };
+  let seedBuyTask = null;
+  const seedBuyRetry = new Map();
+  const seedBuyBlocked = new Map();
+  function seedBuyCapacity(name, game) {
+    const rule = SEED_BUY_RULES[name];
+    if (!rule) return 0;
+    const [baseStock, , , , multiplier] = rule;
+    const warehouse = (game.buildings?.Warehouse || []).some(item => Number(item.readyAt) <= Date.now());
+    let stock = warehouse ? Math.ceil(baseStock * 1.2) : baseStock;
+    if (["Tomato Seed", "Lemon Seed"].includes(name)) {
+      const rank = Math.max(0, Math.min(3, Math.floor(Number(game.bumpkin?.skills?.["Crime Fruit"] || 0))));
+      stock += [0, 10, 25, 50][rank];
+    }
+    return Math.max(0, Math.ceil(stock * multiplier) - Math.floor(Number(game.inventory?.[name] || 0)));
+  }
+  function seedBuyPrice(name, game) {
+    const rule = SEED_BUY_RULES[name];
+    if (!rule) return Infinity;
+    const built = item => [game.collectibles, game.home?.collectibles,
+      game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles]
+      .some(items => (items?.[item] || []).some(entry => Number(entry.readyAt ?? entry.createdAt) <= Date.now()));
+    const flower = rule[3] === "Flower Bed", fruit = rule[3] === "Fruit Patch";
+    const equipped = Object.values(game.bumpkin?.equipped || {});
+    if (built("Kuebiko") || (flower && built("Hungry Caterpillar")) ||
+      (name === "Sunflower Seed" && equipped.includes("Sunflower Shield"))) return 0;
+    let price = rule[1];
+    if (name === "Onion Seed" && equipped.includes("Ladybug Suit")) price *= 0.75;
+    if (Number(game.inventory?.Artist || 0) >= 1) price *= 0.9;
+    const skill = flower ? "Flower Sale" : fruit ? "Fruity Heaven" : null;
+    const rank = Math.max(0, Math.min(3, Math.floor(Number(game.bumpkin?.skills?.[skill] || 0))));
+    if (rank) price *= (flower ? [1, 0.8, 0.75, 0.7] : [1, 0.9, 0.85, 0.8])[rank];
+    return price;
+  }
+  function seedBuyConditions(name, game) {
+    return [Number(game.stock?.[name] || 0), seedBuyCapacity(name, game),
+      Number(game.coins || 0), seedBuyPrice(name, game), Number(game.bumpkin?.experience || 0),
+      Number(game.island?.ascensionLevel || 0), Number(game.inventory?.[SEED_BUY_RULES[name]?.[3]] || 0)].join("|");
+  }
+  function canBuySeed(name, game) {
+    const rule = SEED_BUY_RULES[name];
+    if (!rule || Number(game.stock?.[name] || 0) < 1 || seedBuyCapacity(name, game) < 1 ||
+      Number(game.inventory?.[rule[3]] || 0) < 1 || !game.bumpkin) return false;
+    if (!(Number(game.island?.ascensionLevel || 0) > 0) && Number(game.bumpkin.experience || 0) < rule[2]) return false;
+    if (Number(game.coins || 0) < seedBuyPrice(name, game)) return false;
+    return seedBuyBlocked.get(name) !== seedBuyConditions(name, game);
+  }
+  function selectedBuySeeds(kind, game) {
+    if (kind === "flower" && !uiEl("auto-flower").checked) return [];
+    if (!uiEl(`buy-seed-${kind}`).checked) return [];
+    const season = game?.season?.season;
+    if (!Object.hasOwn(CROP_SEASONS, season || "")) return [];
+    if (kind === "flower") return seasonalFlowerSeeds(season);
+    if (kind === "fruit") return FRUIT_SEASONS[season];
+    return seasonalCropSeeds(season, game);
+  }
+  function tickSeedBuy(startGame = null, kind = null, sharedNodes = null) {
+    if (!seedBuyTask) {
+      if (!startGame || !kind || activeKind || pending || preparedTarget || itemSelection || saving || power || henTask || compostTask || honeyTask) return false;
+      const order = [...new Set([kind, ...kinds.filter(group => ["crop", "fruit"].includes(group)), "flower"])];
+      const queue = order.flatMap(group => selectedBuySeeds(group, startGame)
+        .filter(seed => canBuySeed(seed, startGame) && Date.now() >= (seedBuyRetry.get(seed) || 0))
+        .map(name => ({ name, kind: group })));
+      if (!queue.length) return false;
+      const first = queue.shift();
+      seedBuyRetry.set(first.name, Date.now() + 60000);
+      seedBuyTask = { ...first, queue, batchBought: false, stage: "open", at: Date.now(),
+        before: Number(startGame.inventory[first.name] || 0) };
+    }
+    const task = seedBuyTask;
+    const snapshot = errorDialogSnapshot();
+    if (snapshot.blocked) { task.at = Date.now(); task.captchaInterrupted = true; return true; }
+    const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
+    const state = context?.gameService?.getSnapshot?.() ?? context?.gameService?.state;
+    const game = state?.context?.state;
+    if (!game || !state.matches?.("playing")) return true;
+    syncSeedInventory(game);
+    const finish = (shop = null) => {
+      seedBuyRetry.set(task.name, Date.now() + 60000);
+      const batchBought = task.batchBought || task.bought;
+      let next;
+      while (task.queue.length) {
+        const entry = task.queue.shift();
+        if (selectedBuySeeds(entry.kind, game).includes(entry.name) && canBuySeed(entry.name, game)) {
+          next = entry;
+          break;
+        }
+      }
+      if (next) {
+        seedBuyTask = { ...next, queue: task.queue, batchBought, shop, stage: shop ? "select" : "open", at: Date.now(),
+          before: Number(game.inventory[next.name] || 0) };
+        log(`Tiếp tục mua ${next.name}; chưa bấm Save cho tới hết lượt mua.`);
+        return;
+      }
+      if (shop) {
+        task.batchBought = batchBought;
+        task.stage = "close"; task.at = Date.now();
+        return;
+      }
+      if (batchBought) {
+        if (!saving) saving = { started: Date.now(), clicked: false };
+        log("Đã hoàn tất lượt mua các nhóm hạt đã tích; chuyển sang lưu game.");
+      }
+      seedBuyTask = null;
+    };
+    const dialog = snapshot.dialogs.find(el => el.contains(task.shop)) || snapshot.dialogs[0];
+    if (Date.now() - task.at > 20000) {
+      if (task.stage === "close" || !dialog) {
+        log(`Mua ${task.name}: quá thời gian chờ; thử lại sau.`, "warn");
+        finish();
+        return false;
+      }
+      stop(`Mua ${task.name}: chưa xác nhận thao tác; hãy kiểm tra Market.`);
+      return true;
+    }
+    if (task.stage === "open") {
+      if (!canBuySeed(task.name, game)) { finish(); return true; }
+      if (snapshot.dialogs.length) { finish(); return true; }
+      const host = nodes.find(node => {
+        if (!(node.stateNode instanceof HTMLElement) || typeof node.memoizedProps?.onClick !== "function") return false;
+        for (let p = node.return, depth = 0; p && depth < 5; p = p.return, depth++)
+          if (p.memoizedProps?.name === "Market" && typeof p.memoizedProps?.onClick === "function") return true;
+        return false;
+      })?.stateNode;
+      if (!(host ? compostClick(host) : openPhaserModal(nodes, "market"))) { finish(); return true; }
+      task.stage = "select"; task.at = Date.now();
+      return true;
+    }
+    if (task.stage === "close") {
+      if (!dialog) { finish(); return true; }
+      if (dialog !== task.shop) return true;
+      const closeIcons = [...dialog.querySelectorAll("img,[aria-label],[title]")].filter(el =>
+        /\b(close|cross|exit)\b/i.test([el.getAttribute("src"), el.getAttribute("alt"),
+          el.getAttribute("aria-label"), el.getAttribute("title")].filter(Boolean).join(" ")))
+        .map(clickableElement).filter(el => el && hitPoint(el));
+      const closeButton = powerCloseButton(dialog) || ([...new Set(closeIcons)].length === 1 ? closeIcons[0] : null);
+      if (!task.closeSent && compostClick(closeButton)) task.closeSent = true;
+      return true;
+    }
+    if (!dialog) return true;
+    if (!selectedBuySeeds(task.kind, game).includes(task.name) && task.stage !== "verify") {
+      task.shop ||= dialog;
+      task.stage = "close"; task.at = Date.now(); return true;
+    }
+    if (task.stage === "select") {
+      task.shop = dialog;
+      const box = nodes.find(node => {
+        if (!(node.stateNode instanceof HTMLElement) || !dialog.contains(node.stateNode) || typeof node.memoizedProps?.onClick !== "function") return false;
+        for (let p = node; p; p = p.return)
+          if ((p.key === task.name || p.key?.endsWith(`$${task.name}`)) && typeof p.memoizedProps?.isSelected === "boolean") return true;
+        return false;
+      })?.stateNode;
+      if (box && !hitPoint(box)) {
+        box.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+      }
+      if (box && compostClick(box)) { task.stage = "buy"; task.at = Date.now(); return true; }
+      if (Date.now() - task.at > 3000) {
+        log(`Bỏ qua ${task.name}: không thấy ô hạt có thể chọn trong Market.`);
+        task.stage = "close"; task.at = Date.now();
+      }
+      return true;
+    }
+    if (task.stage === "verify") {
+      if (Number(game.inventory[task.name] || 0) > task.before) {
+        delete task.captchaInterrupted;
+        task.bought = true; task.stage = "buy"; task.at = Date.now();
+        log(`Đã nhận ${task.name} vào kho.`, "success");
+        return true;
+      }
+      const confirmation = snapshot.dialogs.find(el => el !== task.shop &&
+        (el.textContent || "").includes(task.name));
+      if (confirmation && !task.confirmed) {
+        const button = powerButton(confirmation, task.label);
+        if (button && compostClick(button)) task.confirmed = true;
+      } else if (task.captchaInterrupted && Date.now() - task.at > 4000) {
+        delete task.captchaInterrupted;
+        task.stage = "buy"; task.at = Date.now();
+        log(`Market: tiếp tục lại mua ${task.name} sau khi giải CAPTCHA.`);
+      }
+      return true;
+    }
+    if (task.stage === "buy") {
+      if (dialog !== task.shop) return true;
+      if (!canBuySeed(task.name, game)) { finish(dialog); return true; }
+      const selected = nodes.some(node => node.memoizedProps?.details?.item === task.name ||
+        ((node.key === task.name || node.key?.endsWith(`$${task.name}`)) && node.memoizedProps?.isSelected === true)) &&
+        context.selectedItem === task.name;
+      if (!selected) {
+        if (Date.now() - task.at > 3000) task.stage = "close";
+        return true;
+      }
+      const labels = [...dialog.querySelectorAll("button,div,span")]
+        .map(el => el.textContent?.trim()).filter(text => /^Buy\s+[\d,]+$/i.test(text || ""));
+      const offers = [...new Set(labels)].map(text => ({ text, amount: Number(text.replace(/[^\d]/g, "")) }))
+        .filter(offer => offer.amount > 0 && offer.amount <= Number(game.stock[task.name]) &&
+          offer.amount <= seedBuyCapacity(task.name, game) && offer.amount * seedBuyPrice(task.name, game) <= Number(game.coins || 0))
+        .sort((a, b) => b.amount - a.amount);
+      for (const offer of offers) {
+        const button = powerButton(dialog, offer.text);
+        if (!button || !hitPoint(button)) continue;
+        task.before = Number(game.inventory[task.name] || 0);
+        if (!compostClick(button)) continue;
+        task.amount = offer.amount; task.label = offer.text; task.confirmed = false;
+        task.stage = "verify"; task.at = Date.now();
+        log(`Mua ${offer.amount} ${task.name}; chờ xác nhận.`);
+        return true;
+      }
+      seedBuyBlocked.set(task.name, seedBuyConditions(task.name, game));
+      finish(dialog);
+    }
+    return true;
+  }
+
+  let henTask = null, nextHenCheck = 0;
+  const henBlockedMeals = new Map();
+  const henFoods = new Set(["Kernel Blend", "Hay", "NutriBarley", "Mixed Grain"]);
+  const henFoodControls = { "Kernel Blend": "hen-food-kernel", Hay: "hen-food-hay",
+    NutriBarley: "hen-food-barley", "Mixed Grain": "hen-food-mixed" };
+  const henTools = new Set(["Petting Hand", "Brush", "Music Box"]);
+  function henAwakeAt(animal, game) {
+    if (animal.baseDurationMs === undefined) return Number(animal.awakeAt || 0);
+    let cursor = Number(animal.asleepAt), remaining = Number(animal.baseDurationMs);
+    if (!Number.isFinite(cursor) || !Number.isFinite(remaining)) return Infinity;
+    const name = "Bantam Shrine";
+    const placed = [game.collectibles, game.home?.collectibles,
+      game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles]
+      .flatMap(items => items?.[name] || []);
+    const windows = [...(game.boostHistory?.[name] || []), ...placed
+      .filter(item => Number.isFinite(item.createdAt))
+      .map(item => ({ from: item.createdAt, to: Math.min(item.removedAt ?? Infinity,
+        item.createdAt + 7 * 24 * 60 * 60 * 1000 + (item.extendedMs || 0)) }))]
+      .filter(window => window.to > cursor && window.to > window.from)
+      .sort((a, b) => a.from - b.from);
+    const merged = [];
+    for (const window of windows) {
+      const last = merged[merged.length - 1];
+      if (last && window.from <= last.to) last.to = Math.max(last.to, window.to);
+      else merged.push({ from: window.from, to: window.to });
+    }
+    for (const window of merged) {
+      const from = Math.max(cursor, window.from);
+      if (remaining <= from - cursor) return cursor + remaining;
+      remaining -= from - cursor;
+      const work = (window.to - from) * 1.35;
+      if (remaining <= work) return from + remaining / 1.35;
+      remaining -= work;
+      cursor = window.to;
+    }
+    return cursor + Math.max(0, remaining);
+  }
+  function henCareAt(animal, awakeAt) {
+    const asleepAt = Number(animal.asleepAt), lovedAt = Number(animal.lovedAt || 0);
+    if (!Number.isFinite(asleepAt) || !Number.isFinite(awakeAt) || awakeAt <= asleepAt || animal.state === "ready") return Infinity;
+    const count = lovedAt <= asleepAt ? 0 : Number(animal.lovesThisSleep ?? 1);
+    if (count >= 2) return Infinity;
+    const third = (awakeAt - asleepAt) / 3;
+    const at = Math.max(asleepAt + third, lovedAt + third);
+    return at < awakeAt ? at : Infinity;
+  }
+  function henSchedule(game, now = Date.now()) {
+    let ready = false, next = Infinity;
+    for (const [id, animal] of Object.entries(game.henHouse?.animals || {})) {
+      if (animal.state === "sick") {
+        if (uiEl("hen-cure")?.checked && Number(game.inventory["Barn Delight"] || 0) >= 1) ready = true;
+        continue;
+      }
+      const awakeAt = henAwakeAt(animal, game);
+      if (uiEl("hen-care").checked && henTools.has(animal.item) && Number(game.inventory[animal.item] || 0) >= 1) {
+        const careAt = henCareAt(animal, awakeAt) + 1000;
+        if (now < awakeAt) {
+          if (careAt <= now) ready = true;
+          else if (careAt < awakeAt) next = Math.min(next, careAt);
+        }
+      }
+      if ((animal.state === "ready" && uiEl("hen-collect").checked) ||
+        (animal.state !== "ready" && uiEl("hen-feed").checked &&
+          (!henBlockedMeals.has(id) || henBlockedMeals.get(id).animal !== fingerprint(animal) ||
+            requirementsAvailable(henBlockedMeals.get(id), game) ||
+            Number(game.inventory[henBlockedMeals.get(id).item] || 0) >= henBlockedMeals.get(id).needed))) {
+        if (awakeAt <= now) ready = true;
+        else next = Math.min(next, awakeAt + 1000);
+      }
+    }
+    const label = uiEl("hen-timing-status");
+    label.textContent = ready ? "Đã đến mốc chăm/cho ăn/thu sản phẩm; chờ tới lượt Hen House." :
+      Number.isFinite(next) ? `Mốc tiếp theo: ${new Date(next).toLocaleTimeString("vi-VN")}.` :
+      "Chưa có việc phù hợp; kiểm tra tùy chọn và Animal Tools trong kho.";
+    return { ready, next };
+  }
+  function henFeedShortfall(needed, owned) {
+    return Math.max(0, Math.ceil(Number(needed) - Number(owned || 0)));
+  }
+  function tickHenMix(task, game, nodes, snapshot) {
+    const mix = task.mix;
+    if (Date.now() - mix.at > 20000) {
+      stop(`Hen House: chưa xác nhận làm ${mix.item}; kiểm tra máy trộn thức ăn.`);
+      return;
+    }
+    const dialog = snapshot.dialogs.find(el => el === mix.dialog) || snapshot.dialogs[0];
+    if (mix.stage === "open") {
+      if (dialog) return;
+      const icons = [...document.querySelectorAll("img")].filter(el =>
+        /(?:feeder[_-]?machine|grinder)/i.test(el.getAttribute("src") || ""));
+      const opener = icons.map(clickableElement).find(el => el && hitPoint(el));
+      if (opener && compostClick(opener)) { mix.stage = "select"; mix.at = Date.now(); }
+      else {
+        const bridge = gameBridge(nodes);
+        if (bridge?.animalHouseModal?.set) {
+          bridge.animalHouseModal.set("feeder");
+          mix.stage = "select"; mix.at = Date.now();
+        }
+      }
+      return;
+    }
+    if (mix.stage === "close") {
+      if (!dialog) { task.mix = null; task.at = Date.now(); return; }
+      if (dialog !== mix.dialog || mix.closeSent) return;
+      const icons = [...dialog.querySelectorAll("img")].filter(el =>
+        /\b(close|cross|exit)\b/i.test(`${el.getAttribute("src")} ${el.getAttribute("alt")}`))
+        .map(clickableElement).filter(el => el && hitPoint(el));
+      const close = powerCloseButton(dialog) || ([...new Set(icons)].length === 1 ? icons[0] : null);
+      if (close && compostClick(close)) { mix.closeSent = true; gameBridge(nodes)?.animalHouseModal?.set?.(null); }
+      return;
+    }
+    if (!dialog) return;
+    if (mix.stage === "select") {
+      const box = nodes.find(node => {
+        if (!(node.stateNode instanceof HTMLElement) || !dialog.contains(node.stateNode) ||
+          typeof node.memoizedProps?.onClick !== "function") return false;
+        for (let p = node; p; p = p.return)
+          if ((p.key === mix.item || p.key?.endsWith(`$${mix.item}`)) && typeof p.memoizedProps?.isSelected === "boolean") return true;
+        return false;
+      })?.stateNode;
+      if (!box) return;
+      if (!hitPoint(box)) box.scrollIntoView({ block: "nearest", inline: "nearest" });
+      if (compostClick(box)) { mix.dialog = dialog; mix.stage = "mix"; mix.at = Date.now(); }
+      return;
+    }
+    if (dialog !== mix.dialog) return;
+    const owned = Number(game.inventory[mix.item] || 0);
+    if (mix.stage === "verify") {
+      if (owned >= mix.before + mix.amount) {
+        delete mix.captchaInterrupted;
+        mix.stage = "mix"; mix.at = Date.now();
+        log(`Đã làm ${mix.amount} ${mix.item}; kiểm tra phần còn thiếu.`, "success");
+      } else if (mix.captchaInterrupted && Date.now() - mix.at > 4000) {
+        delete mix.captchaInterrupted;
+        mix.stage = "mix"; mix.at = Date.now();
+        log(`Hen House: tiếp tục lại làm ${mix.item} sau khi giải CAPTCHA.`);
+      }
+      return;
+    }
+    if (Date.now() - mix.at < henInterval()) return;
+    const missing = henFeedShortfall(mix.needed, owned);
+    if (!missing || !uiEl("auto-hen").checked || !uiEl("hen-feed").checked ||
+      !uiEl(`${henFoodControls[mix.item]}`).checked) {
+      mix.stage = "close"; mix.at = Date.now(); return;
+    }
+    const recipe = nodes.find(node => node.memoizedProps?.details?.item === mix.item &&
+      node.memoizedProps?.requirements?.resources)?.memoizedProps.requirements;
+    if (!recipe) return;
+    if (Object.entries(recipe.resources).some(([item, count]) => Number(game.inventory[item] || 0) < Number(count) * missing) ||
+      Number(game.coins || 0) < Number(recipe.coins || 0) * missing) {
+      task.skipped.add(mix.id); mix.stage = "close"; mix.at = Date.now();
+      henBlockedMeals.set(mix.id, { item: mix.item, needed: mix.needed,
+        animal: fingerprint(game.henHouse?.animals?.[mix.id]),
+        resources: Object.fromEntries(Object.entries(recipe.resources).map(([name, count]) => [name, Number(count) * missing])),
+        coins: Number(recipe.coins || 0) * missing });
+      log(`Không đủ nguyên liệu làm ${missing} ${mix.item}; bỏ qua gà ${mix.id} trong lượt này.`);
+      return;
+    }
+    const amount = missing >= 10 && powerButton(dialog, "Mix 10") ? 10 : 1;
+    const button = powerButton(dialog, `Mix ${amount}`);
+    if (button && compostClick(button)) {
+      mix.before = owned; mix.amount = amount; mix.stage = "verify"; mix.at = Date.now();
+    }
+  }
+  function tickHen(startGame = null, sharedNodes = null) {
+    if (!henTask) {
+      if (!uiEl("auto-hen").checked || !startGame ||
+        activeKind || pending || preparedTarget || power || saving || compostTask || honeyTask || itemSelection) return false;
+      const schedule = henSchedule(startGame);
+      if (!schedule.ready) {
+        nextHenCheck = schedule.next;
+        return false;
+      }
+      if (Date.now() < nextHenCheck && nextHenCheck - Date.now() <= 60000) return false;
+      nextHenCheck = Date.now() + 60000;
+      henTask = { stage: "enter", at: Date.now(), home: location.href, pending: null, skipped: new Set() };
+    }
+    const task = henTask;
+    const snapshot = errorDialogSnapshot();
+    if (snapshot.blocked) {
+      const now = Date.now();
+      task.at = now;
+      task.captchaInterrupted = true;
+      if (task.pending) task.pending.at = now;
+      if (task.selecting) task.selecting.at = now;
+      if (task.mix) { task.mix.at = now; task.mix.captchaInterrupted = true; }
+      status.textContent = "Hen House: đang chờ xử lý CAPTCHA.";
+      return true;
+    }
+    if (snapshot.dialogs.length && (!task.mix || snapshot.dialogs.length > 1)) {
+      const now = Date.now();
+      task.at = now;
+      if (task.pending) task.pending.at = now;
+      if (task.selecting) task.selecting.at = now;
+      if (task.mix) task.mix.at = now;
+      status.textContent = "Hen House: đang chờ hộp thoại đóng; xử lý thủ công nếu cần.";
+      return true;
+    }
+    const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
+    const state = context?.gameService?.getSnapshot?.() ?? context?.gameService?.state;
+    const game = state?.context?.state;
+    if (!game || !state.matches?.("playing")) return true;
+    if (task.mix) { tickHenMix(task, game, nodes, snapshot); return true; }
+    const inside = /\/hen-house(?:[/?]|$)/.test(location.hash || location.pathname) ||
+      (typeof phaserScene === "function" && phaserScene(nodes)?.location === "henHouse");
+    const animals = game.henHouse?.animals || {};
+    if (task.stage === "enter") {
+      if (inside) { task.stage = "work"; initialURL = location.href; }
+      else if (task.opened) {
+        if (Date.now() - task.at > 15000) { henTask = null; log("Chưa vào được Hen House; sẽ thử lại sau."); }
+        return true;
+      } else {
+        let host = nodes.find(node => {
+          if (!(node.stateNode instanceof HTMLElement) || typeof node.memoizedProps?.onClick !== "function") return false;
+          for (let parent = node.return, depth = 0; parent && depth < 6; parent = parent.return, depth++)
+            if (parent.memoizedProps?.name === "Hen House" && typeof parent.memoizedProps?.onClick === "function") return true;
+          return false;
+        })?.stateNode;
+        if (!host) {
+          const img = [...document.querySelectorAll('img[alt="Hen House"]')].find(visible);
+          host = img && clickableElement(img);
+        }
+        if (host) {
+          if (!hitPoint(host)) host.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+          if (!compostClick(host)) {
+            if (!visible(host)) { henTask = null; return false; }
+            host.click();
+          }
+          task.opened = true; task.at = Date.now();
+          return true;
+        }
+        const bridge = gameBridge(nodes);
+        if (bridge?.navigateTo) {
+          bridge.navigateTo("/hen-house");
+          task.opened = true; task.at = Date.now();
+          return true;
+        }
+        henTask = null; return false;
+      }
+    }
+    if (task.stage === "exit") {
+      if (!inside) { initialURL = location.href; henTask = null; lastMapBoard = null; nextHenCheck = Date.now() + 60000; return true; }
+      if (!task.exitSent) {
+        const bridge = gameBridge(nodes);
+        const exit = powerButton(document.body, "Exit");
+        if (exit && compostClick(exit)) task.exitSent = true;
+        else if (bridge?.navigateTo) { bridge.navigateTo("/"); task.exitSent = true; }
+      }
+      status.textContent = "Hen House: chờ trở về nông trại.";
+      return true;
+    }
+    if (!inside) { stop("Đã rời Hen House ngoài lượt tự động; hãy bấm Bật lại."); return true; }
+    if (task.pending) {
+      const current = animals[task.pending.id];
+      if (current && fingerprint(current) !== task.pending.before) {
+        delete task.captchaInterrupted;
+        task.lastMode = task.pending.mode;
+        task.pending = null; task.at = Date.now();
+        log("Hen House: đã xác nhận thao tác.", "success");
+      } else if (task.captchaInterrupted && Date.now() - task.pending.at > 4000) {
+        delete task.captchaInterrupted;
+        task.pending = null; task.at = Date.now();
+        log("Hen House: tiếp tục lại thao tác sau khi giải CAPTCHA.");
+      } else if (Date.now() - task.pending.at > 20000) {
+        stop("Hen House: chưa xác nhận thao tác; kiểm tra game rồi bấm Bật.");
+      }
+      return true;
+    }
+    if (Date.now() - task.at < henInterval()) return true;
+    if (uiEl("auto-hen").checked) for (const [id, animal] of Object.entries(animals)) {
+      if (task.skipped.has(id)) continue;
+      const sickCure = animal.state === "sick";
+      if (sickCure && (!uiEl("hen-cure")?.checked || Number(game.inventory["Barn Delight"] || 0) < 1)) continue;
+      const cell = document.getElementById(`chicken-${id}`);
+      const chickenComponent = nodes.find(node => String(node.memoizedProps?.id) === id &&
+        typeof node.memoizedProps?.disabled === "boolean" && !(node.stateNode instanceof HTMLElement));
+      if (!chickenComponent || chickenComponent.memoizedProps.disabled) continue;
+      const icon = cell?.querySelector('img[alt$=" Chicken"]') || (sickCure ? cell?.querySelector("img") : null);
+      if (!icon || !visible(icon)) continue;
+      const mode = sickCure ? "sick" : icon.alt.replace(/ Chicken$/, "").toLowerCase();
+      if (!["needslove", "idle", "ready", "sick"].includes(mode)) continue;
+      if (!sickCure && cell.querySelector('img[alt*="capacity" i]')) continue;
+      const request = nodes.find(node => typeof node.memoizedProps?.request === "string" &&
+        resourceID(node, animals) === id)?.memoizedProps;
+      let item;
+      const directCare = mode === "needslove" && uiEl("hen-care").checked;
+      if (sickCure) {
+        item = "Barn Delight";
+      } else {
+        const awakeAt = henAwakeAt(animal, game), now = Date.now();
+        if (directCare ? now >= awakeAt || now < henCareAt(animal, awakeAt) : now < awakeAt) continue;
+        if (directCare && henTools.has(request?.request)) item = request.request;
+        if (mode === "idle" && uiEl("hen-feed").checked && henFoods.has(request?.request) &&
+          uiEl(`${henFoodControls[request.request]}`).checked) item = request.request;
+        if (mode === "ready") {
+          if (!uiEl("hen-collect").checked || animal.reward?.items?.length) continue;
+          item = "Petting Hand";
+        } else if (!item) continue;
+        else if (Number(game.inventory[item] ?? 0) < (request?.quantity || 1)) {
+          if (mode === "idle" && henFoods.has(item)) {
+            task.mix = { id, item, needed: Number(request?.quantity || 1), stage: "open", at: Date.now() };
+            log(`Hen House: thiếu ${item}; chuẩn bị làm đủ phần ăn cho gà ${id}.`);
+            return true;
+          }
+          continue;
+        }
+      }
+      if (!directCare && context.selectedItem !== item) {
+        if (task.selecting?.item === item && Date.now() - task.selecting.at > 10000) {
+          task.skipped.add(id); task.selecting = null; continue;
+        }
+        if (!task.selecting || task.selecting.item !== item) task.selecting = { item, at: Date.now() };
+        if (!task.selecting.sent) {
+          context.shortcutItem(item); task.selecting.sent = true; task.at = Date.now();
+        }
+        return true;
+      }
+      task.selecting = null;
+      const host = clickableElement(icon);
+      if (host && cell.contains(host) && compostClick(host)) {
+        task.pending = { id, before: fingerprint(animal), at: Date.now(), mode };
+        log(`Hen House: ${mode === "ready" ? "thu sản phẩm" : `dùng ${item}`} cho gà ${id}.`);
+        return true;
+      }
+      task.skipped.add(id);
+    }
+    const bridge = gameBridge(nodes);
+    if (uiEl("auto-hen").checked && bridge && !document.querySelector('[id^="chicken-"]')) {
+      const hasGoldEgg = [game.collectibles, game.home?.collectibles, game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles]
+        .some(s => s?.["Gold Egg"]?.some(item => item?.coordinates));
+      const hasSyringe = Object.values(game.bumpkin?.equipped || {}).includes("Oracle Syringe");
+      const hasApron = Object.values(game.bumpkin?.equipped || {}).includes("Medic Apron");
+      const hasCoop = [game.collectibles, game.home?.collectibles].some(s => s?.["Chicken Coop"]?.some(item => item?.coordinates));
+      const capacity = 10 + (Math.max(1, Number(game.henHouse?.level || 1)) - 1) * 5 + (hasCoop ? 5 : 0);
+      const chickenLevels = [0, 60, 120, 240, 360, 480, 660, 840, 1020, 1200, 1440, 1680, 1920, 2160, 2400, 2720];
+      const sortedIds = Object.keys(animals).sort((a, b) => Number(animals[a].experience || 0) - Number(animals[b].experience || 0) || a.localeCompare(b));
+      const feedableIds = new Set(sortedIds.slice(0, capacity));
+      const favChickenFood = xp => {
+        let lv = 0;
+        for (let i = 0; i < chickenLevels.length; i++) if (xp >= chickenLevels[i]) lv = i;
+        return lv < 3 ? "Kernel Blend" : lv < 6 ? "Hay" : lv < 10 ? "NutriBarley" : "Mixed Grain";
+      };
+      const xpPerClick = food => (food === "Kernel Blend" || food === "Hay" || food === "NutriBarley" ? 60 : 80);
+      const nextThreshold = xp => chickenLevels.find(t => t > xp) ?? (xp + 320);
+      for (const [id, animal] of Object.entries(animals)) {
+        if (task.skipped.has(id)) continue;
+        const sickCure = animal.state === "sick";
+        if (sickCure) {
+          if (!uiEl("hen-cure")?.checked) continue;
+          const cost = hasSyringe ? 0 : hasApron ? 0.5 : 1;
+          if (Number(game.inventory["Barn Delight"] || 0) < cost) continue;
+          task.pending = { id, before: fingerprint(animal), at: Date.now(), mode: "sick" };
+          bridge.dispatch({ type: "animal.fed", animal: "Chicken", id, item: "Barn Delight" });
+          log(`Hen House (Phaser): chữa bệnh gà ${id}.`);
+          return true;
+        }
+        const awakeAt = henAwakeAt(animal, game), now = Date.now();
+        if (now < awakeAt) {
+          if (!hasGoldEgg && uiEl("hen-care").checked && now >= henCareAt(animal, awakeAt) &&
+            henTools.has(animal.item) && Number(game.inventory[animal.item] || 0) >= 1) {
+            bridge.selectItem?.(animal.item);
+            task.pending = { id, before: fingerprint(animal), at: Date.now(), mode: "needslove" };
+            bridge.dispatch({ type: "animal.loved", animal: "Chicken", id, item: animal.item });
+            log(`Hen House (Phaser): dùng ${animal.item} cho gà ${id}.`);
+            return true;
+          }
+          continue;
+        }
+        if (animal.state === "ready") {
+          if (!uiEl("hen-collect").checked || animal.reward?.items?.length) continue;
+          task.pending = { id, before: fingerprint(animal), at: Date.now(), mode: "ready" };
+          bridge.dispatch({ type: "produce.claimed", animal: "Chicken", id });
+          log(`Hen House (Phaser): thu sản phẩm gà ${id}.`);
+          return true;
+        }
+        if (!uiEl("hen-feed").checked || !feedableIds.has(id)) continue;
+        if (hasGoldEgg) {
+          task.pending = { id, before: fingerprint(animal), at: Date.now(), mode: "idle" };
+          bridge.dispatch({ type: "animal.fed", animal: "Chicken", id });
+          log(`Hen House (Phaser): cho gà ${id} ăn (Gold Egg).`);
+          return true;
+        }
+        const xp = Number(animal.experience || 0);
+        const fav = favChickenFood(xp);
+        if (!uiEl(`${henFoodControls[fav]}`)?.checked) continue;
+        const batch = Math.max(1, Math.ceil((nextThreshold(xp) - xp) / xpPerClick(fav)));
+        const needed = batch;
+        if (Number(game.inventory[fav] || 0) < needed) {
+          task.mix = { id, item: fav, needed, stage: "open", at: Date.now() };
+          log(`Hen House (Phaser): thiếu ${fav} (cần ${needed}); chuẩn bị trộn thức ăn cho gà ${id}.`);
+          return true;
+        }
+        bridge.selectItem?.(fav);
+        task.pending = { id, before: fingerprint(animal), at: Date.now(), mode: "idle" };
+        bridge.dispatch({ type: "animal.fed", animal: "Chicken", id, item: fav });
+        log(`Hen House (Phaser): cho gà ${id} ăn ${fav}.`);
+        return true;
+      }
+    }
+    if (tickSave({ playing: true, unsaved: state.context.actions?.length ?? null, autosaving: false }, true)) return true;
+    task.stage = "exit";
+    return true;
+  }
+
+  let cookingTask = null;
+  let petCookRequest = null;
+  const petCookBlocked = new Map();
+  const cookingNextCheck = new Map();
+  const cookingRecipeCache = new Map();
+  let fishmarketSingleSlot = false;
+  function buildingJobs(building) {
+    if (Array.isArray(building?.crafting)) return building.crafting;
+    if (Array.isArray(building?.processing)) return building.processing;
+    if (building?.producing) return [building.producing];
+    if (building?.processing) return [building.processing];
+    return [];
+  }
+  function cookingHasReady(building, nodes, now = Date.now()) {
+    return buildingJobs(building).some(job => Number.isFinite(job.readyAt) && job.readyAt <= now) ||
+      nodes.some(node => node.memoizedProps?.buildingId === building.id && node.memoizedProps.readyRecipes?.length > 0);
+  }
+  function cookingWaitingUntil(building, nodes, now = Date.now()) {
+    const jobs = buildingJobs(building);
+    if (!jobs.length || jobs.some(job => !Number.isFinite(job.readyAt) || job.readyAt <= now)) return 0;
+    // A live ready recipe takes precedence over stored timers (boosts can shorten them).
+    if (nodes.some(node => node.memoizedProps?.buildingId === building.id &&
+      node.memoizedProps.readyRecipes?.length > 0)) return 0;
+    return Math.min(...jobs.map(job => job.readyAt));
+  }
+  function cookingCapacity(game, now = Date.now(), kind = null) {
+    if (kind === "fishmarket" && fishmarketSingleSlot) return 1;
+    const vip = Number(game.inventory?.["Lifetime Farmer Banner"] || 0) > 0 ||
+      Number(game.vip?.expiresAt || 0) > now ||
+      (!!game.vip?.trialStartedAt && Number(game.vip.trialStartedAt) > now - 7 * 24 * 60 * 60 * 1000);
+    return vip ? 4 : 1;
+  }
+  function cookingQueueFull(game, building, nodes, now = Date.now(), kind = null) {
+    const jobs = buildingJobs(building);
+    if (jobs.length < cookingCapacity(game, now, kind)) return false;
+    const identity = job => String(job.id ?? `${job.name}:${job.readyAt}`);
+    const keys = new Set(jobs.map(identity));
+    // Modal props stay mounted even while closed and include live boosted timers.
+    const live = nodes.map(node => node.memoizedProps).find(p => {
+      if (p?.buildingId !== building.id || !Array.isArray(p.readyRecipes) || !Array.isArray(p.queue)) return false;
+      const displayed = [...p.readyRecipes, ...p.queue, ...(p.cooking ? [p.cooking] : [])];
+      return displayed.length === jobs.length && displayed.every(job => keys.has(identity(job)));
+    });
+    if (live) return !!live.cooking && live.readyRecipes.length === 0;
+    // If the UI is not mounted, only defer while every stored timer is in the future.
+    return jobs.every(job => Number.isFinite(job.readyAt) && job.readyAt > now);
+  }
+  function cookingPlanKey(farmId, kind) { return `sfl-cooking-v1:${farmId}:${kind}`; }
+  function writeCookingPlan(key, plan) {
+    // Persist before clicking so a reload cannot silently submit the same cook again.
+    localStorage.setItem(key, JSON.stringify(plan));
+  }
+  function cookingConfirmed(plan, game, building) {
+    const p = plan.pending;
+    if (!p) return false;
+    const jobs = buildingJobs(building);
+    if (p.action === "collect") return jobs.length < p.queue.length;
+    return jobs.some(job => job.name === plan.food && !p.queue.includes(String(job.id ?? `${job.name}:${job.readyAt}`))) ||
+      Number(game.farmActivity?.[`${plan.food} Cooked`] || 0) > p.activity ||
+      Number(game.farmActivity?.[`${plan.food} Crafted`] || 0) > p.activity ||
+      Number(game.inventory?.[plan.food] || 0) > p.inventory;
+  }
+  for (const kind of Object.keys(COOKING_BUILDINGS)) {
+    for (let rank = 1; rank <= 4; rank++) {
+      for (const id of [`${kind}-food-${rank}`, `${kind}-amount-${rank}`])
+        ui.getElementById(id)?.addEventListener("change", () => cookingNextCheck.delete(kind));
+    }
+  }
+  function cookingSlots(kind) {
+    const slots = [];
+    for (let rank = 1; rank <= 4; rank++) {
+      const food = ui.getElementById(`${kind}-food-${rank}`)?.value;
+      const amountEl = ui.getElementById(`${kind}-amount-${rank}`);
+      const raw = amountEl?.value.trim() || "";
+      const qty = Number(raw);
+      if (food && food !== "none" && raw !== "" && Number.isInteger(qty) && qty > 0) {
+        slots.push({ rank, food, qty, amountEl });
+      }
+    }
+    return slots;
+  }
+
+  function hasCookingIngredients(game, recipe, count = 1) {
+    if (!recipe || !game?.inventory) return true;
+    const resources = recipe.ingredients || recipe.requirements?.resources || recipe.resources;
+    if (resources && typeof resources === "object") {
+      for (const [item, reqQty] of Object.entries(resources)) {
+        if (Number(game.inventory[item] || 0) < Number(reqQty || 0) * count) return false;
+      }
+    }
+    const coins = Number(recipe.coins ?? recipe.requirements?.coins ?? 0);
+    if (coins > 0 && Number(game.coins || 0) < coins * count) return false;
+    return true;
+  }
+  function tickCooking(startGame = null, kind = null, sharedNodes = null) {
+    const isPetCook = petCookRequest?.kind === kind;
+    // Avoid a full React traversal for disabled, throttled, or blocked kitchens.
+    if (!cookingTask && (!startGame || !COOKING_BUILDINGS[kind] || (!enabled[kind] && !isPetCook) ||
+      Date.now() < (cookingNextCheck.get(kind) || 0) || activeKind || pending || preparedTarget ||
+      itemSelection || saving || power || woodRow)) return false;
+    const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
+    const snapshot = context?.gameService?.getSnapshot();
+    const c = snapshot?.context, game = c?.state;
+    if (!c || !game) return !!cookingTask;
+    if (!cookingTask) {
+      if (c.visitorId !== undefined || !snapshot.matches("playing") || danger()) return false;
+      const label = ui.getElementById(`${kind}-status`);
+      const userSlots = cookingSlots(kind);
+      const slots = userSlots.length ? userSlots : (isPetCook ? [{ rank: 0, food: petCookRequest.food, qty: 1, amountEl: null }] : []);
+      if (!slots.length) {
+        label.textContent = "Chọn món và nhập số lượt nấu (1–1000) ở ô 1 → 4."; return false;
+      }
+      const { rank: slotRank, food, qty: target } = slots[0];
+      if (target > 1000) {
+        label.textContent = "Nhập số lượt nấu từ 1 đến 1000."; return false;
+      }
+      const key = cookingPlanKey(c.farmId, kind);
+      let plan;
+      try { plan = JSON.parse(localStorage.getItem(key) || "null"); } catch { stop("Không đọc được tiến độ nấu ăn đã lưu."); return true; }
+      if (plan?.pending && (plan.food !== food || plan.slotRank !== slotRank) && !errorDialogSnapshot().dialogs.length) {
+        delete plan.pending;
+      }
+      if (!plan || (!plan.pending && (plan.food !== food || plan.slotRank !== slotRank || (plan.target - plan.done) !== target))) {
+        plan = { food, target, done: 0, slotRank };
+        writeCookingPlan(key, plan);
+      }
+      const buildings = game.buildings?.[COOKING_BUILDINGS[kind]] || [];
+      const building = plan.pending ? buildings.find(b => b.id === plan.pending.buildingId) :
+        buildings.find(b => b.coordinates && (b.readyAt || 0) <= Date.now());
+      if (!building?.coordinates) { label.textContent = `Chưa có ${COOKING_BUILDINGS[kind]} đã xây trên đảo.`; return false; }
+      const waitingUntil = cookingWaitingUntil(building, nodes);
+      const hasReady = cookingHasReady(building, nodes);
+      if (!plan.pending && !hasReady && (cookingQueueFull(game, building, nodes, Date.now(), kind) ||
+        plan.done >= plan.target)) {
+        label.textContent = waitingUntil
+          ? `${COOKING_BUILDINGS[kind]} đang nấu; mốc món chín: ${new Date(waitingUntil).toLocaleTimeString("vi-VN")}.`
+          : plan.done >= plan.target
+            ? `Đã xong ${plan.done}/${plan.target} lượt ${plan.food}. Đổi món hoặc số lượng để nấu thêm.`
+            : `${COOKING_BUILDINGS[kind]} đang nấu và đã đầy hàng chờ; chờ món chín.`;
+        // Refresh state periodically for boosts, without opening the kitchen.
+        cookingNextCheck.set(kind, waitingUntil ? Math.min(waitingUntil + 1000, Date.now() + 30000) : Date.now() + 5000);
+        return false;
+      }
+      if (!plan.pending && plan.done >= plan.target && !buildingJobs(building).some(job => job.name === plan.food)) {
+        label.textContent = `Đã xong ${plan.done}/${plan.target} lượt ${plan.food}. Đổi món hoặc số lượng để nấu thêm.`; return false;
+      }
+      cookingTask = { kind, buildingId: building.id, farmId: c.farmId, url: location.href, plan, key,
+        stage: plan.pending ? "verify" : "open", at: Date.now() };
+    }
+    const task = cookingTask, name = COOKING_BUILDINGS[task.kind], plan = task.plan;
+    const label = ui.getElementById(`${task.kind}-status`);
+    const dialogs = errorDialogSnapshot();
+    if (c.visitorId !== undefined || c.farmId !== task.farmId || location.href !== task.url) {
+      stop(`${name}: farm đã thay đổi; đã dừng.`); return true;
+    }
+    if (dialogs.blocked) { task.at = Date.now(); task.captchaInterrupted = true; return true; }
+    if (dialogs.dialogs.length > 1) { task.at = Date.now(); return true; }
+    if (!snapshot.matches("playing")) return true;
+    const building = game.buildings?.[name]?.find(b => b.id === task.buildingId);
+    if (!building) { stop(`${name}: không còn tìm thấy bếp.`); return true; }
+    const dialog = (task.dialog && dialogs.dialogs.includes(task.dialog)) ? task.dialog : dialogs.dialogs[0];
+    const recipesNode = nodes.find(f => f.memoizedProps?.buildingName === name &&
+      f.memoizedProps.buildingId === task.buildingId && Array.isArray(f.memoizedProps.recipes) &&
+      typeof f.memoizedProps.setSelected === "function");
+    const recipes = recipesNode?.memoizedProps;
+    if (Date.now() - task.at > 20000) {
+      if (task.stage !== "verify" || !dialog) {
+        log(`${name}: quá thời gian ở bước ${task.stage}; thử lại sau.`, "warn");
+        if (task.stage === "verify" && plan.pending) {
+          delete plan.pending;
+          writeCookingPlan(task.key, plan);
+        }
+        if (dialog && task.stage !== "open") {
+          if (recipes && typeof recipes.onClose === "function") recipes.onClose();
+          else { const close = workbenchCloseButton(dialog); if (close) workbenchClick(close); }
+        }
+        cookingNextCheck.set(task.kind, Date.now() + 30000);
+        cookingTask = null;
+        return false;
+      }
+      stop(`${name}: chưa xác nhận bước ${task.stage}; giữ tiến độ để tránh nấu lặp.`); return true;
+    }
+    if (Array.isArray(recipes?.recipes)) {
+      cookingRecipeCache.set(`${task.kind}:${task.buildingId}`, recipes.recipes);
+    }
+    const advance = stage => { task.stage = stage; task.at = Date.now(); };
+    label.textContent = `${plan.food}: đã nấu ${plan.done}/${plan.target} lượt · ${task.stage}`;
+    if (task.stage === "verify") {
+      if (cookingConfirmed(plan, game, building)) {
+        delete task.captchaInterrupted;
+        if (plan.pending.action === "cook") {
+          plan.done++;
+          if (plan.slotRank) {
+            const foodSel = ui.getElementById(`${task.kind}-food-${plan.slotRank}`);
+            const amtEl = ui.getElementById(`${task.kind}-amount-${plan.slotRank}`);
+            const curQty = Number(amtEl?.value || 0);
+            if (foodSel?.value === plan.food && amtEl && Number.isFinite(curQty) && curQty > 0) {
+              amtEl.value = String(curQty - 1);
+              saveSettings();
+            }
+          }
+        }
+        delete plan.pending;
+        writeCookingPlan(task.key, plan);
+        // Refill in the same kitchen after collection (or a confirmed queued cook).
+        // Each submission still goes through selection, capacity and button checks.
+        const slotFood = plan.slotRank ? ui.getElementById(`${task.kind}-food-${plan.slotRank}`)?.value : null;
+        const slotAmt = plan.slotRank ? Number(ui.getElementById(`${task.kind}-amount-${plan.slotRank}`)?.value || 0) : 0;
+        const refill = plan.slotRank > 0 && dialog && dialog === task.dialog && (recipes || task.customModal) && enabled[task.kind] &&
+          plan.food === slotFood && slotAmt > 0 &&
+          plan.done < plan.target && buildingJobs(building).length < cookingCapacity(game, Date.now(), task.kind);
+        advance(refill ? "select" : "close");
+      } else if (task.captchaInterrupted && Date.now() - task.at > 4000) {
+        delete task.captchaInterrupted;
+        delete plan.pending;
+        writeCookingPlan(task.key, plan);
+        advance("select");
+        log(`${name}: tiếp tục lại thao tác sau khi giải CAPTCHA.`);
+      }
+      return true;
+    }
+    if (task.stage === "close") {
+      if (!dialog) {
+        if (c.actions?.length && !saving) saving = { started: Date.now(), clicked: false };
+        label.textContent = task.message || `${plan.food}: đã nấu ${plan.done}/${plan.target} lượt; tự thu khi chín.`;
+        cookingNextCheck.set(task.kind, Date.now() + (task.message ? 30000 : 3000));
+        if (plan.slotRank === 0 && petCookRequest?.kind === task.kind) {
+          if (task.message) petCookBlocked.set(plan.food, Date.now() + 60000);
+          petCookRequest = null;
+        }
+        cookingTask = null;
+        return true;
+      }
+      if (task.dialog && dialog !== task.dialog) { stop(`${name}: xuất hiện hộp thoại khác; hãy kiểm tra game.`); return true; }
+      if (task.closeSent) return true;
+      if (recipes && typeof recipes.onClose === "function") { recipes.onClose(); task.closeSent = true; }
+      else {
+        const close = workbenchCloseButton(dialog);
+        if (close && workbenchClick(close)) task.closeSent = true;
+      }
+      return true;
+    }
+    const activeSlotFood = plan.slotRank ? ui.getElementById(`${task.kind}-food-${plan.slotRank}`)?.value : null;
+    const activeSlotAmt = plan.slotRank ? Number(ui.getElementById(`${task.kind}-amount-${plan.slotRank}`)?.value || 0) : 0;
+    const keepPetCook = plan.slotRank === 0 && petCookRequest?.kind === task.kind && enabled.pet && uiEl("pet-auto-cook")?.checked;
+    if (!keepPetCook && (!enabled[task.kind] || plan.food !== activeSlotFood || activeSlotAmt <= 0)) { advance("close"); return true; }
+    if (task.stage === "open") {
+      if (!dialog && cookingQueueFull(game, building, nodes, Date.now(), task.kind)) {
+        label.textContent = `${name} đã đầy hàng chờ; chưa mở bếp.`;
+        cookingNextCheck.set(task.kind, Date.now() + 30000);
+        if (plan.slotRank === 0 && petCookRequest?.kind === task.kind) petCookRequest = null;
+        cookingTask = null;
+        return false;
+      }
+      const nextSlot = cookingSlots(task.kind)[0];
+      const checkFood = nextSlot?.food || plan.food;
+      const cachedRecipes = cookingRecipeCache.get(`${task.kind}:${task.buildingId}`);
+      const cachedRecipe = cachedRecipes?.find(r => r.name === plan.food);
+      const hasReadyDish = buildingJobs(building).some(job => Number.isFinite(job.readyAt) && job.readyAt <= Date.now()) ||
+        nodes.some(node => node.memoizedProps?.buildingId === task.buildingId && node.memoizedProps.readyRecipes?.length > 0);
+      if (!dialog && checkFood && cachedRecipe && !hasReadyDish && !hasCookingIngredients(game, cachedRecipe, 1)) {
+        label.textContent = `${name}: thiếu nguyên liệu nấu ${checkFood}; chưa mở bếp.`;
+        cookingNextCheck.set(task.kind, Date.now() + 20000);
+        if (plan.slotRank === 0 && petCookRequest?.kind === task.kind) {
+          petCookBlocked.set(checkFood, Date.now() + 60000);
+          petCookRequest = null;
+        }
+        cookingTask = null;
+        return false;
+      }
+      if (dialog && recipes) { task.dialog = dialog; advance("select"); return true; }
+      if (dialog) { cookingNextCheck.set(task.kind, Date.now() + 5000); cookingTask = null; return false; }
+      const host = nodes.find(f => {
+        if (!(f.stateNode instanceof HTMLElement) || typeof f.memoizedProps?.onClick !== "function") return false;
+        let hasName = false, hasId = false;
+        for (let p = f; p; p = p.return) {
+          if (p.memoizedProps?.name === name) hasName = true;
+          if (p.memoizedProps?.buildingId === task.buildingId) hasId = true;
+          if (hasName && hasId) return true;
+        }
+        return false;
+      })?.stateNode;
+      // Clicking an idle building can collect ready dishes directly. Re-scan next tick.
+      if (!task.openSent) {
+        if (host && workbenchClick(host)) { task.openSent = true; advance("opened"); }
+        else if (!host && gameBridge(nodes)) {
+          const ok = task.kind === "fishmarket"
+            ? openPhaserModal(nodes, "fishMarket", { buildingId: task.buildingId })
+            : openPhaserModal(nodes, "cooking", { building: name, buildingId: task.buildingId });
+          if (ok) { task.openSent = true; advance("opened"); }
+        }
+      }
+      return true;
+    }
+    if (task.stage === "opened") {
+      if (dialog && recipes) { task.dialog = dialog; advance("select"); }
+      else if (dialog && task.kind === "fishmarket" && Date.now() - task.at > 1000) {
+        task.dialog = dialog; task.customModal = true; advance("select");
+      }
+      else if (!dialog && Date.now() - task.at > 1500) { advance("close"); }
+      return true;
+    }
+    if (!dialog || dialog !== task.dialog || (!recipes && !task.customModal)) return true;
+    // Keep the picker forward compatible with recipes added by the game.
+    if (recipes) {
+      const foodSelects = [1, 2, 3, 4].map(rank => ui.getElementById(`${task.kind}-food-${rank}`)).filter(Boolean);
+      for (const recipe of recipes.recipes) {
+        for (const select of foodSelects) {
+          if (![...select.options].some(option => option.value === recipe.name))
+            select.add(new Option(recipe.name, recipe.name));
+        }
+      }
+    }
+    if (task.stage === "select") {
+      if (task.customModal) {
+        if (workbenchToolSelected(dialog, nodes, plan.food)) { advance("act"); return true; }
+        const box = nodes.find(node => {
+          if (!(node.stateNode instanceof HTMLElement) || !dialog.contains(node.stateNode) || typeof node.memoizedProps?.onClick !== "function") return false;
+          for (let p = node; p; p = p.return)
+            if ((p.key === plan.food || p.key?.endsWith(`$${plan.food}`)) && typeof p.memoizedProps?.isSelected === "boolean") return true;
+          return false;
+        })?.stateNode || powerButton(dialog, plan.food);
+        if (box && !hitPoint(box)) box.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+        if (box && workbenchClick(box)) advance("selected");
+        else if (Date.now() - task.at > 3000) { task.message = `${name}: không tìm thấy ${plan.food}.`; advance("close"); }
+        return true;
+      }
+      const selected = recipes.recipes.find(recipe => recipe.name === plan.food);
+      if (!selected) { task.message = `${plan.food} chưa có trong danh sách món hiện tại của game.`; advance("close"); return true; }
+      if (recipes.selected?.name !== plan.food) { recipes.setSelected(selected); advance("selected"); }
+      else advance("act");
+      return true;
+    }
+    if (task.stage === "selected") {
+      if (task.customModal) {
+        if (workbenchToolSelected(dialog, nodes, plan.food) || Date.now() - task.at > 1000) advance("act");
+        return true;
+      }
+      if (recipes.selected?.name === plan.food) advance("act");
+      return true;
+    }
+    if (task.stage === "act") {
+      if (!task.customModal && recipes.selected?.name !== plan.food) { advance("select"); return true; }
+      const collect = task.customModal
+        ? Boolean(powerButton(dialog, "Collect") || powerButton(dialog, "Thu thập"))
+        : recipes.readyRecipes?.length > 0;
+      if (!collect && plan.done >= plan.target) { task.message = `Đủ ${plan.target} lượt; đang chờ món chín để thu.`; advance("close"); return true; }
+      // Recheck capacity immediately before submission; ready dishes are collected first.
+      const capacity = cookingCapacity(game, Date.now(), task.kind);
+      if (!collect && buildingJobs(building).length >= capacity) {
+        task.message = `${name}: hàng chờ đã đầy; chờ món chín.`;
+        advance("close"); return true;
+      }
+      const button = collect
+        ? powerButton(dialog, "Collect") || powerButton(dialog, "Thu thập")
+        : powerButton(dialog, "Cook") || powerButton(dialog, "Nấu") ||
+          powerButton(dialog, "Craft") || powerButton(dialog, "Craft 1") || powerButton(dialog, "Chế tạo") ||
+          powerButton(dialog, "Process") || powerButton(dialog, "Make") ||
+          (capacity > 1 && (powerButton(dialog, "Add to Queue") || powerButton(dialog, "Thêm vào hàng chờ")));
+      if (!button) {
+        if (task.kind === "fishmarket") {
+          console.log("[AutoBot] Fish Market debug:", {
+            food: plan.food,
+            building,
+            buttons: [...dialog.querySelectorAll('button,[role="button"]')].map(b => ({
+              text: b.textContent?.trim(),
+              disabled: Boolean(b.disabled || b.closest('[disabled],[aria-disabled="true"],[inert]')),
+            })),
+          });
+        }
+        if (task.kind === "fishmarket" && !collect && buildingJobs(building).length >= 1 &&
+          !powerButton(dialog, "Add to Queue") && !powerButton(dialog, "Thêm vào hàng chờ")) {
+          fishmarketSingleSlot = true;
+        }
+        task.message = `${name}: bếp đang bận hoặc chưa đủ nguyên liệu; sẽ kiểm tra lại.`; advance("close"); return true;
+      }
+      plan.pending = { action: collect ? "collect" : "cook", buildingId: task.buildingId,
+        queue: buildingJobs(building).map(job => String(job.id ?? `${job.name}:${job.readyAt}`)),
+        activity: Number(game.farmActivity?.[`${plan.food} Cooked`] || 0), inventory: Number(game.inventory?.[plan.food] || 0) };
+      writeCookingPlan(task.key, plan);
+      if (workbenchClick(button)) advance("verify");
+      else { delete plan.pending; writeCookingPlan(task.key, plan); }
+      return true;
+    }
+    return true;
+  }
+
+  // Social actions use the same game-service events as the visitor controls.
+  // Never send another effect until the server has confirmed the previous one.
+  let socialTask = null;
+  const SOCIAL_PROJECT_CHEERS = {
+    "Big Orange": 25, "Big Apple": 50, "Big Banana": 200,
+    "Basic Cooking Pot": 10, "Expert Cooking Pot": 50, "Advanced Cooking Pot": 100,
+    "Farmer's Monument": 100, "Woodcutter's Monument": 1000, "Miner's Monument": 10000,
+    "Teamwork Monument": 100, Cornucopia: 1000, "Poseidon's Throne": 2000,
+    "Crystal Altar": 1000, "Ascension Monument": 1000, "Duende Monument": 1000,
+  };
+  const socialDay = () => new Date().toISOString().slice(0, 10);
+  const socialDailyMemory = new Set();
+  const socialDailyKey = (owner, target, action) => `sfl-social-daily:${owner}:${socialDay()}:${target}:${action}`;
+  function socialDoneToday(owner, target, action) {
+    const key = socialDailyKey(owner, target, action);
+    try { return socialDailyMemory.has(key) || localStorage.getItem(key) === "done"; } catch { return socialDailyMemory.has(key); }
+  }
+  function rememberSocialDone(owner, target, action) {
+    const key = socialDailyKey(owner, target, action);
+    socialDailyMemory.add(key);
+    try { localStorage.setItem(key, "done"); } catch {}
+  }
+  function socialFarmIDs(text) {
+    const tokens = text.trim().split(/[\s,;]+/).filter(Boolean);
+    if (tokens.some(id => !/^\d+$/.test(id) || !Number.isSafeInteger(Number(id)) || Number(id) <= 0))
+      throw new Error("Farm ID phải là số nguyên dương; nhập mỗi farm trên một dòng.");
+    return [...new Set(tokens.map(Number))];
+  }
+  function socialSurfaces(game) {
+    return [game.collectibles, game.home?.collectibles, game.interior?.ground?.collectibles,
+      game.interior?.level_one?.collectibles].filter(Boolean);
+  }
+  function socialHelpActions(game) {
+    if (!game.socialFarming || !game.collectibles) throw new Error("Chưa đọc được dữ liệu giúp farm.");
+    const actions = Object.keys(game.socialFarming.clutter?.locations || {}).map(id =>
+      ({ type: "garbage.collected", id }));
+    const surfaces = socialSurfaces(game);
+    const placed = name => surfaces.some(items => items[name]?.some(item => item.coordinates));
+    for (const [project, value] of Object.entries(game.socialFarming.villageProjects || {})) {
+      if (!placed(project) || value.helpedAt) continue;
+      if (!(project in SOCIAL_PROJECT_CHEERS)) {
+        console.warn(`[AutoBot] Bỏ qua dự án chưa hỗ trợ trong SOCIAL_PROJECT_CHEERS: ${project}`);
+        continue;
+      }
+      if ((value.cheers || 0) < SOCIAL_PROJECT_CHEERS[project]) actions.push({ type: "project.helped", project });
+    }
+    const petHouse = game.buildings?.["Pet House"]?.some(item => item.coordinates);
+    for (const [pet, value] of Object.entries(game.pets?.common || {})) {
+      if (!value.visitedAt && (placed(pet) || petHouse && game.petHouse?.pets?.[pet]?.some(item => item.coordinates)))
+        actions.push({ type: "pet.visitingPets", pet });
+    }
+    for (const [id, value] of Object.entries(game.pets?.nfts || {})) {
+      if (!value.visitedAt && (["farm", "home", "interior", "level_one"].includes(value.location) ||
+        petHouse && value.location === "petHouse")) actions.push({ type: "pet.visitingPets", pet: Number(id) });
+    }
+    return actions;
+  }
+  function socialHelpLimit(game) {
+    const surfaces = socialSurfaces(game);
+    const monuments = ["Farmer's Monument", "Woodcutter's Monument", "Miner's Monument", "Teamwork Monument"];
+    const bonus = monuments.filter(name =>
+      (game.socialFarming?.villageProjects?.[name]?.cheers || 0) >= SOCIAL_PROJECT_CHEERS[name] &&
+      surfaces.some(items => items[name]?.some(item => item.coordinates && !item.used && (item.readyAt || 0) <= Date.now()))).length;
+    const bought = (game.socialFarming?.helpIncrease?.boughtAt || []).filter(date => {
+      const value = new Date(date);
+      return Number.isFinite(value.getTime()) && value.toISOString().slice(0, 10) === socialDay();
+    }).length;
+    return 5 + bonus + bought;
+  }
+  function socialCheered(game, farmId) {
+    const given = game.socialFarming?.cheersGiven;
+    return given?.date === socialDay() && given.farms?.some(id => Number(id) === farmId);
+  }
+  function socialReport(message) {
+    uiEl("social-status").textContent = message;
+    if (socialTask) status.textContent = message;
+  }
+  let socialLastKey = "";
+  uiEl("social-again").addEventListener("click", () => {
+    if (socialTask) return socialReport("Đang chạy danh sách, hãy chờ hoàn tất.");
+    if (socialLastKey) { try { localStorage.removeItem(socialLastKey); } catch {} }
+    socialLastKey = "";
+    socialReport("Đã xếp lại danh sách. Bật bot để chạy; vẫn kiểm tra lượt đã giúp/Cheers hôm nay.");
+  });
+  const GIANT_FRUITS = ["Big Orange", "Big Apple", "Big Banana"];
+  let giantFruitTask = null, nextGiantFruitCheck = 0;
+  function giantFruitRefreshButton(dialog) {
+    const buttons = [...dialog.querySelectorAll('button,[role="button"]')].filter(el =>
+      visible(el) && !el.closest('[disabled],[aria-disabled="true"],[inert]'));
+    return buttons.find(btn => {
+      const text = (btn.textContent || "").trim();
+      if (!text || /^(cancel|close|complete|ok)$/i.test(text)) return false;
+      if (/obsidian|gem/i.test(text)) return false;
+      if ([...btn.querySelectorAll("img")].some(img => /obsidian|gem/i.test(`${img.src} ${img.alt}`))) return false;
+      const hasCoinImg = [...btn.querySelectorAll("img")].some(img => /coin/i.test(`${img.src} ${img.alt}`));
+      return hasCoinImg || /\b(start|restart|refresh|reset|renew|another)\b/i.test(text);
+    }) || null;
+  }
+  function findCollectibleHost(nodes, name) {
+    return nodes.find(node => {
+      if (!(node.stateNode instanceof HTMLElement) || typeof node.memoizedProps?.onClick !== "function") return false;
+      for (let p = node.return, depth = 0; p && depth < 6; p = p.return, depth++)
+        if (p.memoizedProps?.name === name) return true;
+      return false;
+    })?.stateNode || null;
+  }
+  function tickGiantFruit(startGame = null, sharedNodes = null) {
+    if (!giantFruitTask) {
+      if (!startGame || !uiEl("auto-giant-fruit")?.checked || Date.now() < nextGiantFruitCheck ||
+        activeKind || pending || preparedTarget || itemSelection || saving || power || henTask ||
+        compostTask || honeyTask || seedBuyTask || axeRestockTask || saltTask || cookingTask ||
+        flowerPlantTask || socialTask) return false;
+      const target = GIANT_FRUITS.find(name =>
+        startGame.collectibles?.[name]?.some(item => item.coordinates) &&
+        (startGame.socialFarming?.villageProjects?.[name]?.cheers || 0) >= SOCIAL_PROJECT_CHEERS[name]);
+      if (!target) return false;
+      giantFruitTask = { name: target, stage: "open", at: Date.now() };
+    }
+    const task = giantFruitTask, snapshot = errorDialogSnapshot();
+    if (snapshot.blocked) { task.at = Date.now(); return true; }
+    const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
+    const state = context?.gameService?.getSnapshot?.() ?? context?.gameService?.state;
+    const game = state?.context?.state;
+    if (!game || !state.matches?.("playing")) return true;
+    const dialog = snapshot.dialogs[snapshot.dialogs.length - 1];
+    if (Date.now() - task.at > 20000) {
+      log(`${task.name}: quá thời gian ở bước ${task.stage}; thử lại sau.`, "warn");
+      if (dialog) { const close = workbenchCloseButton(dialog) || powerButton(dialog, "Cancel"); if (close) workbenchClick(close); }
+      giantFruitTask = null;
+      nextGiantFruitCheck = Date.now() + 10000;
+      return false;
+    }
+    if (task.stage === "open") {
+      if (dialog) { giantFruitTask = null; nextGiantFruitCheck = Date.now() + 5000; return false; }
+      const host = findCollectibleHost(nodes, task.name);
+      if (!(host ? workbenchClick(host) : openPhaserModal(nodes, "villageProject", { project: task.name }))) {
+        giantFruitTask = null; nextGiantFruitCheck = Date.now() + 5000; return false;
+      }
+      task.stage = "complete"; task.at = Date.now();
+      return true;
+    }
+    if (task.stage === "close") {
+      if (!dialog) {
+        if (task.completed || task.refreshed) {
+          if (!saving) saving = { started: Date.now(), clicked: false };
+        }
+        giantFruitTask = null; nextGiantFruitCheck = Date.now() + 5000;
+        return true;
+      }
+      if (!task.closeSent) {
+        const close = workbenchCloseButton(dialog) || powerButton(dialog, "Cancel");
+        if (close && workbenchClick(close)) task.closeSent = true;
+      }
+      return true;
+    }
+    if (task.stage === "complete") {
+      if (!dialog) return true;
+      const btn = powerButton(dialog, "Complete");
+      if (btn && workbenchClick(btn)) {
+        task.stage = "verifyComplete"; task.at = Date.now();
+        return true;
+      }
+      if (giantFruitRefreshButton(dialog)) {
+        task.stage = "refresh"; task.at = Date.now();
+        return true;
+      }
+      if (Date.now() - task.at > 3000) { task.stage = "close"; task.at = Date.now(); }
+      return true;
+    }
+    if (task.stage === "verifyComplete") {
+      const cheers = game.socialFarming?.villageProjects?.[task.name]?.cheers || 0;
+      if (cheers < SOCIAL_PROJECT_CHEERS[task.name]) {
+        task.completed = true;
+        log(`${task.name}: đã nhận thưởng hoàn thành.`, "success");
+        task.stage = "refresh"; task.at = Date.now();
+      }
+      return true;
+    }
+    if (task.stage === "refresh") {
+      if (!dialog) {
+        if (!task.reopenTried) {
+          task.reopenTried = true;
+          const host = findCollectibleHost(nodes, task.name);
+          if (host ? workbenchClick(host) : openPhaserModal(nodes, "villageProject", { project: task.name })) { task.at = Date.now(); return true; }
+        }
+        if (Date.now() - task.at > 2000) {
+          if (!saving) saving = { started: Date.now(), clicked: false };
+          giantFruitTask = null; nextGiantFruitCheck = Date.now() + 5000;
+        }
+        return true;
+      }
+      const btn = giantFruitRefreshButton(dialog);
+      if (btn && workbenchClick(btn)) {
+        task.refreshed = true;
+        task.stage = "verifyRefresh"; task.at = Date.now();
+        log(`${task.name}: đã bấm làm mới bằng Coin.`, "success");
+        return true;
+      }
+      if (Date.now() - task.at > 2500) {
+        log(`${task.name}: không thấy nút làm mới bằng Coin (có thể thiếu Coin hoặc đã tự làm mới).`, "warn");
+        task.stage = "close"; task.at = Date.now();
+      }
+      return true;
+    }
+    if (task.stage === "verifyRefresh") {
+      if (!dialog || Date.now() - task.at > 2500) { task.stage = "close"; task.at = Date.now(); }
+      return true;
+    }
+    return true;
+  }
+
+  function tickSocial(nodes = null) {
+    const service = gameContext(nodes ?? fibers(reactRoot()))?.gameService;
+    const snapshot = service?.getSnapshot();
+    const c = snapshot?.context;
+    if (!c) return !!socialTask;
+    const visiting = c.visitorId !== undefined;
+    const help = uiEl("social-help").checked;
+    const cheer = uiEl("social-cheer").checked;
+    if (!socialTask) {
+      if (visiting || /\/visit\//.test(location.hash)) {
+        stop("Đang ở farm bạn bè. Hãy bấm End visit về farm nhà trước khi bật bot.");
+        return true;
+      }
+      if (!help && !cheer) return false;
+      if (!snapshot.matches("playing") || pending || preparedTarget || itemSelection || saving || power ||
+        woodRow || saltTask || axeRestockTask || seedBuyTask || henTask || compostTask || honeyTask) return false;
+      // Let the normal dialog/safety handler settle the home screen first.
+      if (danger()) return false;
+      const ids = socialFarmIDs(uiEl("social-farms").value).filter(id => id !== Number(c.farmId));
+      if (!ids.length) { socialReport("Nhập Farm ID bạn bè để bắt đầu."); return false; }
+      const limit = Math.min(100, Math.max(1, Math.floor(Number(uiEl("social-limit").value) || 5)));
+      const key = `sfl-social:${c.farmId}:${socialDay()}:${help}:${cheer}:${ids.join(",")}:${limit}`;
+      if (socialLastKey === key) return false;
+      socialLastKey = key;
+      try {
+        if (localStorage.getItem(key)) return false;
+        localStorage.setItem(key, "started");
+      } catch {}
+      socialTask = { owner: Number(c.farmId), ids: ids.slice(0, limit), index: 0, help, cheer,
+        stage: "save", at: Date.now(), url: location.href, helped: 0, cheered: 0, key };
+    }
+    const task = socialTask;
+    if (!navigator.onLine || document.querySelector(CAPTCHA_SELECTOR)) {
+      stop("Bạn bè: mất mạng hoặc CAPTCHA; hãy xử lý rồi về farm nhà."); return true;
+    }
+    if (location.href !== task.url) { stop("Bạn bè: đã chuyển trang thủ công; dừng danh sách."); return true; }
+    // Các bước thông thường timeout sau 45 giây.
+    // Riêng loaded phải chờ theo timeout tải farm riêng.
+    if (task.stage !== "loaded" && Date.now() - task.at > 120000) {
+      try {
+        localStorage.removeItem(task.key);
+      } catch {}
+      socialLastKey = "";
+      stop(`Bạn bè: chưa xác nhận bước ${task.stage}; không gửi lặp. Hãy kiểm tra game và về farm nhà.`);
+      return true;
+    }
+    const advance = stage => { task.stage = stage; task.at = Date.now(); };
+    const send = (event, stage) => { advance(stage); service.send(event); };
+    const target = task.ids[task.index];
+    socialReport(`Bạn bè ${Math.min(task.index + 1, task.ids.length)}/${task.ids.length} · Farm ${target || task.owner} · ${task.stage} · Giúp ${task.helped}, Cheers ${task.cheered}`);
+    if (task.stage === "save") {
+      if (visiting || Number(c.farmId) !== task.owner) throw new Error("Không ở đúng farm nhà.");
+      if (!snapshot.matches("playing")) return true;
+      if (c.actions?.length) send({ type: "SAVE" }, "saved");
+      else advance("next");
+      return true;
+    }
+    if (task.stage === "saved") {
+      if (snapshot.matches("playing") && !c.actions?.length) advance("next");
+      return true;
+    }
+    if (task.stage === "next") {
+      if (!snapshot.matches("playing") || visiting || Number(c.farmId) !== task.owner) return true;
+      if (target && (!task.help || !help || socialDoneToday(task.owner, target, "help")) &&
+        (!task.cheer || !cheer || socialDoneToday(task.owner, target, "cheer") || socialCheered(c.state, target))) {
+        task.index++; advance("next"); return true;
+      }
+      if (!target || (!help && !cheer)) {
+        socialTask = null;
+        try { localStorage.setItem(task.key, "done"); } catch {}
+        socialReport(`Hoàn tất ${task.index} farm · Đã giúp ${task.helped}, Cheers ${task.cheered}. Đã về farm nhà.`);
+        initialURL = location.href;
+        return true;
+      }
+      advance("loaded");
+      task.visitTriedHash = false;
+      service.send({ type: "VISIT", landId: target });
+      return true;
+    }
+    if (task.stage === "home") {
+      if (!visiting && !/\/visit\//.test(location.hash) &&
+        snapshot.matches("playing") && Number(c.farmId) === task.owner) {
+        task.url = location.href;
+        initialURL = location.href;
+        task.index++;
+        advance("next");
+      }
+      return true;
+    }
+    const effectState = task.stage === "helpConfirm" ? "helpingFarm" :
+      task.stage === "cheerConfirm" ? "cheeringFarmVisiting" : null;
+    if (snapshot.matches("landToVisitNotFound") || effectState && snapshot.matches(`${effectState}Failed`)) {
+      stop(`Bạn bè: game báo lỗi ở farm ${target}; hãy kiểm tra trước khi chạy lại.`); return true;
+    }
+    if (effectState && snapshot.matches(`${effectState}Success`)) {
+      if (!visiting || Number(c.visitorId) !== task.owner || Number(c.farmId) !== target)
+        throw new Error("Sai farm khi xác nhận giúp/Cheers.");
+      service.send({ type: "CONTINUE" });
+      return true;
+    }
+
+    if (task.stage === "loaded") {
+      const stateValue = typeof snapshot.value === "string"
+        ? snapshot.value
+        : JSON.stringify(snapshot.value);
+      const isVisitingNow = visiting || /\/visit\//.test(location.hash) ||
+        snapshot.matches?.("visiting") === true;
+
+      if (isVisitingNow && c.state) {
+        if (!c.visitorState) return true;
+        if (c.visitorId !== undefined && Number(c.visitorId) !== task.owner) {
+          return true;
+        }
+        if (target && Number(c.farmId) !== target) {
+          return true;
+        }
+        task.url = location.href;
+        advance("help");
+        return true;
+      }
+
+      if (!task.visitTriedHash && Date.now() - task.at > 2000 && !isVisitingNow) {
+        task.visitTriedHash = true;
+        location.hash = `#/visit/${target}`;
+        task.url = location.href;
+        return true;
+      }
+
+      if (snapshot.matches?.("landToVisitNotFound") || snapshot.matches?.("visitingFailed")) {
+        log(`Bạn bè: không tìm thấy hoặc lỗi tải farm ${target}; bỏ qua sang farm tiếp theo.`, "warn");
+        if (/\/visit\//.test(location.hash)) {
+          location.hash = "#/";
+          task.url = location.href;
+        }
+        task.index++;
+        advance("next");
+        return true;
+      }
+
+      if (Date.now() - task.at > 25000) {
+        log(`Bạn bè: không vào được farm ${target} (state=${stateValue}); bỏ qua sang farm tiếp theo.`, "warn");
+        if (/\/visit\//.test(location.hash)) {
+          location.hash = "#/";
+          task.url = location.href;
+        }
+        task.index++;
+        advance("next");
+        return true;
+      }
+
+      return true;
+    }
+
+    if (!visiting) return true;
+    if (c.visitorId !== undefined && Number(c.visitorId) !== task.owner) return true;
+    if (target && Number(c.farmId) !== target) return true;
+    const own = c.visitorState;
+    if (!own || !c.state) return true;
+    socialReport(`Bạn bè ${task.index + 1}/${task.ids.length} · Farm ${target} · ${task.stage} · Đã giúp ${task.helped}, Cheers ${task.cheered}. Còn ${Math.max(0, socialHelpLimit(own) - (c.totalHelpedToday || 0))} lượt giúp, ${Number(own.inventory?.Cheer || 0)} Cheers.`);
+    if (task.stage === "helpAction") {
+      if (!socialHelpActions(c.state).some(action => JSON.stringify(action) === task.action)) advance("help");
+      return true;
+    }
+    if (task.stage === "helpConfirm") {
+      if (c.hasHelpedPlayerToday === true) { rememberSocialDone(task.owner, target, "help"); task.helped++; advance("cheer"); }
+      return true;
+    }
+    if (task.stage === "cheerConfirm") {
+      if (socialCheered(own, target)) { rememberSocialDone(task.owner, target, "cheer"); task.cheered++; advance("return"); }
+      return true;
+    }
+    if (task.stage === "help") {
+      if (c.hasHelpedPlayerToday === true) rememberSocialDone(task.owner, target, "help");
+      if (!task.help || !help || c.hasHelpedPlayerToday === true || socialDoneToday(task.owner, target, "help") ||
+        !Number.isFinite(c.totalHelpedToday) || c.totalHelpedToday >= socialHelpLimit(own)) {
+        advance("cheer"); return true;
+      }
+      const action = socialHelpActions(c.state)[0];
+      if (action) {
+        task.action = JSON.stringify(action);
+        send({ ...action, visitedFarmId: target, totalHelpedToday: c.totalHelpedToday }, "helpAction");
+      } else send({ type: "farm.helped", effect: { type: "farm.helped", visitedFarmId: target } }, "helpConfirm");
+      return true;
+    }
+    if (task.stage === "cheer") {
+      if (task.cheer && cheer && Number(own.inventory?.Cheer || 0) > 0 && !socialCheered(own, target))
+        send({ type: "farm.cheered", effect: { type: "farm.cheered", cheeredFarmId: target, visitedFarmId: target } }, "cheerConfirm");
+      else advance("return");
+      return true;
+    }
+    if (task.stage === "return") {
+      if (typeof gameBridge === "function") gameBridge(nodes)?.farmModal?.close?.("farmHelped");
+      if (/\/visit\//.test(location.hash)) {
+        location.hash = "#/";
+        task.url = location.href;
+      }
+      send({ type: "END_VISIT" }, "home");
+    }
+    return true;
+  }
+
+  let flowerPlantTask = null;
+  function flowerHarvestChoice(game, nodes) {
+    // Read the game's rendered growth stage; its timer includes temporary boosts.
+    for (const f of nodes) {
+      const p = f.memoizedProps;
+      if (!p?.flower || p.id === undefined) continue;
+      const bed = game.flowers?.flowerBeds?.[p.id], flower = bed?.flower;
+      if (!flower || flower.dirty || !Number.isFinite(bed.x) || !Number.isFinite(bed.y) ||
+        p.flower.plantedAt !== flower.plantedAt || p.flower.name !== flower.name) continue;
+      const expected = `/${flower.name.toLowerCase().replace(/ /g, "_")}_ready.webp`;
+      const stack = f.child ? [f.child] : [];
+      let count = 0;
+      while (stack.length && count++ < 1000) {
+        const child = stack.pop(), src = child.memoizedProps?.src;
+        if (child.type === "img" && typeof src === "string" && src.split(/[?#]/)[0].endsWith(expected))
+          return { id: String(p.id), action: "harvest", name: flower.name };
+        if (child.sibling) stack.push(child.sibling);
+        if (child.child) stack.push(child.child);
+      }
+    }
+    if (typeof gameBridge === "function" && gameBridge(nodes) && (typeof document === "undefined" || !document.getElementById("game-board"))) {
+      const now = Date.now();
+      const windows = collectBoostWindows(game, { "Blossom Hourglass": 1.35, "Moth Shrine": 1.35 });
+      for (const [id, bed] of Object.entries(game.flowers?.flowerBeds || {})) {
+        const flower = bed?.flower;
+        if (!flower || flower.dirty || !Number.isFinite(bed.x) || !Number.isFinite(bed.y)) continue;
+        const seed = FLOWER_RECIPES[flower.name]?.seed;
+        const baseMs = flower.baseDurationMs ?? ((FLOWER_GROW_DAYS[seed] || 1) * 86400 * 1000);
+        if (workAccruedAt(flower.plantedAt, now, windows) >= baseMs) {
+          return { id: String(id), action: "harvest", name: flower.name };
+        }
+      }
+    }
+    return null;
+  }
+  function flowerRecipeStep(game, target, visiting = new Set(), allowedSeeds = null) {
+    const recipe = FLOWER_RECIPES[target];
+    if (!recipe || visiting.has(target)) return null;
+    if (allowedSeeds?.size && !allowedSeeds.has(recipe.seed)) return null;
+    const seen = new Set(visiting).add(target);
+    const allowed = FLOWER_BREEDS[FLOWER_COMMON_SEEDS.includes(recipe.seed) ? 0 : 1];
+    const chain = recipe.chain;
+    const preferred = chain.length > 1 ? chain[chain.length - 2] : null;
+    const inputs = preferred
+      ? [preferred, ...recipe.inputs.filter(name => name !== preferred)]
+      : recipe.inputs;
+    // Use a suitable ingredient already owned before growing intermediate flowers.
+    const available = inputs.find(name => allowed[name] && Number(game.inventory?.[name] || 0) >= allowed[name]);
+    if (available) return { target, seed: recipe.seed, crossbreed: available, chain: chain.length ? chain : [target] };
+    for (const input of inputs) {
+      const step = flowerRecipeStep(game, input, seen, allowedSeeds);
+      if (step) return { ...step, chain: chain.length ? chain : [...step.chain, target] };
+    }
+    return null;
+  }
+  function flowerTargetChoice(game) {
+    if (uiEl("flower-mode").value === "manual") return flowerPlantChoice(game, uiEl("flower-seed").value, uiEl("flower-crossbreed").value);
+    const ranks = [1, 2, 3, 4].filter(rank => {
+      const quantity = uiEl(`flower-quantity-${rank}`).value.trim();
+      return uiEl(`flower-target-${rank}`).value !== "none" && quantity && Number.isInteger(Number(quantity)) && Number(quantity) > 0;
+    });
+    if (!ranks.length) return { reason: "Chọn hoa và nhập số lượng ở ít nhất một ô để trồng Best recipe." };
+    const allowedSeeds = new Set(seasonalFlowerSeeds(game.season?.season));
+    const label = uiEl("flower-recipe-status");
+    let firstReason = "";
+    for (const rank of ranks) {
+      const target = uiEl(`flower-target-${rank}`).value;
+      const step = flowerRecipeStep(game, target, new Set(), allowedSeeds);
+      if (!step) {
+        firstReason ||= `Chưa đủ nguyên liệu hoặc khác mùa cho chuỗi ${target}.`;
+        continue;
+      }
+      // Do not fill all beds with duplicate intermediate flowers while one is growing.
+      if (step.target !== target && Object.values(game.flowers?.flowerBeds || {}).some(bed =>
+        bed.flower && bed.flower.crossbreed === step.crossbreed &&
+        (bed.flower.name === step.target || FLOWER_RECIPES[bed.flower.name]?.seed === step.seed))) {
+        firstReason ||= `Đang chờ thu hoa trung gian cho chuỗi ${target}.`;
+        continue;
+      }
+      const choice = flowerPlantChoice(game, step.seed, step.crossbreed);
+      if (choice.reason) {
+        firstReason ||= choice.reason;
+        continue;
+      }
+      label.textContent = `${step.chain.join(" → ")} · Ô ${rank}: ${step.seed} + ${step.crossbreed} → ${step.target}`;
+      return { ...choice, planRank: step.target === target ? rank : null, planTarget: target,
+        planQuantity: uiEl(`flower-quantity-${rank}`).value };
+    }
+    label.textContent = firstReason;
+    return { reason: firstReason };
+  }
+  function flowerPlantChoice(game, seed, crossbreed) {
+    if (!FLOWER_SEASON_SEEDS[game.season?.season]) return { reason: "Chưa đọc được mùa trong game." };
+    if (!seasonalFlowerSeeds(game.season?.season).includes(seed))
+      return { reason: "Hạt hoa đã chọn không đúng mùa." };
+    const amount = FLOWER_BREEDS[FLOWER_COMMON_SEEDS.includes(seed) ? 0 : 1][crossbreed];
+    if (!amount) return { reason: "Chọn nguyên liệu lai phù hợp với loại hạt hoa." };
+    if (Number(game.inventory?.[seed] || 0) < 1) return { reason: `Hết ${seed}; đang chờ hạt.` };
+    if (Number(game.inventory?.[crossbreed] || 0) < amount)
+      return { reason: `Cần ${amount} ${crossbreed}/luống; không đủ trong kho.` };
+    const entry = Object.entries(game.flowers?.flowerBeds || {}).find(([, bed]) =>
+      Number.isFinite(bed.x) && Number.isFinite(bed.y) && !bed.flower);
+    if (!entry) return { reason: "Không có luống hoa trống đã đặt trên đảo." };
+    return { id: entry[0], seed, crossbreed, amount };
+  }
+  function tickFlowerPlant(game = null, sharedNodes = null) {
+    const label = uiEl("flower-plant-status");
+    if (!flowerPlantTask && (!game || (!uiEl("auto-plant-flower").checked && !uiEl("auto-harvest-flower").checked) ||
+      pending || preparedTarget || itemSelection || power || saving || activeKind || woodRow)) return false;
+    const nodes = sharedNodes || fibers(reactRoot());
+    const service = gameContext(nodes)?.gameService;
+    const snapshot = service?.getSnapshot();
+    const c = snapshot?.context;
+    if (flowerPlantTask) {
+      const task = flowerPlantTask;
+      if (Date.now() - task.at > 15000) {
+        stop("Trồng hoa: chưa xác nhận thao tác, đã dừng để tránh trồng lặp."); return true;
+      }
+      if (!c) return true;
+      if (c.visitorId !== undefined || c.farmId !== task.farmId || location.href !== task.url) {
+        stop("Trồng hoa: farm đã thay đổi; dừng thao tác."); return true;
+      }
+      const flower = c.state.flowers?.flowerBeds?.[task.id]?.flower;
+      const confirmed = task.action === "harvest" ? !!c.state.flowers?.flowerBeds?.[task.id] && !flower :
+        flower?.plantedAt && flower.crossbreed === task.crossbreed && Number(c.state.inventory?.[task.seed] || 0) <= task.seedBefore - 1;
+      if (confirmed) {
+        if (task.planRank && uiEl(`flower-target-${task.planRank}`).value === task.planTarget) {
+          const quantity = uiEl(`flower-quantity-${task.planRank}`);
+          if (quantity.value === task.planQuantity) {
+            quantity.value = String(Math.max(0, Number(quantity.value) - 1));
+            saveSettings();
+          }
+        }
+        flowerPlantTask = null;
+        saving = { started: Date.now(), clicked: false };
+        label.textContent = task.action === "harvest" ? `Đã thu ${task.name} ở luống ${task.id}.` :
+          `Đã trồng luống ${task.id}: ${task.seed} + ${task.amount} ${task.crossbreed}.`;
+        log(label.textContent, "success");
+      }
+      return true;
+    }
+    if (!c || c.visitorId !== undefined || !snapshot.matches("playing") || danger()) return false;
+    const harvest = uiEl("auto-harvest-flower").checked && flowerHarvestChoice(c.state, nodes);
+    const choice = harvest || (uiEl("auto-plant-flower").checked ?
+      flowerTargetChoice(c.state) :
+      { reason: "Chưa có hoa sẵn sàng thu hoạch trên bản đồ." });
+    if (choice.reason) { label.textContent = choice.reason; return false; }
+    flowerPlantTask = { ...choice, at: Date.now(), farmId: c.farmId, url: location.href,
+      seedBefore: Number(c.state.inventory[choice.seed]) };
+    label.textContent = `Đang ${harvest ? "thu hoạch" : "trồng"} luống ${choice.id}; chờ game xác nhận…`;
+    service.send(harvest ? { type: "flower.harvested", id: choice.id } :
+      { type: "flower.planted", id: choice.id, seed: choice.seed, crossbreed: choice.crossbreed });
+    return true;
+  }
+
+  let petTask = null, nextPetCheck = 0;
+  function petFoodBuilding(food) {
+    return ["firepit", "kitchen", "bakery", "deli", "smoothie"].find(kind => COOKING_FOODS[kind].includes(food)) || null;
+  }
+  function petLevelFromXp(xp) {
+    return Math.floor((1 + Math.sqrt(1 + 0.08 * Math.max(0, Number(xp) || 0))) / 2);
+  }
+  function petSameUtcDay(a, b) {
+    if (!Number.isFinite(a) || a <= 0) return false;
+    return Math.floor(a / 86400000) === Math.floor(b / 86400000);
+  }
+  function petIsNeglected(pet, isNft, now = Date.now()) {
+    if (!pet || Number(pet.experience || 0) <= 0) return false;
+    const lastFedAt = Math.max(Number(pet.requests?.fedAt || 0), Number(pet.cheeredAt || 0));
+    const dayMs = 86400000;
+    const lastDay = Math.floor(lastFedAt / dayMs);
+    const today = Math.floor(now / dayMs);
+    return today - lastDay >= (isNft ? 7 : 3);
+  }
+  function petNftTypeFedToday(nfts, petType, excludeId, now = Date.now()) {
+    if (!petType) return false;
+    return Object.values(nfts || {}).some(other =>
+      other && other.id !== excludeId && other.traits?.type === petType &&
+      Number(other.experience || 0) > 0 && petSameUtcDay(Number(other.requests?.fedAt || 0), now));
+  }
+  function petFoodDifficulty(food) {
+    if (PET_REQUESTS.easy.includes(food)) return "easy";
+    if (PET_REQUESTS.medium.includes(food)) return "medium";
+    if (PET_REQUESTS.hard.includes(food)) return "hard";
+    return null;
+  }
+  function petFilteredRequests(pet, isNft, now = Date.now()) {
+    const raw = Array.isArray(pet?.requests?.food) ? pet.requests.food : [];
+    const level = petLevelFromXp(pet?.experience);
+    let list;
+    if (isNft) {
+      if (level < 30 || level < 200) {
+        const maxMedium = level < 30 ? 1 : 2;
+        const maxTotal = level < 30 ? 3 : 4;
+        let easy = 0, medium = 0, hard = 0;
+        list = [];
+        for (const food of raw) {
+          const diff = petFoodDifficulty(food);
+          if (diff === "easy" && easy < 1) { list.push(food); easy++; }
+          else if (diff === "medium" && medium < maxMedium) { list.push(food); medium++; }
+          else if (diff === "hard" && hard < 1) { list.push(food); hard++; }
+          if (list.length === maxTotal) break;
+        }
+      } else {
+        list = [...raw];
+      }
+    } else if (level < 10) {
+      list = [];
+      for (const food of raw) {
+        const diff = petFoodDifficulty(food);
+        if (diff && diff !== "hard") {
+          list.push(food);
+          if (list.length === 2) break;
+        }
+      }
+    } else {
+      list = [...raw];
+    }
+    const fedToday = petSameUtcDay(Number(pet?.requests?.fedAt || 0), now) && Array.isArray(pet?.requests?.foodFed)
+      ? pet.requests.foodFed : [];
+    return list.filter(food => !fedToday.includes(food));
+  }
+  function petIsPlaced(pet, id, isNft, game) {
+    if (!pet) return false;
+    if (isNft) return Boolean(pet.coordinates);
+    return [game.collectibles, game.home?.collectibles, game.interior?.ground?.collectibles,
+      game.interior?.level_one?.collectibles].some(s => s?.[id]?.some(item => item?.coordinates)) ||
+      Boolean(game.petHouse?.pets?.[id]?.some(item => item?.coordinates));
+  }
+  function petAllowedFoods() {
+    return new Set(PET_ALL_FOODS.filter(food => uiEl(PET_FOOD_ID(food))?.checked));
+  }
+  function petSortFoods(foods, order) {
+    if (order !== "easy" && order !== "hard") return foods;
+    const rank = { easy: 0, medium: 1, hard: 2 };
+    return [...foods].sort((a, b) => {
+      const da = rank[petFoodDifficulty(a)] ?? 1;
+      const db = rank[petFoodDifficulty(b)] ?? 1;
+      return order === "easy" ? da - db : db - da;
+    });
+  }
+  let petListSignature = "";
+  function renderPetList(pets, game, now, allowed, reqAmount) {
+    const container = uiEl("pet-list");
+    if (!container || typeof container.replaceChildren !== "function") return;
+    if (!pets.length) {
+      if (petListSignature !== "empty") {
+        petListSignature = "empty";
+        container.hidden = true;
+        container.replaceChildren();
+      }
+      return;
+    }
+    const order = uiEl("pet-feed-order")?.value || "default";
+    const rows = pets.map(item => {
+      const xp = Number(item.pet.experience || 0);
+      const level = petLevelFromXp(xp);
+      const energy = Number(item.pet.energy || 0);
+      const sleeping = now - Number(item.pet.pettedAt || 0) >= PET_NAP_MS;
+      const fedToday = petSameUtcDay(Number(item.pet.requests?.fedAt || 0), now) && Array.isArray(item.pet.requests?.foodFed)
+        ? item.pet.requests.foodFed : [];
+      const wanted = petSortFoods(petFilteredRequests(item.pet, item.isNft, now), order);
+      const chips = [
+        ...fedToday.map(food => ({ food, state: "fed", label: `✅ ${food}` })),
+        ...wanted.map(food => {
+          const have = Number(game.inventory?.[food] || 0);
+          const ready = have >= reqAmount;
+          const picked = allowed.has(food);
+          return {
+            food,
+            state: ready ? "ready" : "missing",
+            label: `${ready ? "🍖" : "🍳"} ${food} (${have})${picked ? "" : " · tắt"}`,
+          };
+        }),
+      ];
+      if (!item.isNft && level < 10) chips.push({ food: "lock", state: "locked", label: "🔒 Lv10" });
+      return { id: item.id, level, energy, xp, sleeping, chips };
+    });
+    const sig = JSON.stringify(rows);
+    if (sig === petListSignature) return;
+    petListSignature = sig;
+    container.hidden = false;
+    container.replaceChildren(...rows.map(row => {
+      const card = document.createElement("div");
+      card.className = "pet-card";
+      const head = document.createElement("div");
+      head.className = "pet-card-head";
+      const name = document.createElement("span");
+      name.textContent = `${row.sleeping ? "😴" : "🐾"} ${row.id}`;
+      const stats = document.createElement("span");
+      stats.className = "pet-card-meta";
+      stats.textContent = `Lv.${row.level} · ⚡${row.energy} · XP ${row.xp}`;
+      head.append(name, stats);
+      const reqs = document.createElement("div");
+      reqs.className = "pet-card-reqs";
+      for (const chip of row.chips) {
+        const el = document.createElement("span");
+        el.className = `pet-req-chip ${chip.state}`;
+        el.textContent = chip.label;
+        reqs.append(el);
+      }
+      card.append(head, reqs);
+      return card;
+    }));
+  }
+  function tickPet(startGame = null, sharedNodes = null) {
+    const label = uiEl("pet-status");
+    if (!petTask && (!startGame || !enabled.pet || Date.now() < nextPetCheck || pending || preparedTarget ||
+      itemSelection || power || saving || woodRow || cookingTask || flowerPlantTask || saltTask || saltNodeTask ||
+      axeRestockTask || seedBuyTask || henTask || compostTask || honeyTask)) return false;
+    const nodes = sharedNodes || fibers(reactRoot());
+    const service = gameContext(nodes)?.gameService;
+    const snapshot = service?.getSnapshot();
+    const c = snapshot?.context, game = c?.state;
+    if (petTask) {
+      const task = petTask;
+      if (Date.now() - task.at > 15000) {
+        petTask = null;
+        nextPetCheck = Date.now() + 10000;
+        if (label) label.textContent = `Pet House: quá thời gian xác nhận ${task.id}; thử lại sau.`;
+        return false;
+      }
+      if (!c || c.visitorId !== undefined || c.farmId !== task.farmId || location.href !== task.url) {
+        petTask = null;
+        return false;
+      }
+      const current = task.isNft ? game?.pets?.nfts?.[task.id] : game?.pets?.common?.[task.id];
+      const confirmed = task.action === "pet"
+        ? Number(current?.pettedAt || 0) > task.beforePettedAt || Number(current?.experience || 0) > task.beforeXp
+        : (petSameUtcDay(Number(current?.requests?.fedAt || 0), Date.now()) &&
+          Boolean(current?.requests?.foodFed?.includes(task.food))) || Number(current?.experience || 0) > task.beforeXp;
+      if (confirmed) {
+        const msg = task.action === "pet"
+          ? `Pet House: đã đánh thức ${task.id} (+EXP ${task.beforeXp} → ${Number(current?.experience || 0)}).`
+          : `Pet House: đã cho ${task.id} ăn ${task.food} (+EXP ${task.beforeXp} → ${Number(current?.experience || 0)}).`;
+        if (label) label.textContent = msg;
+        log(msg, "success");
+        petTask = null;
+        nextPetCheck = Date.now() + 500;
+        if (!saving) saving = { started: Date.now(), clicked: false };
+      }
+      return true;
+    }
+    if (!c || !game || c.visitorId !== undefined || !snapshot.matches("playing") || danger()) return false;
+    const now = Date.now();
+    const pets = [];
+    for (const [id, pet] of Object.entries(game.pets?.common || {})) {
+      if (petIsPlaced(pet, id, false, game)) pets.push({ id, petId: id, pet, isNft: false });
+    }
+    for (const [id, pet] of Object.entries(game.pets?.nfts || {})) {
+      if (petIsPlaced(pet, id, true, game)) pets.push({ id, petId: Number(id), pet, isNft: true });
+    }
+    if (!pets.length) {
+      if (label) label.textContent = "Pet House: chưa thấy pet đang đặt trên đảo hoặc trong Pet House.";
+      nextPetCheck = now + 15000;
+      return false;
+    }
+
+    const allowed = petAllowedFoods();
+    const reqAmount = Object.values(game.bumpkin?.equipped || {}).includes("Paw Aura") ? 0 : 1;
+    const feedOrder = uiEl("pet-feed-order")?.value || "default";
+    renderPetList(pets, game, now, allowed, reqAmount);
+
+    if (uiEl("pet-wake")?.checked) {
+      for (const item of pets) {
+        const pettedAt = Number(item.pet.pettedAt || 0);
+        if (now - pettedAt < PET_NAP_MS) continue;
+        if (item.isNft && (!item.pet.traits || petNftTypeFedToday(game.pets?.nfts, item.pet.traits.type, item.pet.id, now))) continue;
+        petTask = {
+          id: item.id, isNft: item.isNft, action: "pet",
+          beforePettedAt: pettedAt, beforeXp: Number(item.pet.experience || 0),
+          at: now, farmId: c.farmId, url: location.href,
+        };
+        if (label) label.textContent = `Pet House: đang đánh thức ${item.id}…`;
+        service.send({ type: "pet.pet", petId: item.petId });
+        return true;
+      }
+    }
+
+    if (uiEl("pet-feed")?.checked) {
+      const missingFoods = [];
+      for (const item of pets) {
+        if (now - Number(item.pet.pettedAt || 0) >= PET_NAP_MS) continue;
+        if (petIsNeglected(item.pet, item.isNft, now)) continue;
+        if (item.isNft && (!item.pet.traits || petNftTypeFedToday(game.pets?.nfts, item.pet.traits.type, item.pet.id, now))) continue;
+        const wanted = petSortFoods(
+          petFilteredRequests(item.pet, item.isNft, now).filter(food => allowed.has(food)),
+          feedOrder
+        );
+        for (const food of wanted) {
+          if (Number(game.inventory?.[food] || 0) >= reqAmount) {
+            petTask = {
+              id: item.id, isNft: item.isNft, action: "feed", food,
+              beforeXp: Number(item.pet.experience || 0),
+              at: now, farmId: c.farmId, url: location.href,
+            };
+            if (label) label.textContent = `Pet House: đang cho ${item.id} ăn ${food}…`;
+            service.send({ type: "pet.fed", petId: item.petId, food });
+            return true;
+          }
+          if (!missingFoods.includes(food)) missingFoods.push(food);
+        }
+      }
+
+      if (uiEl("pet-auto-cook")?.checked) {
+        const tryPetCook = (food, statusPrefix) => {
+          const kind = petFoodBuilding(food);
+          if (!kind || (petCookBlocked.get(food) || 0) > now || now < (cookingNextCheck.get(kind) || 0)) return false;
+          const building = (game.buildings?.[COOKING_BUILDINGS[kind]] || [])
+            .find(b => b.coordinates && (b.readyAt || 0) <= now);
+          if (!building) return false;
+          if (!cookingHasReady(building, nodes) && cookingQueueFull(game, building, nodes, now, kind)) return false;
+          petCookRequest = { kind, food };
+          if (tickCooking(game, kind, nodes)) {
+            if (label) label.textContent = `${statusPrefix} ${food}; đang nấu tại ${COOKING_BUILDINGS[kind]}.`;
+            return true;
+          }
+          petCookRequest = null;
+          return false;
+        };
+        for (const food of petSortFoods(missingFoods, feedOrder)) {
+          if (tryPetCook(food, "Pet House: thiếu")) return true;
+        }
+        const keepStock = Math.max(0, Math.min(99, Math.floor(Number(uiEl("pet-keep-stock")?.value || 0))));
+        if (keepStock > 0 && allowed.size) {
+          const queuedCount = food => {
+            const kind = petFoodBuilding(food);
+            if (!kind) return 0;
+            return (game.buildings?.[COOKING_BUILDINGS[kind]] || []).reduce((sum, b) => {
+              const jobs = typeof buildingJobs === "function" ? buildingJobs(b) : (Array.isArray(b?.crafting) ? b.crafting : []);
+              return sum + jobs.filter(j => j.name === food).length;
+            }, 0);
+          };
+          for (const food of petSortFoods([...allowed], feedOrder)) {
+            if (Number(game.inventory?.[food] || 0) + queuedCount(food) >= keepStock) continue;
+            if (tryPetCook(food, "Pet House: nấu dự trữ")) return true;
+          }
+        }
+      }
+      if (label) {
+        label.textContent = !allowed.size
+          ? "Pet House: chưa tích chọn món nào được phép cho ăn."
+          : missingFoods.length
+            ? `Pet House: thiếu ${missingFoods.slice(0, 3).join(", ")}${missingFoods.length > 3 ? "…" : ""}.`
+            : "Pet House: chưa có pet cần đánh thức hoặc cho ăn.";
+      }
+    } else if (label) {
+      label.textContent = "Pet House: chưa có pet cần đánh thức.";
+    }
+    nextPetCheck = now + 5000;
+    return false;
+  }
+
+  function findSleepingPetCandidate(game, nodes) {
+    const now = Date.now();
+    const entries = [];
+
+    for (const [id, pet] of Object.entries(game.pets?.common || {})) {
+      if (!pet) continue;
+      const pettedAt = Number(pet.pettedAt || 0);
+      if (now - pettedAt >= PET_NAP_MS) {
+        entries.push({ key: `pet:${id}`, id: String(id), pet, isNft: false });
+      }
+    }
+
+    for (const [id, pet] of Object.entries(game.pets?.nfts || {})) {
+      if (!pet) continue;
+      const pettedAt = Number(pet.pettedAt || 0);
+      if (now - pettedAt >= PET_NAP_MS) {
+        entries.push({ key: `pet-nft:${id}`, id: String(id), pet, isNft: true });
+      }
+    }
+
+    for (const item of entries) {
+      const match = nodes.find(f => {
+        if (!(f.stateNode instanceof HTMLElement) || typeof f.memoizedProps?.onClick !== "function") return false;
+        for (let p = f, depth = 0; p && depth < 12; p = p.return, depth++) {
+          const props = p.memoizedProps;
+          if (
+            props?.name === item.id ||
+            props?.pet?.name === item.id ||
+            String(props?.id) === item.id
+          ) {
+            return true;
+          }
+        }
+        return false;
+      });
+      const el = match?.stateNode;
+      if (el && visible(el) && hitPoint(el)) {
+        return {
+          ...item,
+          el,
+          action: "đánh thức/vuốt pet lấy EXP",
+          beforePettedAt: Number(item.pet.pettedAt || 0),
+          beforePetXp: Number(item.pet.experience || 0),
+          sentAt: performance.now(),
+        };
+      }
+    }
+
+    return null;
+  }
+
+  function tickPetWake(game, nodes, saveState) {
+    if (petWakePending) {
+      const current = petWakePending.isNft
+        ? game.pets?.nfts?.[petWakePending.id]
+        : game.pets?.common?.[petWakePending.id];
+      const currentPettedAt = Number(current?.pettedAt || 0);
+      const currentPetXp = Number(current?.experience || 0);
+
+      if (current && (currentPettedAt > petWakePending.beforePettedAt || currentPetXp > petWakePending.beforePetXp)) {
+        log(`Đã đánh thức ${petWakePending.id} (+EXP pet: ${petWakePending.beforePetXp} → ${currentPetXp}).`, "success");
+        petWakePending = null;
+        nextPetWakeCheck = Date.now() + 2000;
+        if (saveState.unsaved > 0 && !saving) {
+          saving = { started: Date.now(), clicked: false };
+        }
+        return true;
+      }
+
+      if (performance.now() - petWakePending.sentAt > 15000) {
+        petWakePending = null;
+        nextPetWakeCheck = Date.now() + 10000;
+        return false;
+      }
+
+      status.textContent = `Đang chờ xác nhận đánh thức ${petWakePending.id}...`;
+      return true;
+    }
+
+    if (Date.now() < nextPetWakeCheck || pending || preparedTarget || itemSelection ||
+      power || saving || woodRow || saltTask || axeRestockTask || seedBuyTask ||
+      henTask || compostTask || honeyTask || !saveState.playing || saveState.autosaving) {
+      return false;
+    }
+
+    const candidate = findSleepingPetCandidate(game, nodes);
+    if (!candidate) return false;
+
+    if (click(candidate)) {
+      petWakePending = candidate;
+      return true;
+    }
+    return false;
+  }
+
+  function tick() {
+    if (!running) return;
+    _tickId++;
+    let nextDelay = MIN_DELAY + Math.floor(Math.random() * (MAX_DELAY - MIN_DELAY + 1));
+    try {
+      let _tickNodes = null;
+      const getTickNodes = () => _tickNodes ??= fibers(reactRoot());
+      if (uiEl("auto-solve-captcha")?.checked) {
+        const capSnap = errorDialogSnapshot();
+        const pauseTaskTimers = () => {
+          const now = Date.now();
+          for (const t of [cookingTask, flowerPlantTask, petTask, saltTask, giantFruitTask, axeRestockTask, seedBuyTask, henTask, henTask?.mix, henTask?.pending, henTask?.selecting, compostTask, honeyTask]) {
+            if (t) t.at = now;
+          }
+          if (power) power.started = now;
+          if (saving) saving.started = now;
+          if (pending) pending.sentAt = performance.now();
+        };
+        if (capSnap.blocked && trySolveCaptcha(capSnap)) { pauseTaskTimers(); nextDelay = 500; return; }
+        if (!capSnap.blocked && tryContinueCaptchaSuccess(capSnap)) { pauseTaskTimers(); nextDelay = 500; return; }
+      }
+      if (cookingTask && tickCooking(null, null, getTickNodes())) { nextDelay = 500; return; }
+      if (flowerPlantTask && tickFlowerPlant(null, getTickNodes())) { nextDelay = 500; return; }
+      if (petTask && tickPet(null, getTickNodes())) { nextDelay = 500; return; }
+      if (tickSocial(getTickNodes())) { nextDelay = 600; return; }
+      if (saltTask && tickSalt(null, getTickNodes())) { nextDelay = 500; return; }
+      if (giantFruitTask && tickGiantFruit(null, getTickNodes())) { nextDelay = 500; return; }
+      if (axeRestockTask && tickAxeRestock(null, getTickNodes())) { nextDelay = 500; return; }
+      if (seedBuyTask && tickSeedBuy(null, null, getTickNodes())) { nextDelay = 500; return; }
+      if (henTask && tickHen(null, getTickNodes())) { nextDelay = henTask?.stage === "work" ? 100 : 500; return; }
+      if (compostTask && tickComposter(null, getTickNodes())) { nextDelay = 500; return; }
+      if (waitForDialog()) { nextDelay = 400; return; }
+      if (applyMapView()) { nextDelay = 200; return; }
+      const tickNodes = getTickNodes();
+      const { candidates, tables, game, context, recoveringTrees, saveState, waiting } = scan(tickNodes);
+      if ((typeof gameBridge !== "function" || !gameBridge(tickNodes)) && tickPetWake(game, tickNodes, saveState)) { nextDelay = 400; return; }
+      if (tickAxeRestock(game, tickNodes)) { nextDelay = 500; return; }
+      if (saltNodeTask && tickSaltNode(game, tickNodes, saveState)) { nextDelay = 500; return; }
+      if (tickGiantFruit(game, tickNodes)) { nextDelay = 500; return; }
+      if (honeyTask && tickHoney(game, saveState, tickNodes)) { nextDelay = 500; return; }
+      if (candidates.size || pending || preparedTarget || power || itemSelection) idleScans = 0;
+      if (preparedTarget) {
+        const fresh = candidates.get(preparedTarget.key);
+        // Keep the chosen plot through item selection and pacing. Re-read its
+        // DOM node each tick; cancel preparation if its operation has changed.
+        if (!fresh || fresh.before !== preparedTarget.before ||
+          fresh.action !== preparedTarget.action || fresh.requiredItem !== preparedTarget.requiredItem) {
+          preparedTarget = null;
+          itemSelection = null;
+          nextDelay = 400;
+          return;
+        }
+      }
+      if (itemSelection) {
+        if (context.selectedItem !== itemSelection.item) {
+          nextDelay = 200;
+          status.textContent = `Đang chờ chọn ${itemSelection.item}; chưa gửi thao tác khác.`;
+          return;
+        }
+        itemSelection = null;
+      }
+      if (pending) {
+        const targetTable = pending.kind === "fruitStump" ? game.fruitPatches : tables[pending.kind];
+        const current = targetTable?.[pending.id];
+        if (current && fingerprint(current) !== pending.before) {
+          if (pending.kind === "wood" && woodRow &&
+            current.wood?.choppedAt !== JSON.parse(pending.before).wood?.choppedAt) {
+            woodRow.ids = woodRow.ids.filter(id => id !== pending.id);
+            lastWoodChopAt = performance.now();
+          }
+          log(`Đã xác nhận thay đổi ${pending.key} sau ${pending.action}.`, "success");
+          if (["crop", "fruit"].includes(taskKind(pending)) && saveState.unsaved > 0)
+            saving = { started: Date.now(), clicked: false };
+          pending = null;
+        } else {
+          const fresh = candidates.get(pending.key);
+          const hitConfirmed = isMining(pending.kind) && Number.isFinite(pending.touchCount) &&
+            Number.isFinite(fresh?.touchCount) && fresh.touchCount > pending.touchCount;
+          if (!hitConfirmed) {
+            nextDelay = 400;
+            const elapsed = performance.now() - pending.sentAt;
+            const retryDelay = Math.min(60000, 10000 * 2 ** Math.min(pending.retries || 0, 3));
+            // A dispatched DOM event is not an acknowledgement. Re-scan before
+            // retrying the SAME operation, after the game's action queue drains.
+            // Never reuse a detached node or advance to another target on timeout.
+            // A React remount or interrupted mining animation can reset the
+            // local hit counter. This is not completion, but must not prevent
+            // retrying the same unchanged resource after the normal cooldown.
+            const miningCountRetryable = !isMining(pending.kind) ||
+              (Number.isFinite(pending.touchCount) && Number.isFinite(fresh?.touchCount)
+                ? fresh.touchCount <= pending.touchCount
+                : fresh?.touchCount === pending.touchCount);
+            const sameOperation = current && fresh && fresh.before === pending.before &&
+              fresh.action === pending.action && fresh.requiredItem === pending.requiredItem &&
+              miningCountRetryable;
+            const settled = saveState.playing && !saveState.autosaving && saveState.unsaved === 0;
+            if (elapsed >= 20000 && settled && !sameOperation) {
+              pending.staleSince ??= performance.now();
+              if (performance.now() - pending.staleSince >= 3000) {
+                log(`Quét lại ${pending.key}: thao tác cũ không còn phù hợp sau khi game đồng bộ.`);
+                pending = null;
+                preparedTarget = null;
+                itemSelection = null;
+                nextDelay = 400;
+                return;
+              }
+            } else pending.staleSince = null;
+            const canRetry = sameOperation && saveState.playing && !saveState.autosaving &&
+              saveState.unsaved === 0 && !power && !saving?.clicked &&
+              (!fresh.requiredItem || context.selectedItem === fresh.requiredItem) &&
+              (fresh.phaser || hitPoint(fresh.el));
+            if (elapsed >= retryDelay && canRetry && click(fresh)) {
+              pending = { ...fresh, before: pending.before,
+                retries: (pending.retries || 0) + 1, sentAt: performance.now() };
+              log(`Thử lại ${pending.action} (${pending.key}), lần ${pending.retries}; chờ xác nhận.`);
+            } else if (elapsed > 10000) {
+              const pendingKind = pending.kind === "fruitStump" ? "fruit" : pending.kind;
+              status.textContent = !enabled[pendingKind]
+                ? `Đang chờ ${pending.key}; bật lại nhóm tài nguyên này hoặc bấm Tắt để hủy.`
+                : !fresh && waiting.length
+                ? `Đang chờ ${pending.key}. ${waiting.join(" ")}`
+                : sameOperation
+                ? `Chờ xác nhận ${pending.action} (${pending.key}); chỉ thử lại mục tiêu này khi game lưu xong, không bị che và đúng công cụ.`
+                : `Chờ đồng bộ ${pending.key}; chưa thấy lại mục tiêu với trạng thái phù hợp, chưa chuyển sang thao tác khác.`;
+            }
+            return;
+          }
+        }
+      }
+      if (!pending) {
+        if (woodRow && woodRow.ids.length === 0) {
+          woodRow = null;
+        }
+        if (activeKind === "wood" && !woodRow && lastWoodChopAt !== null &&
+          ![...candidates.values()].some(c => c.kind === "wood")) {
+          if (tickSave(saveState, true)) {
+            status.textContent = "Đã chặt hết cây; đang xử lý Save, chờ game lưu xong.";
+            nextDelay = 400;
+            return;
+          }
+          lastWoodChopAt = null;
+          log("Đã xác nhận lưu xong lượt chặt gỗ.", "success");
+        }
+        if (activeKind && !preparedTarget && !woodRow) {
+          const hasWork = enabled[activeKind] && [...candidates.values()].some(c => taskKind(c) === activeKind);
+          if (hasWork) {
+            activeKindEmptySince = null;
+          } else {
+            // Allow React to show planting/fertilising after harvesting before
+            // declaring this group finished and switching to another group.
+            if (activeKindEmptySince === null) activeKindEmptySince = performance.now();
+            if (enabled[activeKind] && performance.now() - activeKindEmptySince < 1000) {
+              nextDelay = 400;
+              return;
+            }
+            if (["stone", "crop", "fruit"].includes(activeKind) && tickSave(saveState, true)) {
+              nextDelay = 400;
+              return;
+            }
+            activeKind = null;
+            activeKindEmptySince = null;
+          }
+        }
+        const batchBusy = ["stone", "crop", "fruit"].includes(activeKind) &&
+          [...candidates.values()].some(c => taskKind(c) === activeKind);
+        if (((activeKind !== "wood" && !batchBusy) || saving?.clicked || saveState.autosaving) && tickSave(saveState)) {
+          nextDelay = 400;
+          return;
+        }
+        if (!activeKind && !woodRow && !preparedTarget && tickPower(game, candidates, recoveringTrees, tickNodes)) { nextDelay = 400; return; }
+      }
+      if (!saveState.playing || saveState.autosaving) { nextDelay = 400; return; }
+      let target = pending ? candidates.get(pending.key) : preparedTarget ? candidates.get(preparedTarget.key) : null;
+      if (!target && woodRow) {
+        target = enabled.wood && candidates.get(`wood:${woodRow.ids[0]}`);
+        if (!target || (!target.phaser && !hitPoint(target.el))) {
+          status.textContent = "Đang chặt dở hàng gỗ; chờ cây tiếp theo có thể bấm. Kiểm tra rìu, bật Gỗ và vị trí bản đồ.";
+          nextDelay = 1000;
+          return;
+        }
+      }
+      if (pending && !enabled[pending.kind === "fruitStump" ? "fruit" : pending.kind]) {
+        nextDelay = 400;
+        status.textContent = "Đang có tài nguyên khai thác dở; bật lại nhóm đó để hoàn tất hoặc bấm Tắt để hủy.";
+        return;
+      }
+      if (!target) {
+        pending = null;
+        for (const kind of kinds) {
+          if (activeKind && kind !== activeKind) continue;
+          if (["crop", "fruit"].includes(kind) && tickSeedBuy(game, kind, tickNodes)) { nextDelay = 500; return; }
+          if (!enabled[kind]) continue;
+          if (COOKING_BUILDINGS[kind]) {
+            if (tickCooking(game, kind, tickNodes)) { nextDelay = 500; return; }
+            continue;
+          }
+          if (kind === "flower") {
+            if (tickFlowerPlant(game, tickNodes) || tickSeedBuy(game, "flower", tickNodes)) { nextDelay = 500; return; }
+            continue;
+          }
+          if (kind === "salt") {
+            if (tickSalt(game, tickNodes)) { nextDelay = 500; return; }
+            continue;
+          }
+          if (kind === "saltNode") {
+            if (tickSaltNode(game, tickNodes, saveState)) { nextDelay = 500; return; }
+            continue;
+          }
+          if (["hen", "pet", "compost", "honey"].includes(kind)) {
+            const started = kind === "hen" ? tickHen(game, tickNodes) :
+              kind === "pet" ? tickPet(game, tickNodes) :
+              kind === "compost" ? tickComposter(game, tickNodes) : tickHoney(game, saveState, tickNodes);
+            if (started) { nextDelay = 500; return; }
+            continue;
+          }
+          target = [...candidates.values()].find(c => {
+            const checkKind = c.kind === "fruitStump" ? "fruit" : c.kind;
+            return checkKind === kind && (c.phaser || hitPoint(c.el));
+          });
+          if (target?.kind === "wood") {
+            woodRow = beginWoodRow(candidates, tables.wood);
+            if (!woodRow) {
+              status.textContent = "Chưa đọc được tọa độ hàng cây; chờ đồng bộ bản đồ.";
+              nextDelay = 1000;
+              return;
+            }
+            target = candidates.get(`wood:${woodRow.ids[0]}`);
+          }
+          if (target) break;
+        }
+      }
+      if (target && !pending) {
+        activeKind = taskKind(target);
+        activeKindEmptySince = null;
+        preparedTarget = target;
+      }
+      if (target?.requiredItem && context.selectedItem !== target.requiredItem) {
+        nextDelay = 200;
+        if (waitForDialog()) return;
+        itemSelection = { item: target.requiredItem };
+        context.shortcutItem(target.requiredItem);
+        log(`Đang chọn ${target.requiredItem}; chờ game xác nhận.`);
+        return;
+      }
+      itemSelection = null;
+      if (target && isMining(target.kind)) {
+        const speed = miningSpeed(target.kind);
+        const interval = Math.max(10, speed.interval / speed.clicks);
+        nextDelay = interval;
+        const before = pending?.before ?? target.before;
+        if (performance.now() - lastClick >= interval && click(target)) {
+          pending = { ...target, before, sentAt: performance.now() };
+          preparedTarget = null;
+        }
+      } else if (target) {
+        const interval = actionInterval(target);
+        const remaining = interval - (performance.now() - lastClick);
+        nextDelay = Math.max(10, remaining > 0 ? remaining : interval);
+        if (remaining <= 0 && click(target)) {
+          pending = { ...target, sentAt: performance.now() };
+          preparedTarget = null;
+        }
+      } else if (!target) {
+        nextDelay = Math.min(15000, 2000 + ++idleScans * 1000);
+        if (status) status.textContent = waiting.length ? waiting.join(" ") : candidates.size
+          ? "Có mục tiêu nhưng đang bị che, ngoài màn hình hoặc chờ thử lại. Hãy di chuyển bản đồ/bảng tool."
+          : "Chưa tìm thấy tài nguyên sẵn sàng trên bản đồ đang mở. Cây có thể đang hồi phục; nếu cây đã sẵn sàng, adapter có thể chưa tương thích.";
+      }
+    } catch (error) {
+      stop(`Dừng an toàn: ${error.message}`);
+      console.error("[AutoBot]", error);
+    } finally {
+      if (running) timer = window.setTimeout(tick, nextDelay);
+    }
+  }
+
+  let stopArmUntil = 0, stopArmTimer = 0;
+  function resetStopConfirm() {
+    stopArmUntil = 0;
+    clearTimeout(stopArmTimer);
+    stopArmTimer = 0;
+    const stopBtn = uiEl("stop");
+    if (stopBtn) stopBtn.textContent = "■ Tắt";
+  }
+  uiEl("start").addEventListener("click", () => {
+    uiEl("start").blur();
+    resetStopConfirm();
+    autoStartPending = false;
+    clearTimeout(autoStartTimer);
+    if (running) return;
+    initialURL = location.href;
+    const reason = danger();
+    if (reason && reason !== DIALOG_WAIT) return stop(reason);
+    if (!Object.values(enabled).some(Boolean) && !uiEl("power").checked &&
+      !["crop", "fruit", "flower"].some(kind => uiEl(`buy-seed-${kind}`).checked) &&
+      !uiEl("social-help").checked && !uiEl("social-cheer").checked &&
+      !uiEl("auto-plant-flower").checked && !uiEl("auto-harvest-flower").checked &&
+      !uiEl("auto-salt-node")?.checked && !uiEl("auto-buy-salt-rake")?.checked)
+      return log("Hãy bật ít nhất một tính năng.", "warn");
+    running = true;
+    startKeepAlive();
+    rememberRunning(true);
+    log("Đã bật. Nhấn Esc để tắt hoặc hủy thao tác tự động đang chờ.");
+    waitForDialog();
+    timer = window.setTimeout(tick, enabled.wood || enabled.stone ? miningSpeed().interval : MIN_DELAY);
+  });
+  uiEl("stop").addEventListener("click", e => {
+    uiEl("stop").blur();
+    console.info("[AutoBot] stop click:", {
+      isTrusted: e.isTrusted,
+      detail: e.detail,
+      x: e.clientX,
+      y: e.clientY,
+      hasFocus: document.hasFocus(),
+      visibility: document.visibilityState,
+    });
+    if ((running || autoStartPending) && Date.now() > stopArmUntil) {
+      stopArmUntil = Date.now() + 2000;
+      uiEl("stop").textContent = "■ Bấm lại để tắt";
+      log("Đã bấm Tắt (1/2) — bấm lại trong 2s để xác nhận dừng.", "warn");
+      clearTimeout(stopArmTimer);
+      stopArmTimer = window.setTimeout(resetStopConfirm, 2000);
+      return;
+    }
+    resetStopConfirm();
+    stop("Đã tắt và hủy thao tác tự động đang chờ.");
+  });
+  window.addEventListener("keydown", e => {
+    if (e.key === "Escape") stop("Đã tắt bằng Esc và hủy thao tác tự động đang chờ.");
+  }, true);
+  window.addEventListener("offline", () => stop("Mất kết nối mạng."));
+  function stopForUnload() {
+    if (running || autoStartPending) {
+      rememberRunning(true);
+    }
+    stop("Rời trang hoặc reload.", true);
+  }
+  window.addEventListener("pagehide", stopForUnload);
+  window.addEventListener("beforeunload", stopForUnload);
+
+  log("Sẵn sàng. Chọn tab để thiết lập; bật/tắt nhóm chạy và thứ tự ưu tiên trong Cài đặt.");
+
+  // Always start on a new page session; Stop/Escape still cancel this session.
+  {
+    autoStartPending = true;
+    log("Tự động bật Auto Farmer: đang chờ game sẵn sàng.");
+    let attempts = 0;
+    function startWhenReady() {
+      if (!autoStartPending) return;
+      const reason = danger();
+      if (reason === DIALOG_WAIT) {
+        handleWaitingDialog();
+        if (status) status.textContent = "Đang chờ hộp thoại đóng. Nếu có CAPTCHA, hãy xử lý thủ công; tool sẽ tự bật khi game sẵn sàng.";
+        autoStartTimer = window.setTimeout(startWhenReady, 1000);
+        return;
+      }
+      if (reason) return stop(reason);
+      let ready = false;
+      try {
+        const state = scan();
+        ready = state.saveState.playing && !!state.game.fruitPatches;
+      } catch {}
+      if (ready) {
+        const startBtn = uiEl("start");
+        if (startBtn) startBtn.click();
+        return;
+      }
+      if (++attempts >= 120)
+        return stop("Game chưa sẵn sàng sau 2 phút; hãy kiểm tra rồi bấm Bật.");
+      autoStartTimer = window.setTimeout(startWhenReady, 1000);
+    }
+    autoStartTimer = window.setTimeout(startWhenReady, 1000);
+  }
+})();

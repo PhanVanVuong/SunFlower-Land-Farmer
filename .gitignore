@@ -1,0 +1,7 @@
+.priority-preview-profile/
+.ui-preview-profile/
+*-preview.*
+ui-preview.*
+*.lnk
+AGENTS.md
+.antigravityignore
