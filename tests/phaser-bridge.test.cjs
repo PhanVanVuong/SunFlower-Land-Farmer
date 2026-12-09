@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 
 const source = readFileSync(`${__dirname}/../sunflower_land_auto_farmer.js`, "utf8");
 const gameBridgeBody = source.slice(
-  source.indexOf("  function gameBridge("),
+  source.indexOf("  function findBodyFiber("),
   source.indexOf("  function clickHost(")
 );
 const scanBody = source.slice(
@@ -25,7 +25,8 @@ test("gameBridge extracts bridge from React fiber props", () => {
 
 test("scan and click in Phaser mode build and dispatch XState events without DOM map elements", () => {
   const sent = [];
-  const bridge = { dispatch: evt => sent.push(evt), farmModal: { open: () => {} } };
+  const selected = [];
+  const bridge = { dispatch: evt => sent.push(evt), farmModal: { open: () => {} }, selectItem: item => selected.push(item) };
   const now = Date.now();
   const game = {
     season: { season: "spring" },
@@ -135,6 +136,7 @@ test("scan and click in Phaser mode build and dispatch XState events without DOM
   assert.equal(typeof sent[1].cropId, "string");
   assert.deepEqual(sent[2], { type: "timber.chopped", index: "20", item: "Axe" });
   assert.deepEqual(sent[3], { type: "stoneRock.mined", index: "30" });
+  assert.deepEqual(selected, ["Sunflower Seed", "Axe", "Pickaxe"]);
 });
 
 test("Phaser scan respects weather lock, Tree Blitz recoveringTrees, flower harvest, honey, and saltNode", () => {

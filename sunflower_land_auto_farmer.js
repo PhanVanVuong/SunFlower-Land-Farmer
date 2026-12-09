@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.1
+// @version      1.5.2
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -2888,47 +2888,50 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     return null;
   }
 
+  function findBodyFiber(pick) {
+    if (typeof document === "undefined" || !document.body) return null;
+    for (const el of document.body.children) {
+      const key = Object.keys(el).find(k => k.startsWith("__reactFiber$"));
+      if (!key) continue;
+      const stack = [el[key]];
+      let seen = 0;
+      while (stack.length && seen++ < 500) {
+        const f = stack.pop();
+        const hit = pick(f);
+        if (hit) return hit;
+        if (f.sibling) stack.push(f.sibling);
+        if (f.child) stack.push(f.child);
+      }
+    }
+    return null;
+  }
+
   let _bridgeTick = -1, _bridgeNodes = null, _bridgeVal = null;
   function gameBridge(nodes) {
     if (typeof _tickId === "number" && _tickId && _bridgeTick === _tickId && _bridgeNodes === nodes) return _bridgeVal;
-    const check = list => {
-      for (const f of list || []) {
-        const b = f?.memoizedProps?.bridge;
-        if (typeof b?.dispatch === "function" && typeof b?.farmModal?.open === "function") return b;
-      }
-      return null;
+    const pickBridge = f => {
+      const b = f?.memoizedProps?.bridge;
+      return typeof b?.dispatch === "function" && typeof b?.farmModal?.open === "function" ? b : null;
     };
-    let found = check(nodes);
-    if (!found && typeof document !== "undefined" && document.body) {
-      for (const el of document.body.children) {
-        const key = Object.keys(el).find(k => k.startsWith("__reactFiber$"));
-        if (!key) continue;
-        const stack = [el[key]];
-        let seen = 0;
-        while (stack.length && seen++ < 500) {
-          const f = stack.pop();
-          const b = f?.memoizedProps?.bridge;
-          if (typeof b?.dispatch === "function" && typeof b?.farmModal?.open === "function") { found = b; break; }
-          if (f.sibling) stack.push(f.sibling);
-          if (f.child) stack.push(f.child);
-        }
-        if (found) break;
-      }
-    }
+    let found = null;
+    for (const f of nodes || []) { found = pickBridge(f); if (found) break; }
+    if (!found) found = findBodyFiber(pickBridge);
     if (found && typeof _tickId === "number" && _tickId) { _bridgeTick = _tickId; _bridgeNodes = nodes; _bridgeVal = found; }
     return found;
   }
 
   function phaserScene(nodes) {
-    for (const f of nodes || []) {
+    const pickScene = f => {
       const s = f?.memoizedProps?.scene;
       if (s?.farmCamera && s?.cameras?.main) return s;
       if (typeof f?.memoizedProps?.getCamera === "function") {
         const cam = f.memoizedProps.getCamera();
         if (cam?.scene) return cam.scene;
       }
-    }
-    return null;
+      return null;
+    };
+    for (const f of nodes || []) { const s = pickScene(f); if (s) return s; }
+    return findBodyFiber(pickScene);
   }
 
   function openPhaserModal(nodes, modalName, data) {
@@ -3397,6 +3400,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       if (enabled.fruit) {
         const fert = fruitFertilizer;
         const seed = fruitSeed;
+        const allowedFruits = seasonalFruitSeeds(game);
         const hasBeaver = hasBuilt("Foreman Beaver");
         const noAxeSkill = Boolean(game.bumpkin?.skills?.["No Axe No Worries"]);
         for (const [id, patch] of Object.entries(game.fruitPatches || {})) {
@@ -3423,7 +3427,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
             });
           } else if (stage === "Empty") {
             const key = `fruit:${id}`;
-            if (!candidates.has(key) && requireItem(seed)) candidates.set(key, {
+            if (seed && allowedFruits.includes(seed) && !candidates.has(key) && requireItem(seed)) candidates.set(key, {
               key, kind: "fruit", id: String(id), action: "trồng", requiredItem, phaser: true, bridge, service,
               event: { type: "fruit.planted", index: String(id), seed },
               before: fingerprint(patch),
@@ -3892,9 +3896,12 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       if (!evt) return false;
       const dispatch = candidate.bridge?.dispatch || candidate.service?.send;
       if (typeof dispatch !== "function") return false;
-      if (candidate.kind === "wood" || candidate.kind === "fruitStump") {
-        candidate.bridge?.selectItem?.("Axe");
-      }
+      const toolOrItem = candidate.kind === "wood" || candidate.kind === "fruitStump"
+        ? "Axe"
+        : candidate.kind === "stone"
+          ? "Pickaxe"
+          : (candidate.seedItem || candidate.requiredItem || null);
+      if (toolOrItem) candidate.bridge?.selectItem?.(toolOrItem);
       dispatch(evt);
       _snapTick = -1;
       lastClick = performance.now();
