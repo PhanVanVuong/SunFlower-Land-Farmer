@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.18
+// @version      1.5.19
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -8645,10 +8645,11 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
             if (started) { nextDelay = 500; return; }
             continue;
           }
-          target = [...candidates.values()].find(c => {
+          const matching = [...candidates.values()].filter(c => {
             const checkKind = c.kind === "fruitStump" ? "fruit" : c.kind;
             return checkKind === kind && (c.phaser || hitPoint(c.el));
           });
+          target = (kind === "crop" ? matching.find(c => c.action === "thu hoạch") : null) || matching[0];
           if (target?.kind === "wood") {
             woodRow = beginWoodRow(candidates, tables.wood);
             if (!woodRow) {

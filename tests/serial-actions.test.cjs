@@ -57,3 +57,13 @@ test('confirmed resource change releases the pending action before other tasks',
   assert.equal(s.pending(), null);
   assert.deepEqual(s.counts(), { saves: 1, skills: 1, clicks: 0 });
 });
+test('crop harvests all ready plots before planting empty plots', () => {
+  const s = setup();
+  s.resource.plantedAt = 2; // release initial pending
+  s.snapshot.candidates.clear();
+  s.snapshot.candidates.set('crop:empty1', { kind: 'crop', id: 'empty1', key: 'crop:empty1', action: 'trồng', phaser: true, before: '{}' });
+  s.snapshot.candidates.set('crop:ready2', { kind: 'crop', id: 'ready2', key: 'crop:ready2', action: 'thu hoạch', phaser: true, before: '{"crop":1}' });
+  s.tick();
+  assert.equal(s.pending()?.key, 'crop:ready2');
+  assert.equal(s.pending()?.action, 'thu hoạch');
+});
