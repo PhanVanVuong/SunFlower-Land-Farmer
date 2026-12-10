@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.13
+// @version      1.5.14
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -2105,7 +2105,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         document.elementFromPoint(point.x, point.y) !== point.hit) return false;
       if (type === "click" && onClick && onClick() === false) return false;
       const options = {
-        bubbles: true, cancelable: true, composed: true, view: window,
+        bubbles: true, cancelable: true, composed: true, view: typeof unsafeWindow !== "undefined" ? unsafeWindow : window,
         clientX: point.x, clientY: point.y, button: 0,
         buttons: type.endsWith("down") ? 1 : 0,
       };
@@ -2571,7 +2571,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const startY = rect.top + rect.height / 2;
     let lastX = startX, lastY = startY;
     const firePointer = (type, clientX, clientY, buttons) => {
-      const opts = { bubbles: true, cancelable: true, composed: true, view: window, clientX, clientY, buttons, button: 0 };
+      const opts = { bubbles: true, cancelable: true, composed: true, view: typeof unsafeWindow !== "undefined" ? unsafeWindow : window, clientX, clientY, buttons, button: 0 };
       handleEl.dispatchEvent(new PointerEvent(type.replace("mouse", "pointer"), { ...opts, pointerId: 1, pointerType: "mouse", isPrimary: true }));
       handleEl.dispatchEvent(new MouseEvent(type, opts));
     };
@@ -2751,7 +2751,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     let lastX = startX, lastY = startY;
     const fire = (type, clientX, clientY, buttons) => {
       const opts = {
-        bubbles: true, cancelable: true, composed: true, view: window,
+        bubbles: true, cancelable: true, composed: true, view: typeof unsafeWindow !== "undefined" ? unsafeWindow : window,
         clientX, clientY, button: 0, buttons,
         pointerId: 1, pointerType: "mouse", isPrimary: true,
       };
@@ -4422,7 +4422,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       const point = hitPoint(buttons[0]);
       if (!point) return true;
       buttons[0].dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true,
-        composed: true, view: window, clientX: point.x, clientY: point.y, button: 0 }));
+        composed: true, view: typeof unsafeWindow !== "undefined" ? unsafeWindow : window, clientX: point.x, clientY: point.y, button: 0 }));
       saving.clicked = true;
       saving.clickedAt = Date.now();
       saving.attempts = (saving.attempts || 0) + 1;
@@ -4879,7 +4879,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const point = hitPoint(el);
     if (!point) return false;
     point.hit.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true,
-      composed: true, view: window, clientX: point.x, clientY: point.y }));
+      composed: true, view: typeof unsafeWindow !== "undefined" ? unsafeWindow : window, clientX: point.x, clientY: point.y }));
     _snapTick = -1;
     return true;
   }
