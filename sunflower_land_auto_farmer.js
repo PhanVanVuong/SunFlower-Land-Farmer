@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.22
+// @version      1.5.23
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -691,6 +691,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
             <label class="salt-toggle"><input id="auto-salt-fish" type="checkbox" checked><span><b>Muối cá</b><small>Tự chọn và nhận mẻ xong</small></span></label>
             <label class="salt-toggle"><input id="auto-refined-salt" type="checkbox" checked><span><b>Refined Salt</b><small>Làm khi không có cá</small></span></label>
           </div>
+          <label class="field-card" style="margin-top:6px"><span>Số lượt Refined Salt (trống = vô hạn, 0 = dừng)</span><input id="refined-salt-amount" type="number" min="0" max="9999" step="1" placeholder="Trống = vô hạn"></label>
           <label class="feature-switch" style="margin-top:6px"><span>Bật Fermentation Rack (Lên men tự động)</span><input id="auto-fermentation" type="checkbox"></label>
           <div class="salt-plan-heading"><b>Lên men (Fermentation)</b><span>Ô 1 → 4</span></div>
           <div id="ferm-plan" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0">
@@ -1077,8 +1078,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       if ([...input.options].some(option => option.value === value)) input.value = value;
     } else if (/^(axe|pickaxe|salt-rake)-buy-amount$/.test(input.id) && String(value).trim().toLowerCase() === "max") {
       input.value = "max";
-    } else if (/^(firepit|kitchen|bakery|deli|smoothie|fishmarket|crafting|ferm)-amount-\d$/.test(input.id)) {
-      const cap = (input.id.startsWith("crafting-") || input.id.startsWith("ferm-")) ? 9999 : 1000;
+    } else if (/^(firepit|kitchen|bakery|deli|smoothie|fishmarket|crafting|ferm)-amount-\d$/.test(input.id) || input.id === "refined-salt-amount") {
+      const cap = (input.id.startsWith("crafting-") || input.id.startsWith("ferm-") || input.id === "refined-salt-amount") ? 9999 : 1000;
       input.value = typeof value === "string" && value.trim() && Number.isFinite(Number(value))
         ? String(Math.min(cap, Math.max(0, Math.floor(Number(value))))) : "";
     } else if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) {
@@ -1121,7 +1122,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         controls[input.id] = input.value.trim();
         continue;
       }
-      if (/^(firepit|kitchen|bakery|deli|smoothie|fishmarket|crafting|ferm)-amount-\d$/.test(input.id)) {
+      if (/^(firepit|kitchen|bakery|deli|smoothie|fishmarket|crafting|ferm)-amount-\d$/.test(input.id) || input.id === "refined-salt-amount") {
         controls[input.id] = input.value.trim();
         continue;
       }
@@ -4997,7 +4998,9 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const fish = fishEnabled && typeof selectedSaltFish === "function" ? selectedSaltFish(game) : null;
     if (agingJobs.length < agingCap && fish && Number(game.inventory?.Salt || 0) >= 1 * (ager ? ager + 1 : 1))
       return { action: "Start", recipe: fish.fish, amount: fish.amount, rank: fish.rank, rack: "aging" };
-    if (spiceJobs.length < slots && refinedEnabled && Number(game.inventory?.Salt || 0) >= 10 * (ager ? ager + 1 : 1))
+    const refinedAmtRaw = typeof uiEl === "function" ? String(uiEl("refined-salt-amount")?.value ?? "").trim() : "";
+    const refinedQuotaOk = refinedAmtRaw === "" || (Number.isInteger(Number(refinedAmtRaw)) && Number(refinedAmtRaw) > 0);
+    if (spiceJobs.length < slots && refinedEnabled && refinedQuotaOk && Number(game.inventory?.Salt || 0) >= 10 * (ager ? ager + 1 : 1))
       return { action: "Start", recipe: "Refined Salt", rack: "spice" };
     return null;
   }
@@ -5171,6 +5174,16 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           if (amount && fish?.value === task.recipe) {
             amount.value = String(Math.max(0, Number(amount.value || 0) - 1));
             saveSettings();
+          }
+        } else if (task.action === "Start" && (task.rack || "spice") === "spice" &&
+          (task.recipe || "Refined Salt") === "Refined Salt" && !task.deliveryItem) {
+          const rAmt = uiEl("refined-salt-amount");
+          if (rAmt && String(rAmt.value ?? "").trim() !== "") {
+            const cur = Number(rAmt.value);
+            if (Number.isInteger(cur) && cur > 0) {
+              rAmt.value = String(cur - 1);
+              saveSettings();
+            }
           }
         }
         log(`${task.rack === "aging" ? "Aging cá" : "Refined Salt"}: đã xác nhận ${task.action}.`, "success");

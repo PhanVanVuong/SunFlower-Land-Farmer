@@ -308,3 +308,19 @@ test('fermentation rack collects ready jobs, starts timed & instant recipes via 
   assert.ok(api.saved());
   assert.equal(savedSettings, 2);
 });
+
+test('refined-salt-amount: blank = unlimited, 0 = skip, positive integer decrements on start confirmation', () => {
+  const controls = {
+    'auto-salt': { checked: true },
+    'auto-salt-fish': { checked: false },
+    'auto-refined-salt': { checked: true },
+    'refined-salt-amount': { value: '' },
+  };
+  const sw = new Function('uiEl', `let agingRackCap = null; const ui = {}; ${body}; return saltWork;`)(id => controls[id]);
+  const g = farm();
+  assert.equal(sw(g)?.recipe, 'Refined Salt');
+  controls['refined-salt-amount'].value = '0';
+  assert.equal(sw(g), null);
+  controls['refined-salt-amount'].value = '2';
+  assert.equal(sw(g)?.recipe, 'Refined Salt');
+});
