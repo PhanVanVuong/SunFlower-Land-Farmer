@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.11
+// @version      1.5.12
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -3284,7 +3284,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       if (!key) continue;
       const stack = [el[key]];
       let seen = 0;
-      while (stack.length && seen++ < 500) {
+      while (stack.length && seen++ < 4000) {
         const f = stack.pop();
         const hit = pick(f);
         if (hit) return hit;
@@ -3446,6 +3446,23 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (plot.fertiliser?.name === "Rapid Root" || plot.fertiliser?.name === "Sproutroot Surprise") {
       extra.push({ from: plot.fertiliser.fertilisedAt || 0, to: Number.MAX_SAFE_INTEGER, speed: 2 });
     }
+    const powerHour = game.buffs?.["Power hour"];
+    if (Number.isFinite(powerHour?.startedAt) && Number.isFinite(powerHour?.durationMS) && powerHour.durationMS > 0) {
+      extra.push({ from: powerHour.startedAt, to: powerHour.startedAt + powerHour.durationMS, speed: 2 });
+    }
+    for (const w of game.boostHistory?.["Power hour"] || []) {
+      if (w?.to > w?.from && w.from !== powerHour?.startedAt) extra.push({ from: w.from, to: w.to, speed: 2 });
+    }
+    const sunshowerAt = game.calendar?.sunshower?.startedAt;
+    const sunHist = game.boostHistory?.Sunshower || [];
+    for (const w of sunHist) {
+      if (w?.to > w?.from) extra.push({ from: w.from, to: w.to, speed: 2 });
+    }
+    if (Number.isFinite(sunshowerAt) && !sunHist.some(w => w?.from === sunshowerAt)) {
+      const d = new Date(sunshowerAt);
+      const endOfDay = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
+      if (endOfDay > sunshowerAt) extra.push({ from: sunshowerAt, to: endOfDay, speed: 2 });
+    }
     const windows = collectBoostWindows(game, {
       "Sparrow Shrine": 1.35, "Harvest Hourglass": 1.35, "Super Totem": 2, "Time Warp Totem": 2,
     }, extra);
@@ -3454,7 +3471,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   function phaserFruitStage(patch, game, now) {
     const fruit = patch?.fruit;
     if (!fruit) return "Empty";
-    if (!fruit.harvestsLeft) return "Dead";
+    if (Number(fruit.harvestsLeft || 0) <= 0) return "Dead";
     const startedAt = fruit.harvestedAt || fruit.plantedAt;
     const baseMs = fruit.baseDurationMs ?? (FRUIT_GROW_SECONDS[fruit.name] || 7200) * 1000;
     const extra = patch.fertiliser?.name === "Turbofruit Mix"
@@ -3765,7 +3782,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         const allowedCrops = seasonalCropSeeds(game.season?.season, game);
         for (const [id, plot] of Object.entries(game.crops || {})) {
           if (!Number.isFinite(plot?.x) || !Number.isFinite(plot?.y)) continue;
-          if (!phaserPlotFertile(id, game, now) || phaserPlotWeatherLocked(id, plot, game, now)) continue;
+          if (phaserPlotWeatherLocked(id, plot, game, now)) continue;
           const key = `crop:${id}`;
           if (candidates.has(key)) continue;
           requiredItem = null;
@@ -3784,6 +3801,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
               });
             }
           } else {
+            if (!phaserPlotFertile(id, game, now)) continue;
             if (!seed) {
               const ranks = uiEl("auto-next-seed").checked ? [1, 2, 3, 4] : [1];
               const details = ranks.map(rank => {
@@ -4299,8 +4317,12 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         ? { type: "seed.planted", index: String(candidate.id), item: candidate.seedItem || candidate.requiredItem, cropId: randomCropId() }
         : null);
       if (!evt) return false;
-      const dispatch = candidate.bridge?.dispatch || candidate.service?.send;
-      if (typeof dispatch !== "function") return false;
+      const dispatch = typeof candidate.bridge?.dispatch === "function"
+        ? (e => candidate.bridge.dispatch(e))
+        : typeof candidate.service?.send === "function"
+          ? (e => candidate.service.send(e))
+          : null;
+      if (!dispatch) return false;
       const toolOrItem = candidate.kind === "wood" || candidate.kind === "fruitStump"
         ? "Axe"
         : candidate.kind === "stone"

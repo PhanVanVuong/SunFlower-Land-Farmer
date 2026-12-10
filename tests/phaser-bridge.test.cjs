@@ -296,3 +296,33 @@ test("phaserPlotFertile matches plant.ts Water Well capacity (17/18 + 8 * level)
   assert.equal(phaserPlotFertile("17", basic), true);
   assert.equal(phaserPlotFertile("18", basic), false);
 });
+
+test("phaserCropReady honors Power hour and Sunshower, and click() binds service.send when bridge is null", () => {
+  const phaserCropReady = new Function(`${gameBridgeBody}; return phaserCropReady;`)();
+  const baseNow = Date.UTC(2026, 11, 10, 12, 0, 0);
+  // 60s Sunflower planted 35s ago -> not ready normally, ready with Power hour (2x -> 70s work) or Sunshower (2x)
+  const plot = { crop: { name: "Sunflower", plantedAt: baseNow - 35000 } };
+  assert.equal(phaserCropReady(plot, {}, baseNow), false);
+  assert.equal(phaserCropReady(plot, { buffs: { "Power hour": { startedAt: baseNow - 40000, durationMS: 3600000 } } }, baseNow), true);
+  assert.equal(phaserCropReady(plot, { calendar: { sunshower: { startedAt: baseNow - 40000 } } }, baseNow), true);
+
+  // click() preserves `this` on service.send when bridge is null
+  const sent = [];
+  const service = {
+    tag: "xstate-service",
+    send(evt) {
+      assert.equal(this.tag, "xstate-service");
+      sent.push(evt);
+    },
+  };
+  const clickFn = new Function(
+    "waitForDialog", "running", "log", "performance",
+    `let _snapTick = 0, lastClick = 0; ${clickBody}; return click;`
+  )(() => false, true, () => {}, { now: () => 100 });
+  assert.equal(clickFn({ phaser: true, kind: "crop", id: "1", action: "thu hoạch", key: "crop:1", bridge: null, service, event: { type: "crop.harvested", index: "1" } }), true);
+  assert.equal(clickFn({ phaser: true, kind: "fruit", id: "2", action: "thu hoạch", key: "fruit:2", bridge: null, service, event: { type: "fruit.harvested", index: "2" } }), true);
+  assert.deepEqual(sent, [
+    { type: "crop.harvested", index: "1" },
+    { type: "fruit.harvested", index: "2" },
+  ]);
+});
