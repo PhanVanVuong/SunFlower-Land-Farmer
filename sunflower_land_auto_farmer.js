@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.5
+// @version      1.5.6
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -162,7 +162,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   const PET_NAP_MS = 2 * 60 * 60 * 1000;
   const isMining = kind => kind === "wood" || kind === "stone" || kind === "fruitStump";
 
-  const enabled = { wood: true, stone: false, crop: false, fruit: true, flower: true, hen: false, pet: false, honey: true, compost: true, salt: false, saltNode: false, firepit: false, kitchen: false, bakery: false, deli: false, smoothie: false, fishmarket: false };
+  const enabled = { wood: true, stone: false, crop: false, fruit: true, flower: true, hen: false, pet: false, honey: true, compost: true, salt: false, crafting: false, saltNode: false, firepit: false, kitchen: false, bakery: false, deli: false, smoothie: false, fishmarket: false };
   let running = false, timer = 0, lastClick = 0, pending = null;
   let initialURL = location.href;
   const kinds = Object.keys(enabled);
@@ -585,6 +585,20 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           </div>
           <small>Thu mẻ đã xong, ưu tiên muối cá theo ô 1 → 4; khi không có cá được chọn thì làm Refined Salt. Không thao tác khi mẻ đang chờ.</small>
         </details>
+        <details id="crafting-settings" class="section-group panel-card" data-tab="cooking"><summary>🧰 Crafting Box · Chế tạo</summary>
+          <label class="feature-switch"><span>Bật Crafting Box (Tự thu & chế tạo)</span><input id="auto-crafting" type="checkbox"></label>
+          <div class="salt-mode-row">
+            <label class="salt-toggle"><input id="auto-crafting-collect" type="checkbox" checked><span><b>Tự thu đồ xong</b><small>Nhận ngay khi hoàn tất</small></span></label>
+            <label class="salt-toggle"><input id="auto-crafting-queue" type="checkbox" checked><span><b>Tự xếp hàng chờ</b><small>1 slot thường · 4 slot VIP</small></span></label>
+          </div>
+          <div class="salt-plan-heading"><b>Công thức ưu tiên</b><span>Ô 1 → 4</span></div>
+          <div id="crafting-plan-grid" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0">
+            ${[1,2,3,4].map(rank => `<select id="crafting-recipe-${rank}" data-food="true" aria-label="Công thức Crafting Box ${rank}" style="width:100%;min-width:0;font-size:10px"><option value="none">Món ${rank}</option></select>`).join("")}
+            ${[1,2,3,4].map(rank => `<input id="crafting-amount-${rank}" aria-label="Số lượng chế tạo ${rank}" type="number" min="0" max="9999" step="1" placeholder="SL ${rank}" style="width:100%;min-width:0;box-sizing:border-box">`).join("")}
+          </div>
+          <small>Tự nạp mọi công thức đã mở khóa trong Crafting Box. Món Instant (0s) làm ngay không tốn slot; món có giờ tự nhồi đủ slot. Không dùng nhầm đồ đang đặt hoặc đang mặc.</small>
+          <small id="crafting-status" role="status">Crafting Box: chưa chạy.</small>
+        </details>
         <details id="social-settings" class="section-group panel-card" data-tab="social" open><summary>🤝 Help farm</summary>
           <div class="social-mode-row">
             <label class="social-toggle"><input id="social-help" type="checkbox"><span><b>🤝 Giúp farm</b><small>Rác, dự án & thăm pet</small></span></label>
@@ -671,7 +685,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   kinds.splice(0, kinds.length, ...new Set([...storedOrder.filter(kind =>
     Object.prototype.hasOwnProperty.call(enabled, kind)), ...kinds]));
   const priorityContainer = uiEl("group-priorities");
-  for (const [kind, id, text] of [["hen", "auto-hen", "Gà"], ["pet", "auto-pet", "Pet House"], ["honey", "auto-honey", "Mật ong"], ["salt", "auto-salt", "Aging Shed"], ["saltNode", "auto-salt-node", "Cào muối"], ["firepit", "auto-firepit", "Fire Pit"], ["kitchen", "auto-kitchen", "Kitchen"], ["bakery", "auto-bakery", "Bakery"], ["deli", "auto-deli", "Deli"], ["smoothie", "auto-smoothie", "Smoothie Shack"], ["fishmarket", "auto-fishmarket", "Fish Market"]]) {
+  for (const [kind, id, text] of [["hen", "auto-hen", "Gà"], ["pet", "auto-pet", "Pet House"], ["honey", "auto-honey", "Mật ong"], ["salt", "auto-salt", "Aging Shed"], ["crafting", "auto-crafting", "Crafting Box"], ["saltNode", "auto-salt-node", "Cào muối"], ["firepit", "auto-firepit", "Fire Pit"], ["kitchen", "auto-kitchen", "Kitchen"], ["bakery", "auto-bakery", "Bakery"], ["deli", "auto-deli", "Deli"], ["smoothie", "auto-smoothie", "Smoothie Shack"], ["fishmarket", "auto-fishmarket", "Fish Market"]]) {
     const original = uiEl(`${id}`);
     const input = document.createElement("input");
     input.type = "checkbox";
@@ -688,7 +702,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   const flowerLabel = document.createElement("label");
   flowerLabel.innerHTML = '<input id="auto-flower" type="checkbox" data-kind="flower" checked> Hoa';
   priorityContainer.append(flowerLabel);
-  const priorityNames = { wood: "Chặt cây", stone: "Đào đá", crop: "Hoa màu", fruit: "Trái cây", flower: "Hoa", hen: "Chăm gà", pet: "Pet House", honey: "Mật ong", compost: "Ủ phân", salt: "Aging Shed", saltNode: "Cào muối", firepit: "Fire Pit", kitchen: "Kitchen", bakery: "Bakery", deli: "Deli", smoothie: "Smoothie Shack", fishmarket: "Fish Market" };
+  const priorityNames = { wood: "Chặt cây", stone: "Đào đá", crop: "Hoa màu", fruit: "Trái cây", flower: "Hoa", hen: "Chăm gà", pet: "Pet House", honey: "Mật ong", compost: "Ủ phân", salt: "Aging Shed", crafting: "Crafting Box", saltNode: "Cào muối", firepit: "Fire Pit", kitchen: "Kitchen", bakery: "Bakery", deli: "Deli", smoothie: "Smoothie Shack", fishmarket: "Fish Market" };
   let priorityOnlyEnabled = false;
   const priorityRows = new Map();
   for (const kind of kinds) {
@@ -796,9 +810,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       if ([...input.options].some(option => option.value === value)) input.value = value;
     } else if (/^(axe|pickaxe|salt-rake)-buy-amount$/.test(input.id) && String(value).trim().toLowerCase() === "max") {
       input.value = "max";
-    } else if (/^(firepit|kitchen|bakery|deli|smoothie|fishmarket)-amount-\d$/.test(input.id)) {
+    } else if (/^(firepit|kitchen|bakery|deli|smoothie|fishmarket|crafting)-amount-\d$/.test(input.id)) {
+      const cap = input.id.startsWith("crafting-") ? 9999 : 1000;
       input.value = typeof value === "string" && value.trim() && Number.isFinite(Number(value))
-        ? String(Math.min(1000, Math.max(0, Math.floor(Number(value))))) : "";
+        ? String(Math.min(cap, Math.max(0, Math.floor(Number(value))))) : "";
     } else if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) {
       const min = Number(input.min || 10), max = Number(input.max || 60000);
       input.value = String(Math.min(max, Math.max(min, Math.floor(Number(value)))));
@@ -806,7 +821,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (input.type === "checkbox" && input.dataset.kind) enabled[input.dataset.kind] = input.checked;
   }
   const prioritySection = uiEl("priority-section");
-  for (const [kind, id] of [["hen", "auto-hen"], ["pet", "auto-pet"], ["honey", "auto-honey"], ["salt", "auto-salt"], ["saltNode", "auto-salt-node"], ["firepit", "auto-firepit"], ["kitchen", "auto-kitchen"], ["bakery", "auto-bakery"], ["deli", "auto-deli"], ["smoothie", "auto-smoothie"], ["fishmarket", "auto-fishmarket"]]) {
+  for (const [kind, id] of [["hen", "auto-hen"], ["pet", "auto-pet"], ["honey", "auto-honey"], ["salt", "auto-salt"], ["crafting", "auto-crafting"], ["saltNode", "auto-salt-node"], ["firepit", "auto-firepit"], ["kitchen", "auto-kitchen"], ["bakery", "auto-bakery"], ["deli", "auto-deli"], ["smoothie", "auto-smoothie"], ["fishmarket", "auto-fishmarket"]]) {
     const control = ui.getElementById(id), mirror = priorityRows.get(kind).input;
     control.checked = mirror.checked;
     control.addEventListener("change", () => {
@@ -839,7 +854,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         controls[input.id] = input.value.trim();
         continue;
       }
-      if (/^(firepit|kitchen|bakery|deli|smoothie|fishmarket)-amount-\d$/.test(input.id)) {
+      if (/^(firepit|kitchen|bakery|deli|smoothie|fishmarket|crafting)-amount-\d$/.test(input.id)) {
         controls[input.id] = input.value.trim();
         continue;
       }
@@ -1336,7 +1351,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     fertilizerBlock.append(fertilizerLabel);
     if (fertilizerPicker?.classList.contains("item-picker")) fertilizerBlock.append(fertilizerPicker);
   }
-  for (const id of ["auto-hen", "auto-pet", "auto-honey", "auto-salt", "auto-firepit", "auto-kitchen", "auto-bakery", "auto-deli", "auto-smoothie", "auto-fishmarket"]) {
+  for (const id of ["auto-hen", "auto-pet", "auto-honey", "auto-salt", "auto-crafting", "auto-firepit", "auto-kitchen", "auto-bakery", "auto-deli", "auto-smoothie", "auto-fishmarket"]) {
     const input = ui.getElementById(id);
     const label = input?.closest("label");
     if (!label) continue;
@@ -1520,6 +1535,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       const snapshot = context?.gameService?.getSnapshot?.() ?? context?.gameService?.state;
       if (snapshot?.context?.state?.inventory) {
         syncCropSeason(snapshot.context.state);
+        syncCraftingOptions(snapshot.context.state);
         renderPowerSkills(Object.keys(snapshot.context.state.bumpkin?.skills || {}));
       }
     } catch {}
@@ -1798,6 +1814,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     seedBuyTask = null;
     henTask = null;
     saltTask = null;
+    craftingTask = null;
     saltNodeTask = null;
     giantFruitTask = null;
     honeyTask = null;
@@ -3123,7 +3140,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     "Blossom Hourglass": 4 * 3600000,
     "Sparrow Shrine": 7 * 86400000, "Toucan Shrine": 7 * 86400000,
     "Badger Shrine": 7 * 86400000, "Mole Shrine": 7 * 86400000,
-    "Moth Shrine": 7 * 86400000, "Bantam Shrine": 7 * 86400000,
+    "Moth Shrine": 7 * 86400000, "Bantam Shrine": 7 * 86400000, "Fox Shrine": 7 * 86400000,
   };
   function collectBoostWindows(game, speedMap, extra = []) {
     const windows = [...extra];
@@ -3361,6 +3378,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     syncCropSeason(game);
     selectAvailableSeed(game);
     syncSaltNodeStatus(game);
+    if (typeof syncCraftingOptions === "function") syncCraftingOptions(game);
 
     const tables = { wood: game.trees, stone: game.stones, crop: game.crops, fruit: game.fruitPatches };
     const candidates = new Map();
@@ -7040,6 +7058,259 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     return false;
   }
 
+  let craftingTask = null, nextCraftingCheck = 0, craftingOptionsSig = null;
+  const CRAFTING_RESOURCE_ACCESSORS = {
+    Tree: g => g.trees,
+    "Stone Rock": g => g.stones,
+    "Iron Rock": g => g.iron,
+    "Gold Rock": g => g.gold,
+    "Crimstone Rock": g => g.crimstone,
+    "Sunstone Rock": g => g.sunstones,
+    "Crop Plot": g => g.crops,
+    "Fruit Patch": g => g.fruitPatches,
+    "Flower Bed": g => g.flowers?.flowerBeds,
+    Beehive: g => g.beehives,
+    "Oil Reserve": g => g.oilReserves,
+    "Lava Pit": g => g.lavaPits,
+  };
+  function padCraftingIngredients(recipe) {
+    const list = Array.isArray(recipe?.ingredients) ? recipe.ingredients : [];
+    return Array.from({ length: 9 }, (_, i) => list[i] ?? null);
+  }
+  function craftingCollectibleFree(game, name) {
+    const total = Math.floor(Number(game.inventory?.[name] || 0));
+    if (total <= 0) return 0;
+    let placed = 0;
+    for (const s of [game.collectibles, game.home?.collectibles, game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles]) {
+      if (Array.isArray(s?.[name])) placed += s[name].filter(item => item?.coordinates !== undefined).length;
+    }
+    if (Array.isArray(game.buildings?.[name])) placed += game.buildings[name].filter(b => b?.coordinates !== undefined).length;
+    if (Array.isArray(game.petHouse?.pets?.[name])) placed += game.petHouse.pets[name].filter(p => p?.coordinates !== undefined).length;
+    const resAcc = CRAFTING_RESOURCE_ACCESSORS[name];
+    if (resAcc) {
+      placed += Object.values(resAcc(game) || {}).filter(r => r && r.x !== undefined && r.y !== undefined && (!r.name || r.name === name)).length;
+    }
+    return Math.max(0, total - placed);
+  }
+  function craftingWearableFree(game, name) {
+    const total = Math.floor(Number(game.wardrobe?.[name] || 0));
+    if (total <= 0) return 0;
+    let equipped = 0;
+    const sets = [game.bumpkin?.equipped, ...Object.values(game.farmHands?.bumpkins || {}).map(f => f?.equipped)].filter(Boolean);
+    for (const eq of sets) {
+      for (const item of Object.values(eq)) if (item === name) equipped++;
+    }
+    return Math.max(0, total - equipped);
+  }
+  function craftingMaxBatches(game, recipe) {
+    if (!Array.isArray(recipe?.ingredients) || !recipe.ingredients.some(Boolean)) return 0;
+    const needCol = new Map(), needWear = new Map();
+    for (const slot of recipe.ingredients.slice(0, 9)) {
+      if (!slot) continue;
+      if (slot.collectible) needCol.set(slot.collectible, (needCol.get(slot.collectible) || 0) + 1);
+      else if (slot.wearable) needWear.set(slot.wearable, (needWear.get(slot.wearable) || 0) + 1);
+      else return 0;
+    }
+    if (!needCol.size && !needWear.size) return 0;
+    let max = Infinity;
+    for (const [name, need] of needCol) max = Math.min(max, Math.floor(craftingCollectibleFree(game, name) / need));
+    for (const [name, need] of needWear) max = Math.min(max, Math.floor(craftingWearableFree(game, name) / need));
+    return Number.isFinite(max) ? Math.max(0, max) : 0;
+  }
+  function craftingOutputCount(game, recipe) {
+    return recipe?.type === "wearable"
+      ? Number(game.wardrobe?.[recipe.name] || 0)
+      : Number(game.inventory?.[recipe?.name] || 0);
+  }
+  function isCraftingBoxDisabled(game, now = Date.now()) {
+    const calTornado = game.calendar?.tornado;
+    const pick = game.weather?.tornado;
+    if (!Array.isArray(pick?.buildings) || !pick.buildings.length) return false;
+    if (calTornado && (calTornado.protected || new Date(calTornado.startedAt || 0).getTime() <= now - 86400000)) return false;
+    if (!calTornado && (!pick.startAt || pick.startAt <= now - 86400000)) return false;
+    const copies = game.buildings?.["Crafting Box"] || [];
+    const placed = copies.filter(b => b?.coordinates !== undefined);
+    const checked = placed.length ? placed : copies;
+    return checked.length > 0 && checked.every(b => pick.buildings.some(p => p.name === "Crafting Box" && p.id === b.id));
+  }
+  function craftingQueueReadyAts(queue, game) {
+    const windows = collectBoostWindows(game, { "Super Totem": 2, "Time Warp Totem": 2, "Fox Shrine": 1.35 });
+    let boxFreeAt;
+    return (queue || []).map(craft => {
+      const base = craft.baseDurationMs;
+      const startedAt = craft.startedAt ?? boxFreeAt;
+      const readyAt = base === undefined || startedAt === undefined
+        ? Number(craft.readyAt)
+        : computeReadyAt(startedAt, base, windows);
+      const occupies = base === undefined
+        ? (craft.startedAt === undefined || Number(craft.readyAt) > Number(craft.startedAt))
+        : base > 0;
+      if (occupies) boxFreeAt = readyAt;
+      return readyAt;
+    });
+  }
+  function formatCraftDuration(ms) {
+    const n = Number(ms || 0);
+    if (n <= 0) return "Instant";
+    const mins = Math.round(n / 60000);
+    return mins >= 60 ? `${+(mins / 60).toFixed(1)}h` : `${Math.max(1, mins)}m`;
+  }
+  function syncCraftingOptions(game) {
+    if (!game) return;
+    const recipesObj = game.craftingBox?.recipes || {};
+    const list = Object.values(recipesObj)
+      .filter(r => r?.name && Array.isArray(r.ingredients) && r.ingredients.some(Boolean))
+      .sort((a, b) => (Number(a.time || 0) === 0 ? 0 : 1) - (Number(b.time || 0) === 0 ? 0 : 1) || a.name.localeCompare(b.name));
+    const sig = list.map(r => `${r.name}:${craftingMaxBatches(game, r)}`).join("|");
+    if (sig === craftingOptionsSig) return;
+    craftingOptionsSig = sig;
+    for (let rank = 1; rank <= 4; rank++) {
+      const select = uiEl(`crafting-recipe-${rank}`);
+      if (!select) continue;
+      const old = select.value;
+      const opts = [new Option(`Món ${rank}`, "none"), ...list.map(r =>
+        new Option(`${r.name} (${formatCraftDuration(r.time)}) · ×${craftingMaxBatches(game, r)}`, r.name))];
+      if (old && old !== "none" && !list.some(r => r.name === old)) opts.push(new Option(`${old} (chưa mở khóa)`, old));
+      select.replaceChildren(...opts);
+      select.value = old && [...select.options].some(o => o.value === old) ? old : "none";
+    }
+  }
+  function craftingWork(game, now = Date.now()) {
+    const placed = (game.buildings?.["Crafting Box"] || []).some(b => b?.coordinates !== undefined && Number(b.readyAt || 0) <= now);
+    if (!placed || isCraftingBoxDisabled(game, now)) return null;
+    const queue = game.craftingBox?.queue || [];
+    const readyAts = craftingQueueReadyAts(queue, game);
+    const collectOn = typeof ui === "undefined" || uiEl("auto-crafting-collect")?.checked !== false;
+    if (collectOn && readyAts.some(t => Number.isFinite(t) && t <= now)) {
+      const readyIds = queue.filter((_, i) => readyAts[i] <= now).map(q => q.id);
+      return { action: "collect", readyIds, beforeQueueLen: queue.length };
+    }
+    const queueOn = typeof ui === "undefined" || uiEl("auto-crafting-queue")?.checked !== false;
+    if (!queueOn || game.craftingBox?.status === "pending") return null;
+    const cap = cookingCapacity(game, now);
+    for (let rank = 1; rank <= 4; rank++) {
+      const name = uiEl(`crafting-recipe-${rank}`)?.value;
+      const qty = Number(uiEl(`crafting-amount-${rank}`)?.value || 0);
+      if (!name || name === "none" || !Number.isInteger(qty) || qty <= 0) continue;
+      const recipe = game.craftingBox?.recipes?.[name];
+      if (!recipe || craftingMaxBatches(game, recipe) < 1) continue;
+      const isInstant = Number(recipe.time || 0) === 0;
+      if (!isInstant && queue.length >= cap) continue;
+      return { action: "start", rank, recipeName: recipe.name, recipe, isInstant };
+    }
+    return null;
+  }
+  function tickCraftingBox(startGame = null, sharedNodes = null) {
+    const label = uiEl("crafting-status");
+    if (!craftingTask && (!startGame || !enabled.crafting || Date.now() < nextCraftingCheck ||
+      activeKind || pending || preparedTarget || itemSelection || saving || power || woodRow)) return false;
+    const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
+    const service = context?.gameService;
+    const snapshot = service?.getSnapshot?.() ?? service?.state;
+    const c = snapshot?.context, game = c?.state;
+    if (!c || !game) return !!craftingTask;
+    syncCraftingOptions(game);
+    const now = Date.now();
+    const queue = game.craftingBox?.queue || [];
+    const readyAts = craftingQueueReadyAts(queue, game);
+    const cap = cookingCapacity(game, now);
+    const nextReadyAt = readyAts.filter(t => Number.isFinite(t) && t > now).sort((a, b) => a - b)[0];
+    const dispatch = (typeof gameBridge === "function" && gameBridge(nodes)?.dispatch) || service?.send;
+
+    const sendNext = work => {
+      if (typeof dispatch !== "function") return false;
+      if (work.action === "collect") {
+        craftingTask = { action: "collect", readyIds: work.readyIds, beforeQueueLen: work.beforeQueueLen,
+          at: Date.now(), farmId: c.farmId, url: location.href };
+        if (label) label.textContent = `Đang thu ${work.readyIds.length} món đã chế tạo xong...`;
+        dispatch({ type: "crafting.collected" });
+      } else {
+        const queueItemId = randomCropId();
+        craftingTask = {
+          action: "start", rank: work.rank, recipeName: work.recipeName, recipe: work.recipe,
+          isInstant: work.isInstant, queueItemId, beforeOutput: craftingOutputCount(game, work.recipe),
+          at: Date.now(), farmId: c.farmId, url: location.href,
+        };
+        if (label) label.textContent = `Đang chế tạo ${work.recipeName} (Ô ${work.rank})...`;
+        dispatch({ type: "crafting.started", ingredients: padCraftingIngredients(work.recipe), queueItemId });
+      }
+      if (typeof _snapTick === "number") _snapTick = -1;
+      return true;
+    };
+
+    if (craftingTask) {
+      const task = craftingTask;
+      if (Date.now() - task.at > 15000) {
+        craftingTask = null;
+        stop(`Crafting Box: chưa xác nhận bước ${task.action}; đã dừng để tránh chế tạo lặp.`);
+        return true;
+      }
+      if (c.visitorId !== undefined || c.farmId !== task.farmId || location.href !== task.url) {
+        craftingTask = null;
+        stop("Crafting Box: farm đã thay đổi; dừng thao tác.");
+        return true;
+      }
+      const confirmed = task.action === "collect"
+        ? queue.length < task.beforeQueueLen || !task.readyIds.some(id => queue.some(q => q.id === id))
+        : task.isInstant
+          ? craftingOutputCount(game, task.recipe) > task.beforeOutput
+          : queue.some(q => q.id === task.queueItemId) || craftingOutputCount(game, task.recipe) > task.beforeOutput;
+      if (!confirmed) return true;
+      if (task.action === "start") {
+        const sel = uiEl(`crafting-recipe-${task.rank}`);
+        const amt = uiEl(`crafting-amount-${task.rank}`);
+        const cur = Number(amt?.value || 0);
+        if (sel?.value === task.recipeName && amt && Number.isFinite(cur) && cur > 0) {
+          amt.value = String(Math.max(0, cur - 1));
+          saveSettings();
+        }
+        log(`Crafting Box: đã chế tạo ${task.recipeName} (Ô ${task.rank}).`, "success");
+      } else {
+        log(`Crafting Box: đã thu ${task.readyIds.length} thành phẩm.`, "success");
+      }
+      craftingTask = null;
+      syncCraftingOptions(game);
+      if (enabled.crafting && c.visitorId === undefined && snapshot.matches?.("playing") && !danger()) {
+        const more = craftingWork(game, Date.now());
+        if (more && sendNext(more)) return true;
+      }
+      if (c.actions?.length && !saving) saving = { started: Date.now(), clicked: false };
+      const freshReady = craftingQueueReadyAts(game.craftingBox?.queue || [], game).filter(t => Number.isFinite(t) && t > Date.now()).sort((a, b) => a - b)[0];
+      nextCraftingCheck = freshReady ? Math.min(freshReady + 500, Date.now() + 20000) : Date.now() + 5000;
+      if (label) {
+        const qLen = (game.craftingBox?.queue || []).length;
+        label.textContent = freshReady
+          ? `Hàng chờ: ${qLen}/${cap} slot · mốc chín tiếp: ${new Date(freshReady).toLocaleTimeString("vi-VN")}.`
+          : `Đã hoàn tất đợt chế tạo · Hàng chờ: ${qLen}/${cap} slot.`;
+      }
+      return true;
+    }
+
+    if (c.visitorId !== undefined || !snapshot.matches?.("playing") || danger()) return false;
+    const placed = (game.buildings?.["Crafting Box"] || []).some(b => b?.coordinates !== undefined && Number(b.readyAt || 0) <= now);
+    if (!placed) {
+      if (label) label.textContent = "Chưa có Crafting Box đã đặt trên đảo.";
+      nextCraftingCheck = now + 15000;
+      return false;
+    }
+    if (isCraftingBoxDisabled(game, now)) {
+      if (label) label.textContent = "Crafting Box đang bị khóa bởi bão Tornado.";
+      nextCraftingCheck = now + 15000;
+      return false;
+    }
+    const work = craftingWork(game, now);
+    if (!work) {
+      if (label) {
+        label.textContent = nextReadyAt
+          ? `Hàng chờ: ${queue.length}/${cap} slot · mốc chín: ${new Date(nextReadyAt).toLocaleTimeString("vi-VN")}.`
+          : "Chọn công thức & nhập số lượng ở Ô 1 → 4 (hoặc chờ đủ nguyên liệu rảnh).";
+      }
+      nextCraftingCheck = nextReadyAt ? Math.min(nextReadyAt + 500, now + 20000) : now + 5000;
+      return false;
+    }
+    return sendNext(work);
+  }
+
   function tick() {
     if (!running) return;
     _tickId++;
@@ -7051,7 +7322,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         const capSnap = errorDialogSnapshot();
         const pauseTaskTimers = () => {
           const now = Date.now();
-          for (const t of [cookingTask, flowerPlantTask, petTask, saltTask, giantFruitTask, axeRestockTask, seedBuyTask, henTask, henTask?.mix, henTask?.pending, henTask?.selecting, compostTask, honeyTask]) {
+          for (const t of [cookingTask, flowerPlantTask, petTask, saltTask, craftingTask, giantFruitTask, axeRestockTask, seedBuyTask, henTask, henTask?.mix, henTask?.pending, henTask?.selecting, compostTask, honeyTask]) {
             if (t) t.at = now;
           }
           if (power) power.started = now;
@@ -7066,6 +7337,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       if (petTask && tickPet(null, getTickNodes())) { nextDelay = 500; return; }
       if (tickSocial(getTickNodes())) { nextDelay = 600; return; }
       if (saltTask && tickSalt(null, getTickNodes())) { nextDelay = 500; return; }
+      if (typeof craftingTask !== "undefined" && craftingTask && tickCraftingBox(null, getTickNodes())) { nextDelay = 500; return; }
       if (giantFruitTask && tickGiantFruit(null, getTickNodes())) { nextDelay = 500; return; }
       if (axeRestockTask && tickAxeRestock(null, getTickNodes())) { nextDelay = 500; return; }
       if (seedBuyTask && tickSeedBuy(null, null, getTickNodes())) { nextDelay = 500; return; }
@@ -7242,6 +7514,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           }
           if (kind === "salt") {
             if (tickSalt(game, tickNodes)) { nextDelay = 500; return; }
+            continue;
+          }
+          if (kind === "crafting") {
+            if (tickCraftingBox(game, tickNodes)) { nextDelay = 500; return; }
             continue;
           }
           if (kind === "saltNode") {
