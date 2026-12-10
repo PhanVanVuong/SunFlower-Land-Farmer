@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.14
+// @version      1.5.15
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -342,14 +342,22 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       .delivery-npc-head button{min-height:20px;padding:1px 6px;font-size:9px}
       .delivery-npc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
       .delivery-npc-grid label{margin:0;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:#0d1916;font-size:10px;min-height:24px;text-transform:capitalize}
-      .delivery-orders-list{display:flex;flex-direction:column;gap:4px;max-height:190px;overflow:auto;scrollbar-width:thin;margin-top:6px;padding-right:2px}
-      .delivery-order-row{border:1px solid var(--line);border-radius:7px;background:#0f1d1a;padding:6px 8px;font-size:10px;line-height:1.35}
-      .delivery-order-top{display:flex;align-items:center;justify-content:space-between;gap:6px;font-weight:600}
-      .delivery-order-npc{text-transform:capitalize;color:#eef5e9}
-      .delivery-badge{font-size:9px;padding:1px 5px;border-radius:4px;white-space:nowrap;font-weight:700}
+      .delivery-filter-bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:6px}
+      .delivery-filter-bar button{min-height:22px;padding:2px 3px;font-size:9px;border-radius:6px;background:#0d1916;color:var(--muted);border:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .delivery-filter-bar button.active{background:#233d24;color:#eef5e9;border-color:#5b8a4e;font-weight:700}
+      .delivery-orders-list{display:flex;flex-direction:column;gap:4px;max-height:210px;overflow:auto;scrollbar-width:thin;margin-top:5px;padding-right:2px}
+      .delivery-order-row{border:1px solid var(--line);border-radius:7px;background:#0f1d1a;padding:5px 7px;font-size:10px;line-height:1.3}
+      .delivery-order-top{display:flex;align-items:center;justify-content:space-between;gap:5px;font-weight:600}
+      .delivery-order-left{display:flex;align-items:center;gap:5px;min-width:0}
+      .delivery-order-npc{text-transform:capitalize;color:#eef5e9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .delivery-profit{font-size:9px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;padding:1px 4px;border-radius:4px}
+      .delivery-profit.pos{background:#1b3320;color:#9de87b}.delivery-profit.neg{background:#38201e;color:#f59e8b}.delivery-profit.ticket{background:#2f2a19;color:#f3d27a}
+      .delivery-badge{font-size:9px;padding:1px 5px;border-radius:4px;white-space:nowrap;font-weight:700;max-width:135px;overflow:hidden;text-overflow:ellipsis}
       .delivery-badge.ready{background:#233d24;color:#b4e181}.delivery-badge.done{background:#1c2d38;color:#7dd3fc}.delivery-badge.skip{background:#342624;color:#f5b7a5}
-      .delivery-order-items{color:var(--muted);margin-top:2px;word-break:break-word}
-      .delivery-order-econ{color:#a8c59b;font-size:9px;margin-top:2px;font-variant-numeric:tabular-nums}
+      .delivery-order-items{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px}
+      .delivery-item-chip{display:inline-flex;align-items:center;gap:3px;padding:1px 5px;border-radius:5px;background:#13241f;border:1px solid #263d34;color:#d6e4d5;font-size:9px;font-variant-numeric:tabular-nums}
+      .delivery-item-chip.short{background:#311e1d;border-color:#5a3330;color:#f5b7a5}
+      .delivery-item-chip img{width:13px;height:13px;object-fit:contain;image-rendering:pixelated;flex:none}
       .delivery-price-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:6px 0;padding:5px 7px;border:1px solid var(--line);border-radius:7px;background:#0d1916;font-size:10px;color:var(--muted)}
       .delivery-price-bar button{flex:none;min-height:24px;padding:2px 7px;font-size:10px}
       #delivery-blacklist{width:100%;min-height:46px;resize:vertical;border:1px solid #40554a;border-radius:7px;background:#0f1d1a;color:var(--text);padding:6px 8px;margin-top:4px;font:inherit;outline:none}
@@ -636,6 +644,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
             <label class="salt-toggle"><input id="delivery-sfl" type="checkbox"><span><b>FLOWER</b><small>Đơn SFL</small></span></label>
           </div>
           <label class="feature-switch"><span>Chỉ giao khi Cost &lt; Reward (P2P -10%)</span><input id="delivery-profit-only" type="checkbox" checked></label>
+          <label class="feature-switch"><span>Tự nấu ăn / ướp cá cho đơn lãi thiếu món</span><input id="delivery-auto-cook" type="checkbox"></label>
+          <label class="feature-switch"><span>Tự bỏ qua đơn lỗ / bị chặn (đủ 24h)</span><input id="delivery-auto-skip" type="checkbox"></label>
           <div class="fields">
             <label>1 FLOWER = Coins<input id="delivery-coins-per-flower" type="number" min="1" max="1000000" step="1" value="1219"></label>
             <label>Tối đa 🌸/Vé (0=thả)<input id="delivery-max-ticket-cost" type="number" min="0" max="100" step="0.05" value="0.5"></label>
@@ -651,6 +661,12 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
             <div id="delivery-npc-groups"></div>
           </details>
           <small id="delivery-status" role="status">Delivery: đang tắt.</small>
+          <div id="delivery-filter-bar" class="delivery-filter-bar">
+            <button type="button" data-filter="all" class="active">Tất cả</button>
+            <button type="button" data-filter="ready">Sẵn sàng</button>
+            <button type="button" data-filter="done">Đã giao</button>
+            <button type="button" data-filter="skip">Bị chặn</button>
+          </div>
           <div id="delivery-orders-list" class="delivery-orders-list"></div>
         </details>
         <details id="social-settings" class="section-group panel-card" data-tab="social" open><summary>🤝 Help farm</summary>
@@ -903,6 +919,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   const DELIVERY_COIN_NPCS = ["peggy", "blacksmith", "betty", "corale", "tango", "old salty", "victoria"];
   const DELIVERY_SFL_NPCS = ["grimbly", "grimtooth", "grubnuk", "gambit", "gordo", "guria"];
   const DELIVERY_ALL_NPCS = [...DELIVERY_TICKET_NPCS, ...DELIVERY_COIN_NPCS, ...DELIVERY_SFL_NPCS];
+  let deliveryFilter = "all";
   const deliveryDisabledNpcs = new Set(Array.isArray(savedSettings.deliveryDisabledNpcs)
     ? savedSettings.deliveryDisabledNpcs.map(name => String(name).toLowerCase()) : []);
   const settingName = input => input.type === "checkbox" && input.dataset.kind ? `kind:${input.dataset.kind}` : input.id;
@@ -1636,10 +1653,18 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     updateCount();
   }
   renderDeliveryNpcControls();
-  for (const id of ["auto-delivery", "delivery-tickets", "delivery-coins", "delivery-sfl", "delivery-profit-only", "delivery-coins-per-flower", "delivery-max-ticket-cost", "delivery-allow-sfl-cost", "delivery-max-coins", "delivery-blacklist"]) {
+  for (const id of ["auto-delivery", "delivery-tickets", "delivery-coins", "delivery-sfl", "delivery-profit-only", "delivery-auto-cook", "delivery-auto-skip", "delivery-coins-per-flower", "delivery-max-ticket-cost", "delivery-allow-sfl-cost", "delivery-max-coins", "delivery-blacklist"]) {
     uiEl(id)?.addEventListener("input", () => { deliveryRenderSig = ""; nextDeliveryCheck = 0; });
     uiEl(id)?.addEventListener("change", () => { deliveryRenderSig = ""; nextDeliveryCheck = 0; });
   }
+  uiEl("delivery-filter-bar")?.addEventListener("click", e => {
+    const btn = e.target.closest("button[data-filter]");
+    if (!btn) return;
+    deliveryFilter = btn.dataset.filter || "all";
+    for (const b of uiEl("delivery-filter-bar").querySelectorAll("button[data-filter]"))
+      b.classList.toggle("active", b === btn);
+    deliveryRenderSig = "";
+  });
   uiEl("delivery-price-refresh")?.addEventListener("click", () => {
     if (typeof refreshDeliveryPrices === "function") refreshDeliveryPrices(true);
   });
@@ -4647,6 +4672,17 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const ager = Math.max(0, Math.min(3, Math.floor(Number(game.bumpkin?.skills?.Ager || 0))));
     const fishEnabled = typeof ui === "undefined" || uiEl("auto-salt-fish")?.checked;
     const refinedEnabled = typeof ui === "undefined" || uiEl("auto-refined-salt")?.checked !== false;
+    const isDeliverySalt = typeof deliverySaltRequest !== "undefined" && Boolean(deliverySaltRequest);
+    if (isDeliverySalt) {
+      const req = deliverySaltRequest;
+      const mult = ager ? ager + 1 : 1;
+      if (req.rack === "aging" && agingJobs.length < agingCap &&
+        Number(game.inventory?.[req.recipe] || 0) >= mult && Number(game.inventory?.Salt || 0) >= 1 * mult)
+        return { action: "Start", recipe: req.recipe, amount: 1, rank: null, rack: "aging", deliveryItem: req.item };
+      if (req.rack === "spice" && spiceJobs.length < slots && Number(game.inventory?.Salt || 0) >= 10 * mult)
+        return { action: "Start", recipe: req.recipe, rack: "spice", deliveryItem: req.item };
+      return null;
+    }
     const fish = fishEnabled && typeof selectedSaltFish === "function" ? selectedSaltFish(game) : null;
     if (agingJobs.length < agingCap && fish && Number(game.inventory?.Salt || 0) >= 1 * (ager ? ager + 1 : 1))
       return { action: "Start", recipe: fish.fish, amount: fish.amount, rank: fish.rank, rack: "aging" };
@@ -4655,8 +4691,9 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     return null;
   }
   function tickSalt(startGame = null, sharedNodes = null) {
+    const isDeliverySalt = typeof deliverySaltRequest !== "undefined" && Boolean(deliverySaltRequest);
     if (!saltTask) {
-      if (!startGame || !uiEl("auto-salt").checked || Date.now() < nextSaltCheck ||
+      if (!startGame || (!uiEl("auto-salt").checked && !isDeliverySalt) || Date.now() < nextSaltCheck ||
         activeKind || pending || preparedTarget || itemSelection || saving || power || henTask ||
         compostTask || honeyTask || seedBuyTask || axeRestockTask) return false;
       const work = saltWork(startGame);
@@ -4681,6 +4718,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           const close = powerCloseButton(dialog) || ([...new Set(icons)].length === 1 ? icons[0] : null);
           if (close) compostClick(close);
         }
+        if (task.deliveryItem && typeof deliveryCookBlocked !== "undefined") deliveryCookBlocked.set(task.deliveryItem, Date.now() + 60000);
+        if (typeof deliverySaltRequest !== "undefined" && deliverySaltRequest) deliverySaltRequest = null;
         saltTask = null;
         nextSaltCheck = Date.now() + 30000;
         return false;
@@ -4713,6 +4752,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       if (!dialog) {
         if (state.context.actions?.length && !saving) saving = { started: Date.now(), clicked: false };
         const defer = task.deferUntil;
+        if (typeof deliverySaltRequest !== "undefined" && deliverySaltRequest) deliverySaltRequest = null;
         saltTask = null; nextSaltCheck = defer || (Date.now() + 3000); return true;
       }
       if (dialog !== task.dialog || task.closeSent) return true;
@@ -6061,8 +6101,9 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   }
   function tickCooking(startGame = null, kind = null, sharedNodes = null) {
     const isPetCook = petCookRequest?.kind === kind;
+    const isDeliveryCook = typeof deliveryCookRequest !== "undefined" && deliveryCookRequest?.kind === kind;
     // Avoid a full React traversal for disabled, throttled, or blocked kitchens.
-    if (!cookingTask && (!startGame || !COOKING_BUILDINGS[kind] || (!enabled[kind] && !isPetCook) ||
+    if (!cookingTask && (!startGame || !COOKING_BUILDINGS[kind] || (!enabled[kind] && !isPetCook && !isDeliveryCook) ||
       Date.now() < (cookingNextCheck.get(kind) || 0) || activeKind || pending || preparedTarget ||
       itemSelection || saving || power || woodRow)) return false;
     const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
@@ -6072,8 +6113,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (!cookingTask) {
       if (c.visitorId !== undefined || !snapshot.matches("playing") || danger()) return false;
       const label = ui.getElementById(`${kind}-status`);
-      const userSlots = cookingSlots(kind);
-      const slots = userSlots.length ? userSlots : (isPetCook ? [{ rank: 0, food: petCookRequest.food, qty: 1, amountEl: null }] : []);
+      const userSlots = enabled[kind] ? cookingSlots(kind) : [];
+      const slots = userSlots.length ? userSlots
+        : (isPetCook ? [{ rank: 0, food: petCookRequest.food, qty: 1, amountEl: null }]
+          : isDeliveryCook ? [{ rank: 0, food: deliveryCookRequest.food, qty: 1, amountEl: null }] : []);
       if (!slots.length) {
         label.textContent = "Chọn món và nhập số lượt nấu (1–1000) ở ô 1 → 4."; return false;
       }
@@ -6195,6 +6238,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           if (task.message) petCookBlocked.set(plan.food, Date.now() + 60000);
           petCookRequest = null;
         }
+        if (plan.slotRank === 0 && typeof deliveryCookRequest !== "undefined" && deliveryCookRequest?.kind === task.kind) {
+          if (task.message && typeof deliveryCookBlocked !== "undefined") deliveryCookBlocked.set(deliveryCookRequest.item || plan.food, Date.now() + 60000);
+          deliveryCookRequest = null;
+        }
         cookingTask = null;
         return true;
       }
@@ -6210,12 +6257,14 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const activeSlotFood = plan.slotRank ? ui.getElementById(`${task.kind}-food-${plan.slotRank}`)?.value : null;
     const activeSlotAmt = plan.slotRank ? Number(ui.getElementById(`${task.kind}-amount-${plan.slotRank}`)?.value || 0) : 0;
     const keepPetCook = plan.slotRank === 0 && petCookRequest?.kind === task.kind && enabled.pet && uiEl("pet-auto-cook")?.checked;
-    if (!keepPetCook && (!enabled[task.kind] || plan.food !== activeSlotFood || activeSlotAmt <= 0)) { advance("close"); return true; }
+    const keepDeliveryCook = plan.slotRank === 0 && typeof deliveryCookRequest !== "undefined" && deliveryCookRequest?.kind === task.kind && enabled.delivery && uiEl("delivery-auto-cook")?.checked;
+    if (!keepPetCook && !keepDeliveryCook && (!enabled[task.kind] || plan.food !== activeSlotFood || activeSlotAmt <= 0)) { advance("close"); return true; }
     if (task.stage === "open") {
       if (!dialog && cookingQueueFull(game, building, nodes, Date.now(), task.kind)) {
         label.textContent = `${name} đã đầy hàng chờ; chưa mở bếp.`;
         cookingNextCheck.set(task.kind, Date.now() + 30000);
         if (plan.slotRank === 0 && petCookRequest?.kind === task.kind) petCookRequest = null;
+        if (plan.slotRank === 0 && typeof deliveryCookRequest !== "undefined" && deliveryCookRequest?.kind === task.kind) deliveryCookRequest = null;
         cookingTask = null;
         return false;
       }
@@ -6231,6 +6280,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         if (plan.slotRank === 0 && petCookRequest?.kind === task.kind) {
           petCookBlocked.set(checkFood, Date.now() + 60000);
           petCookRequest = null;
+        }
+        if (plan.slotRank === 0 && typeof deliveryCookRequest !== "undefined" && deliveryCookRequest?.kind === task.kind) {
+          if (typeof deliveryCookBlocked !== "undefined") deliveryCookBlocked.set(deliveryCookRequest.item || checkFood, Date.now() + 60000);
+          deliveryCookRequest = null;
         }
         cookingTask = null;
         return false;
@@ -7417,9 +7470,101 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     });
   }
   updateDeliveryPriceMeta();
-  function deliveryOrderEconomics(order, prices, coinsPerFlower) {
+  let deliveryCookRequest = null, deliverySaltRequest = null;
+  const deliveryCookBlocked = new Map();
+  const DELIVERY_CAT_ORDER = { sfl: 0, coins: 1, ticket: 2 };
+  const DELIVERY_SKILL_RANKS = {
+    "Betty's Friend": [0.3, 0.45, 0.6],
+    "Victoria's Secretary": [0.5, 0.75, 1.0],
+    "Forge-Ward Profits": [0.2, 0.3, 0.4],
+    "Fruity Profit": [0.5, 0.75, 1.0],
+    "Fishy Fortune": [1, 1.25, 1.5],
+    "Nom Nom": [0.1, 0.3, 0.5],
+  };
+  const DELIVERY_FRUITS = new Set(["Tomato", "Lemon", "Blueberry", "Orange", "Apple", "Banana", "Celestine", "Lunara", "Duskberry"]);
+  const DELIVERY_CAKES = new Set(["Sunflower Cake", "Potato Cake", "Pumpkin Cake", "Carrot Cake", "Cabbage Cake", "Beetroot Cake", "Cauliflower Cake", "Parsnip Cake", "Eggplant Cake", "Radish Cake", "Wheat Cake", "Orange Cake", "Honey Cake", "Lemon Cheesecake", "Truffle Cake"]);
+  const DELIVERY_FACTION_CROWNS = { bumpkins: "Bumpkin Crown", goblins: "Goblin Crown", nightshades: "Nightshade Crown", sunflorians: "Sunflorian Crown" };
+  const DELIVERY_COOK_RECIPES = {"Furikake Sprinkle":["firepit",{"Fish Flake":1,"Seaweed":1}],"Mashed Potato":["firepit",{"Potato":8}],"Pumpkin Soup":["firepit",{"Pumpkin":10}],"Reindeer Carrot":["firepit",{"Carrot":5}],"Mushroom Soup":["firepit",{"Wild Mushroom":5}],"Popcorn":["firepit",{"Sunflower":100,"Corn":5}],"Bumpkin Broth":["firepit",{"Carrot":10,"Cabbage":5}],"Cabbers n Mash":["firepit",{"Mashed Potato":10,"Cabbage":20}],"Boiled Eggs":["firepit",{"Egg":10}],"Kale Stew":["firepit",{"Kale":10}],"Kale Omelette":["firepit",{"Egg":40,"Kale":5}],"Gumbo":["firepit",{"Potato":50,"Pumpkin":30,"Carrot":20,"Red Snapper":3}],"Rapid Roast":["firepit",{"Magic Mushroom":1,"Pumpkin":40}],"Saltbite":["firepit",{"Saltwort":10}],"Crystal Cookie":["firepit",{"Crystal Leaf":10}],"Fried Tofu":["firepit",{"Soybean":15,"Sunflower":200}],"Rice Bun":["firepit",{"Rice":2,"Wheat":50}],"Antipasto":["firepit",{"Olive":2,"Grape":2}],"Pizza Margherita":["firepit",{"Tomato":30,"Cheese":5,"Wheat":20}],"Rhubarb Tart":["firepit",{"Rhubarb":3}],"Ember-Roasted Truffle Potatoes":["firepit",{"Truffle":1,"Potato":30}],"Surimi Rice Bowl":["kitchen",{"Fish Stick":1,"Rice":1,"Onion":1}],"Creamy Crab Bite":["kitchen",{"Crab Stick":1,"Cheese":3}],"Crimstone Infused Fish Oil":["kitchen",{"Fish Oil":1,"Crimstone":1}],"Sunflower Crunch":["kitchen",{"Sunflower":300}],"Mushroom Jacket Potatoes":["kitchen",{"Wild Mushroom":10,"Potato":5}],"Fruit Salad":["kitchen",{"Apple":1,"Orange":1,"Blueberry":1}],"Pancakes":["kitchen",{"Wheat":10,"Egg":10,"Honey":6}],"Roast Veggies":["kitchen",{"Cauliflower":15,"Carrot":10}],"Cauliflower Burger":["kitchen",{"Cauliflower":15,"Wheat":5}],"Club Sandwich":["kitchen",{"Sunflower":100,"Carrot":25,"Wheat":5}],"Bumpkin Salad":["kitchen",{"Beetroot":20,"Parsnip":10}],"Bumpkin ganoush":["kitchen",{"Eggplant":30,"Potato":50,"Parsnip":10}],"Goblin's Treat":["kitchen",{"Pumpkin":10,"Radish":20,"Cabbage":10}],"Chowder":["kitchen",{"Beetroot":10,"Wheat":10,"Parsnip":5,"Anchovy":3}],"Bumpkin Roast":["kitchen",{"Mashed Potato":20,"Roast Veggies":5}],"Goblin Brunch":["kitchen",{"Boiled Eggs":5,"Goblin's Treat":1}],"Beetroot Blaze":["kitchen",{"Magic Mushroom":2,"Beetroot":50}],"Steamed Red Rice":["kitchen",{"Rice":3,"Beetroot":50}],"Tofu Scramble":["kitchen",{"Soybean":20,"Egg":20,"Cauliflower":10}],"Fried Calamari":["kitchen",{"Sunflower":200,"Wheat":15,"Squid":1}],"Fish Burger":["kitchen",{"Beetroot":10,"Wheat":10,"Horse Mackerel":1}],"Fish Omelette":["kitchen",{"Egg":40,"Surgeonfish":1,"Butterflyfish":2}],"Ocean's Olive":["kitchen",{"Olive Flounder":1,"Olive":2}],"Seafood Basket":["kitchen",{"Blowfish":2,"Napoleanfish":2,"Sunfish":2}],"Fish n Chips":["kitchen",{"Fancy Fries":1,"Halibut":1}],"Sushi Roll":["kitchen",{"Angelfish":1,"Seaweed":1,"Rice":2}],"Caprese Salad":["kitchen",{"Cheese":1,"Tomato":25,"Kale":20}],"Spaghetti al Limone":["kitchen",{"Wheat":10,"Lemon":15,"Cheese":3}],"Creamy Truffle Risotto":["kitchen",{"Truffle":8,"Rice":3,"Wild Mushroom":5}],"Apple Pie":["bakery",{"Apple":5,"Wheat":10,"Egg":20}],"Orange Cake":["bakery",{"Orange":5,"Egg":30,"Wheat":10}],"Kale & Mushroom Pie":["bakery",{"Wild Mushroom":10,"Kale":5,"Wheat":5}],"Sunflower Cake":["bakery",{"Sunflower":1000,"Wheat":10,"Egg":30}],"Honey Cake":["bakery",{"Honey":10,"Wheat":10,"Egg":20}],"Potato Cake":["bakery",{"Potato":500,"Wheat":10,"Egg":30}],"Pumpkin Cake":["bakery",{"Pumpkin":130,"Wheat":10,"Egg":30}],"Cornbread":["bakery",{"Corn":15,"Wheat":5,"Egg":10}],"Carrot Cake":["bakery",{"Carrot":120,"Wheat":10,"Egg":30}],"Cabbage Cake":["bakery",{"Cabbage":90,"Wheat":10,"Egg":30}],"Beetroot Cake":["bakery",{"Beetroot":100,"Wheat":10,"Egg":30}],"Cauliflower Cake":["bakery",{"Cauliflower":60,"Wheat":10,"Egg":30}],"Parsnip Cake":["bakery",{"Parsnip":45,"Wheat":10,"Egg":30}],"Eggplant Cake":["bakery",{"Eggplant":30,"Wheat":10,"Egg":30}],"Radish Cake":["bakery",{"Radish":25,"Wheat":10,"Egg":30}],"Wheat Cake":["bakery",{"Wheat":35,"Egg":30}],"Lemon Cheesecake":["bakery",{"Lemon":20,"Cheese":5,"Egg":40}],"Truffle Cake":["bakery",{"Truffle":15,"Wheat":30,"Egg":30,"Honey":5}],"Blueberry Jam":["deli",{"Blueberry":5}],"Fermented Carrots":["deli",{"Carrot":20}],"Sauerkraut":["deli",{"Cabbage":20}],"Fancy Fries":["deli",{"Sunflower":500,"Potato":500}],"Fermented Fish":["deli",{"Tuna":6}],"Shroom Syrup":["deli",{"Magic Mushroom":3,"Honey":20}],"Cheese":["deli",{"Milk":3}],"Blue Cheese":["deli",{"Cheese":2,"Blueberry":10}],"Honey Cheddar":["deli",{"Cheese":3,"Honey":5}],"Purple Smoothie":["smoothie",{"Blueberry":5,"Cabbage":10}],"Orange Juice":["smoothie",{"Orange":5}],"Apple Juice":["smoothie",{"Apple":5}],"Power Smoothie":["smoothie",{"Blueberry":10,"Kale":5}],"Bumpkin Detox":["smoothie",{"Apple":5,"Orange":5,"Carrot":10}],"Banana Blast":["smoothie",{"Banana":10,"Egg":10}],"Grape Juice":["smoothie",{"Grape":5,"Radish":20}],"The Lot":["smoothie",{"Blueberry":1,"Orange":1,"Grape":1,"Apple":1,"Banana":1}],"Carrot Juice":["smoothie",{"Carrot":30}],"Quick Juice":["smoothie",{"Sunflower":50,"Pumpkin":40}],"Slow Juice":["smoothie",{"Grape":10,"Kale":100}],"Sour Shake":["smoothie",{"Lemon":20}],"Refined Salt":["spice",{"Salt":10}]};
+  function deliveryHasVip(game, now = Date.now()) {
+    const vip = game?.vip;
+    return Boolean(vip?.bundles?.some(b => Number(b?.expiresAt || 0) > now) ||
+      Number(vip?.expiresAt || 0) > now || Number(vip?.trialStartedAt || 0) + 7 * 86400000 > now ||
+      game?.inventory?.["Lifetime Farmer Banner"]);
+  }
+  function deliverySkillBonus(game, skillName) {
+    const ranks = DELIVERY_SKILL_RANKS[skillName];
+    const raw = game?.bumpkin?.skills?.[skillName];
+    const lvl = raw === true ? 1 : Number(raw || 0);
+    return ranks && lvl > 0 ? (ranks[Math.min(lvl, ranks.length) - 1] || 0) : 0;
+  }
+  function deliveryWearableActive(game, name) {
+    const eq = game?.bumpkin?.equipped;
+    return Boolean(eq && Object.values(eq).includes(name));
+  }
+  function deliveryHasDoubleDelivery(game, npc, now = Date.now()) {
+    const dateKey = new Date(now).toISOString().slice(0, 10);
+    const completedAt = game?.npcs?.[npc]?.deliveryCompletedAt;
+    if (completedAt && new Date(completedAt).toISOString().slice(0, 10) === dateKey) return false;
+    const cal = game?.calendar;
+    if (Array.isArray(cal?.dates) && cal.dates.some(d => d?.name === "doubleDelivery" && d?.date === dateKey)) return true;
+    const started = Number(cal?.doubleDelivery?.startedAt || 0);
+    return started > 0 && now >= started && now - started < 86400000;
+  }
+  function deliveryRecipeInfo(name) {
+    const entry = DELIVERY_COOK_RECIPES[name];
+    if (entry) return { kind: entry[0], recipe: name, ingredients: entry[1] };
+    if (typeof name === "string" && name.startsWith("Aged ") && name.length > 5) {
+      const fish = name.slice(5);
+      return { kind: "aging", recipe: fish, ingredients: { [fish]: 1, Salt: 1 } };
+    }
+    return null;
+  }
+  function deliveryRecipeCost(name, prices, depth = 0) {
+    if (!prices || depth > 3) return 0;
+    const info = deliveryRecipeInfo(name);
+    if (!info) return 0;
+    let sum = 0;
+    for (const [ing, qty] of Object.entries(info.ingredients)) {
+      const unit = Number(prices[ing]);
+      if (Number.isFinite(unit) && unit > 0) sum += qty * unit * 0.9;
+      else if (deliveryRecipeInfo(ing)) sum += qty * deliveryRecipeCost(ing, prices, depth + 1);
+    }
+    return sum;
+  }
+  function deliveryEffectiveReward(order, game, now = Date.now(), coinsPerFlower = 1219) {
+    const cat = deliveryOrderCategory(order);
+    const npc = String(order?.from || "").toLowerCase();
+    const itemNames = Object.keys(order?.items || {});
+    const isDouble = game ? deliveryHasDoubleDelivery(game, npc, now) : false;
+    if (cat === "ticket") {
+      let tickets = DELIVERY_TICKET_REWARDS[npc] || 1;
+      let boosted = false;
+      if (game && deliveryHasVip(game, now)) { tickets += 2; boosted = true; }
+      if (isDouble) { tickets *= 2; boosted = true; }
+      return { cat, tickets, rewardCoins: 0, rewardSfl: 0, rewardFlower: 0, boosted };
+    }
+    let mul = 1;
+    const hasCoins = Number(order?.reward?.coins || 0) > 0;
+    if (game) {
+      if (hasCoins && npc === "betty") mul += deliverySkillBonus(game, "Betty's Friend");
+      if (hasCoins && npc === "victoria") mul += deliverySkillBonus(game, "Victoria's Secretary");
+      if (hasCoins && npc === "blacksmith") mul += deliverySkillBonus(game, "Forge-Ward Profits");
+      if (hasCoins && npc === "tango" && itemNames.some(n => DELIVERY_FRUITS.has(n))) mul += deliverySkillBonus(game, "Fruity Profit");
+      if (hasCoins && npc === "corale") mul += deliverySkillBonus(game, "Fishy Fortune");
+      if (itemNames.some(n => Boolean(DELIVERY_COOK_RECIPES[n]))) mul += deliverySkillBonus(game, "Nom Nom");
+      if (itemNames.some(n => DELIVERY_CAKES.has(n)) && deliveryWearableActive(game, "Chef Apron")) mul += 0.2;
+      const crown = DELIVERY_FACTION_CROWNS[game.faction?.name];
+      if (crown && deliveryWearableActive(game, crown)) mul += 0.25;
+      if (isDouble) mul *= 2;
+    }
+    const rewardSfl = cat === "sfl" ? Number(order?.reward?.sfl || 0) * mul : 0;
+    const rewardCoins = cat === "coins" ? Number(order?.reward?.coins || 0) * mul : 0;
+    const rewardFlower = cat === "sfl" ? rewardSfl : rewardCoins / coinsPerFlower;
+    return { cat, tickets: 0, rewardCoins, rewardSfl, rewardFlower, boosted: mul > 1 };
+  }
+  function deliveryOrderEconomics(order, prices, coinsPerFlower, game = null, now = Date.now()) {
     const items = order?.items || {};
-    let cost = 0, hasUnpriced = false;
+    let cost = 0, hasUnpriced = false, expensiveOwnedItem = null, expensiveOwnedCost = 0;
     const unpricedItems = [];
     for (const [name, rawAmt] of Object.entries(items)) {
       const amount = Number(rawAmt || 0);
@@ -7432,24 +7577,28 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       } else {
         hasUnpriced = true;
         unpricedItems.push(name);
+        const recipeCost = prices && deliveryRecipeInfo(name) ? deliveryRecipeCost(name, prices) * amount : 0;
+        if (recipeCost > 0) {
+          cost += recipeCost;
+          if (game && Number(game.inventory?.[name] || 0) >= amount && recipeCost > 1 && !expensiveOwnedItem) {
+            expensiveOwnedItem = name;
+            expensiveOwnedCost = recipeCost;
+          }
+        }
       }
     }
-    const cat = deliveryOrderCategory(order);
-    const npc = String(order?.from || "").toLowerCase();
-    const tickets = cat === "ticket" ? (DELIVERY_TICKET_REWARDS[npc] || 1) : 0;
-    const rewardFlower = cat === "sfl"
-      ? Number(order?.reward?.sfl || 0)
-      : cat === "coins"
-        ? Number(order?.reward?.coins || 0) / coinsPerFlower
-        : 0;
-    const costPerTicket = tickets > 0 ? cost / tickets : 0;
-    return { cat, cost, hasUnpriced, unpricedItems, rewardFlower, tickets, costPerTicket };
+    const rew = deliveryEffectiveReward(order, game, now, coinsPerFlower);
+    const costPerTicket = rew.tickets > 0 ? cost / rew.tickets : 0;
+    const profit = rew.cat === "ticket" ? 0 : rew.rewardFlower - cost;
+    return {
+      cat: rew.cat, cost, hasUnpriced, unpricedItems,
+      expensiveOwnedItem, expensiveOwnedCost,
+      rewardFlower: rew.rewardFlower, tickets: rew.tickets,
+      costPerTicket, profit, boosted: rew.boosted,
+    };
   }
   function deliveryHasCropkeeper(game, now = Date.now()) {
-    const vip = game?.vip;
-    if (vip?.bundles?.some(b => Number(b?.expiresAt || 0) > now) ||
-      Number(vip?.expiresAt || 0) > now || Number(vip?.trialStartedAt || 0) + 7 * 86400000 > now ||
-      game?.inventory?.["Lifetime Farmer Banner"]) return true;
+    if (deliveryHasVip(game, now)) return true;
     let pts = 0;
     const island = game?.island?.type || "basic";
     if (island !== "basic") pts += 100;
@@ -7485,6 +7634,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       coins: Boolean(uiEl("delivery-coins")?.checked),
       sfl: Boolean(uiEl("delivery-sfl")?.checked),
       profitOnly: Boolean(uiEl("delivery-profit-only")?.checked),
+      autoCook: Boolean(uiEl("delivery-auto-cook")?.checked),
+      autoSkip: Boolean(uiEl("delivery-auto-skip")?.checked),
       coinsPerFlower,
       maxTicketCost,
       prices: deliveryPrices.p2p,
@@ -7508,29 +7659,152 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     for (const [name, rawAmt] of Object.entries(items)) {
       const amount = Number(rawAmt || 0);
       if (!(amount > 0)) continue;
-      if (name === "sfl") {
-        if (!cfg.allowSflCost) return "Chặn đơn đòi FLOWER";
-        if (Number(game?.balance || 0) < amount) return `Thiếu FLOWER (${Number(game?.balance || 0).toFixed(2)}/${amount})`;
-        continue;
-      }
-      if (name === "coins") {
-        if (amount > cfg.maxCoins) return `Đòi ${amount} Coins (> ${cfg.maxCoins})`;
-        if (Number(game?.coins || 0) < amount) return `Thiếu Coins (${Math.floor(Number(game?.coins || 0))}/${amount})`;
-        continue;
-      }
+      if (name === "sfl") { if (!cfg.allowSflCost) return "Chặn đơn đòi FLOWER"; continue; }
+      if (name === "coins") { if (amount > cfg.maxCoins) return `Đòi ${amount} Coins (> ${cfg.maxCoins})`; continue; }
       if (cfg.blacklist.has(name.toLowerCase())) return `Vật phẩm cấm: ${name}`;
-      const owned = Number(game?.inventory?.[name] || 0);
-      if (owned < amount) return `Thiếu ${name} (${Math.floor(owned)}/${amount})`;
     }
     if (cfg.profitOnly) {
       if (!cfg.prices || !Object.keys(cfg.prices).length) return "Chưa có bảng giá P2P";
-      const econ = deliveryOrderEconomics(order, cfg.prices, cfg.coinsPerFlower);
+      const econ = deliveryOrderEconomics(order, cfg.prices, cfg.coinsPerFlower, game, now);
+      if (econ.expensiveOwnedItem) return `Món kho đắt (${econ.expensiveOwnedItem}: ${econ.expensiveOwnedCost.toFixed(2)} > 1🌸)`;
       if (cat === "ticket") {
         if (econ.hasUnpriced) return `Vé chứa đồ không P2P: ${econ.unpricedItems[0]}`;
         if (cfg.maxTicketCost > 0 && econ.costPerTicket > cfg.maxTicketCost)
           return `Đắt (${econ.costPerTicket.toFixed(2)} > ${cfg.maxTicketCost}🌸/vé)`;
       } else if (econ.cost >= econ.rewardFlower) {
         return `Lỗ (${econ.cost.toFixed(2)} ≥ ${econ.rewardFlower.toFixed(2)}🌸)`;
+      }
+    }
+    for (const [name, rawAmt] of Object.entries(items)) {
+      const amount = Number(rawAmt || 0);
+      if (!(amount > 0)) continue;
+      if (name === "sfl") {
+        if (Number(game?.balance || 0) < amount) return `Thiếu FLOWER (${Number(game?.balance || 0).toFixed(2)}/${amount})`;
+        continue;
+      }
+      if (name === "coins") {
+        if (Number(game?.coins || 0) < amount) return `Thiếu Coins (${Math.floor(Number(game?.coins || 0))}/${amount})`;
+        continue;
+      }
+      const owned = Number(game?.inventory?.[name] || 0);
+      if (owned < amount) return `Thiếu ${name} (${Math.floor(owned)}/${amount})`;
+    }
+    return null;
+  }
+  function deliveryCanSkipOrder(order, now = Date.now()) {
+    if (!order || !order.id || order.completedAt) return false;
+    if (Number(order.readyAt || 0) > now) return false;
+    const created = Number(order.createdAt || 0);
+    return created > 0 && now - created >= 86400000;
+  }
+  function deliverySkipReason(order, game, cfg, now = Date.now()) {
+    if (!cfg.autoSkip || !deliveryCanSkipOrder(order, now)) return null;
+    const npc = String(order.from || "").toLowerCase();
+    if (cfg.disabledNpcs.has(npc)) return "NPC đã tắt";
+    const items = order.items || {};
+    for (const [name, rawAmt] of Object.entries(items)) {
+      const amount = Number(rawAmt || 0);
+      if (!(amount > 0)) continue;
+      if (name === "sfl" && !cfg.allowSflCost) return "Đòi FLOWER";
+      if (name === "coins" && amount > cfg.maxCoins) return "Vượt trần Coins";
+      if (name !== "sfl" && name !== "coins" && cfg.blacklist.has(name.toLowerCase())) return `Vật phẩm cấm: ${name}`;
+    }
+    if (cfg.profitOnly && cfg.prices && Object.keys(cfg.prices).length) {
+      const cat = deliveryOrderCategory(order);
+      const econ = deliveryOrderEconomics(order, cfg.prices, cfg.coinsPerFlower, game, now);
+      if (cat === "ticket") {
+        if (!econ.hasUnpriced && cfg.maxTicketCost > 0 && econ.costPerTicket > cfg.maxTicketCost) return "Vé quá đắt";
+      } else if (econ.cost >= econ.rewardFlower) {
+        return "Đơn lỗ";
+      }
+    }
+    return null;
+  }
+  function deliverySortOrders(orders, game, cfg, now = Date.now()) {
+    const scored = orders.map((order, idx) => ({
+      order, idx,
+      cat: deliveryOrderCategory(order),
+      econ: deliveryOrderEconomics(order, cfg.prices, cfg.coinsPerFlower, game, now),
+    }));
+    scored.sort((a, b) => {
+      const ca = DELIVERY_CAT_ORDER[a.cat] ?? 9, cb = DELIVERY_CAT_ORDER[b.cat] ?? 9;
+      if (ca !== cb) return ca - cb;
+      if (a.cat === "ticket") {
+        const diff = a.econ.costPerTicket - b.econ.costPerTicket;
+        if (Math.abs(diff) > 1e-9) return diff;
+      } else {
+        const diff = b.econ.profit - a.econ.profit;
+        if (Math.abs(diff) > 1e-9) return diff;
+      }
+      return a.idx - b.idx;
+    });
+    return scored;
+  }
+  function deliveryItemIcon(name) {
+    if (name === "coins") return "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets/icons/coins.webp";
+    if (name === "sfl") return "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets/icons/flower_token.webp";
+    if (typeof cookingIcon === "function") {
+      const u = cookingIcon(name);
+      if (u) return u;
+    }
+    if (name.startsWith("Aged ")) {
+      const fish = name.slice(5);
+      const slug = (typeof SALT_FISH_ICONS !== "undefined" && SALT_FISH_ICONS[fish]) || fish.toLowerCase().replace(/\s+/g, "_");
+      return `https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets/fish/${slug}.png`;
+    }
+    if (typeof craftingIcon === "function") {
+      const urls = craftingIcon(name);
+      if (Array.isArray(urls) && urls.length) return urls[0];
+    }
+    const slug = String(name || "").toLowerCase().replace(/'/g, "").replace(/[ -]+/g, "_");
+    return `https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets/crops/${slug}/crop.png`;
+  }
+  function deliveryFindCookCandidate(orders, game, cfg, now = Date.now()) {
+    if (!cfg.autoCook) return null;
+    if (cfg.profitOnly && (!cfg.prices || !Object.keys(cfg.prices).length)) return null;
+    for (const { order, cat, econ } of deliverySortOrders(orders, game, cfg, now)) {
+      if (!order || !order.id || order.completedAt || Number(order.readyAt || 0) > now) continue;
+      const npc = String(order.from || "").toLowerCase();
+      if (!cfg[cat] || cfg.disabledNpcs.has(npc)) continue;
+      if (Number(order.reward?.sfl || 0) > 0 && game?.ban?.status === "investigating") continue;
+      if (DELIVERY_REPUTATION_NPCS.has(npc) && !deliveryHasCropkeeper(game, now)) continue;
+      if (cat === "ticket" && cfg.profitOnly && econ.hasUnpriced) continue;
+      if (cfg.profitOnly && cat !== "ticket" && econ.cost >= econ.rewardFlower) continue;
+      if (cfg.profitOnly && cat === "ticket" && cfg.maxTicketCost > 0 && econ.costPerTicket > cfg.maxTicketCost) continue;
+      const items = order.items || {};
+      let guardrailBlocked = false;
+      for (const [name, rawAmt] of Object.entries(items)) {
+        const amount = Number(rawAmt || 0);
+        if (!(amount > 0)) continue;
+        if (name === "sfl" && !cfg.allowSflCost) { guardrailBlocked = true; break; }
+        if (name === "coins" && amount > cfg.maxCoins) { guardrailBlocked = true; break; }
+        if (name !== "sfl" && name !== "coins" && cfg.blacklist.has(name.toLowerCase())) { guardrailBlocked = true; break; }
+      }
+      if (guardrailBlocked) continue;
+      for (const [name, rawAmt] of Object.entries(items)) {
+        const amount = Number(rawAmt || 0);
+        if (!(amount > 0)) continue;
+        const owned = Number(game.inventory?.[name] || 0);
+        if (owned >= amount) continue;
+        const info = deliveryRecipeInfo(name);
+        if (!info || (deliveryCookBlocked.get(name) || 0) > now) continue;
+        // Count already queued copies in building / aging shed
+        let queued = 0;
+        if (info.kind === "aging" || info.kind === "spice") {
+          const rack = info.kind === "aging" ? "aging" : "spice";
+          const rackJobs = game.agingShed?.racks?.[rack] || [];
+          queued = rackJobs.filter(j => (rack === "aging" ? j.fish : j.recipe) === info.recipe).length;
+        } else if (typeof COOKING_BUILDINGS !== "undefined" && COOKING_BUILDINGS[info.kind]) {
+          queued = (game.buildings?.[COOKING_BUILDINGS[info.kind]] || []).reduce((sum, b) => {
+            const jobs = typeof buildingJobs === "function" ? buildingJobs(b) : (Array.isArray(b?.crafting) ? b.crafting : []);
+            return sum + jobs.filter(j => j.name === info.recipe).length;
+          }, 0);
+        }
+        if (owned + queued >= amount) continue;
+        // Verify ingredients are available in inventory
+        const hasIngredients = Object.entries(info.ingredients).every(([ing, qty]) => Number(game.inventory?.[ing] || 0) >= qty);
+        if (!hasIngredients) continue;
+        return { order, item: name, kind: info.kind, recipe: info.recipe };
       }
     }
     return null;
@@ -7542,49 +7816,80 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const cfg = deliveryConfig();
     if (cfg.profitOnly) refreshDeliveryPrices(false);
     const orders = Array.isArray(game?.delivery?.orders) ? game.delivery.orders : [];
-    const rows = orders.map(order => {
+    const filter = typeof deliveryFilter !== "undefined" ? deliveryFilter : "all";
+    const rows = deliverySortOrders(orders, game, cfg, now).map(({ order, cat, econ }) => {
       const reason = deliveryBlockedReason(order, game, cfg, now);
-      const cat = deliveryOrderCategory(order);
-      const itemsText = Object.entries(order.items || {}).map(([k, v]) => `${v} ${k}`).join(", ") || "—";
-      const econ = cfg.prices ? deliveryOrderEconomics(order, cfg.prices, cfg.coinsPerFlower) : null;
-      const econText = !econ ? ""
+      const completed = Boolean(order.completedAt);
+      const state = completed ? "done" : reason ? "skip" : "ready";
+      const items = Object.entries(order.items || {}).filter(([, v]) => Number(v || 0) > 0).map(([k, v]) => {
+        const amt = Number(v);
+        const have = k === "sfl" ? Number(game?.balance || 0) : k === "coins" ? Number(game?.coins || 0) : Number(game?.inventory?.[k] || 0);
+        return { name: k, amount: amt, short: !completed && have < amt };
+      });
+      const profitText = !cfg.prices ? ""
         : cat === "ticket"
-          ? `Cost: ${econ.cost.toFixed(2)}🌸${econ.hasUnpriced ? " (~đồ không P2P)" : ""} · ${econ.costPerTicket.toFixed(2)}🌸/vé (${econ.tickets}🎫)`
-          : `Cost: ${econ.cost.toFixed(2)}🌸${econ.hasUnpriced ? " (~)" : ""} · Thưởng: ${econ.rewardFlower.toFixed(2)}🌸`;
-      return { id: order.id, npc: order.from || "?", cat, itemsText, econText, completed: Boolean(order.completedAt), reason };
+          ? `${econ.costPerTicket.toFixed(2)}🌸/vé (${econ.tickets}🎫${econ.boosted ? "⚡" : ""})`
+          : `${econ.profit >= 0 ? "+" : ""}${econ.profit.toFixed(2)}🌸${econ.boosted ? "⚡" : ""}`;
+      const profitCls = cat === "ticket" ? "ticket" : econ.profit > 0 ? "pos" : "neg";
+      return { id: order.id, npc: order.from || "?", cat, state, items, profitText, profitCls, completed, reason };
     });
-    const readyCount = rows.filter(r => !r.reason).length;
-    const doneCount = rows.filter(r => r.completed).length;
-    const sig = `${enabled.delivery ? 1 : 0}|${deliveryPrices.fetchedAt}|${rows.map(r => `${r.id}:${r.reason || "OK"}:${r.econText}`).join("|")}`;
+    const readyCount = rows.filter(r => r.state === "ready").length;
+    const doneCount = rows.filter(r => r.state === "done").length;
+    const skipCount = rows.filter(r => r.state === "skip").length;
+    const filtered = filter === "all" ? rows : rows.filter(r => r.state === filter);
+    const sig = `${enabled.delivery ? 1 : 0}|${filter}|${deliveryPrices.fetchedAt}|${rows.map(r => `${r.id}:${r.reason || "OK"}:${r.profitText}:${r.items.map(i => i.short ? 1 : 0).join("")}`).join("|")}`;
     if (sig === deliveryRenderSig) return;
     deliveryRenderSig = sig;
+    const filterBar = uiEl("delivery-filter-bar");
+    if (filterBar) {
+      const counts = { all: rows.length, ready: readyCount, done: doneCount, skip: skipCount };
+      const labels = { all: "Tất cả", ready: "Sẵn sàng", done: "Đã giao", skip: "Bị chặn" };
+      for (const b of filterBar.querySelectorAll("button[data-filter]")) {
+        const f = b.dataset.filter;
+        b.textContent = `${labels[f]} (${counts[f] ?? 0})`;
+      }
+    }
     if (statusEl && !deliveryTask) {
       statusEl.textContent = !orders.length ? "Delivery: chưa đọc được bảng đơn."
         : `${enabled.delivery ? "Delivery đang bật" : "Delivery đang tắt"} · ${readyCount} sẵn sàng · ${doneCount}/${orders.length} đã giao.`;
     }
-    listEl.replaceChildren(...rows.map(r => {
+    listEl.replaceChildren(...filtered.map(r => {
       const row = document.createElement("div");
       row.className = "delivery-order-row";
       const top = document.createElement("div");
       top.className = "delivery-order-top";
+      const left = document.createElement("div");
+      left.className = "delivery-order-left";
       const npcSpan = document.createElement("span");
       npcSpan.className = "delivery-order-npc";
       const catTag = r.cat === "ticket" ? "🎫" : r.cat === "coins" ? "🪙" : "🌸";
       npcSpan.textContent = `${catTag} ${r.npc}`;
+      left.append(npcSpan);
+      if (r.profitText) {
+        const prof = document.createElement("span");
+        prof.className = `delivery-profit ${r.profitCls}`;
+        prof.textContent = r.profitText;
+        left.append(prof);
+      }
       const badge = document.createElement("span");
-      badge.className = `delivery-badge ${r.completed ? "done" : r.reason ? "skip" : "ready"}`;
+      badge.className = `delivery-badge ${r.state}`;
       badge.textContent = r.completed ? "Đã giao" : r.reason || "Sẵn sàng";
-      top.append(npcSpan, badge);
+      badge.title = badge.textContent;
+      top.append(left, badge);
       const itemsDiv = document.createElement("div");
       itemsDiv.className = "delivery-order-items";
-      itemsDiv.textContent = r.itemsText;
-      row.append(top, itemsDiv);
-      if (r.econText) {
-        const econDiv = document.createElement("div");
-        econDiv.className = "delivery-order-econ";
-        econDiv.textContent = r.econText;
-        row.append(econDiv);
+      for (const item of r.items) {
+        const chip = document.createElement("span");
+        chip.className = `delivery-item-chip${item.short ? " short" : ""}`;
+        chip.title = `${item.amount} ${item.name}`;
+        const img = document.createElement("img");
+        img.src = deliveryItemIcon(item.name);
+        img.alt = "";
+        img.onerror = () => img.remove();
+        chip.append(img, document.createTextNode(`${item.amount} ${item.name}`));
+        itemsDiv.append(chip);
       }
+      row.append(top, itemsDiv);
       return row;
     }));
   }
@@ -7616,10 +7921,22 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const orders = Array.isArray(game.delivery?.orders) ? game.delivery.orders : [];
     const cfg = deliveryConfig();
 
-    const sendNext = order => {
-      deliveryTask = { id: order.id, npc: order.from, at: Date.now(), farmId: c.farmId, url: location.href };
+    const pickNextDeliver = curNow => deliverySortOrders(orders, game, cfg, curNow)
+      .map(s => s.order)
+      .find(o => !deliveryBlockedReason(o, game, cfg, curNow));
+    const pickNextSkip = curNow => orders.find(o => Boolean(deliverySkipReason(o, game, cfg, curNow)));
+
+    const sendDeliver = order => {
+      deliveryTask = { mode: "deliver", id: order.id, npc: order.from, at: Date.now(), farmId: c.farmId, url: location.href };
       if (label) label.textContent = `Delivery: đang giao đơn cho ${order.from}...`;
       dispatch({ type: "order.delivered", id: order.id, friendship: true });
+      if (typeof _snapTick === "number") _snapTick = -1;
+      return true;
+    };
+    const sendSkip = (order, reason) => {
+      deliveryTask = { mode: "skip", id: order.id, npc: order.from, reason, at: Date.now(), farmId: c.farmId, url: location.href };
+      if (label) label.textContent = `Delivery: đang bỏ qua đơn ${order.from} (${reason})...`;
+      dispatch({ type: "order.skipped", id: order.id });
       if (typeof _snapTick === "number") _snapTick = -1;
       return true;
     };
@@ -7628,7 +7945,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       const task = deliveryTask;
       if (Date.now() - task.at > 15000) {
         deliveryTask = null;
-        stop(`Delivery: chưa xác nhận giao đơn cho ${task.npc}; đã dừng để tránh gửi lặp.`);
+        stop(`Delivery: chưa xác nhận ${task.mode === "skip" ? "bỏ qua" : "giao"} đơn cho ${task.npc}; đã dừng để tránh gửi lặp.`);
         return true;
       }
       if (c.visitorId !== undefined || c.farmId !== task.farmId || location.href !== task.url) {
@@ -7637,15 +7954,20 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         return true;
       }
       const curOrder = orders.find(o => o.id === task.id);
-      const confirmed = !curOrder || Boolean(curOrder.completedAt);
+      const confirmed = task.mode === "skip" ? !curOrder : (!curOrder || Boolean(curOrder.completedAt));
       if (!confirmed) return true;
-      log(`Delivery: đã giao đơn cho ${task.npc}.`, "success");
+      log(task.mode === "skip"
+        ? `Delivery: đã bỏ qua đơn ${task.npc} (${task.reason}).`
+        : `Delivery: đã giao đơn cho ${task.npc}.`, "success");
       deliveryTask = null;
       deliveryRenderSig = "";
-      renderDeliveryOrders(game, Date.now());
+      const afterNow = Date.now();
+      renderDeliveryOrders(game, afterNow);
       if (enabled.delivery && c.visitorId === undefined && snapshot.matches?.("playing") && !danger()) {
-        const nextOrder = orders.find(o => !deliveryBlockedReason(o, game, cfg, Date.now()));
-        if (nextOrder && sendNext(nextOrder)) return true;
+        const nextOrder = pickNextDeliver(afterNow);
+        if (nextOrder && sendDeliver(nextOrder)) return true;
+        const nextSkip = pickNextSkip(afterNow);
+        if (nextSkip && sendSkip(nextSkip, deliverySkipReason(nextSkip, game, cfg, afterNow))) return true;
       }
       if (c.actions?.length && !saving) saving = { started: Date.now(), clicked: false };
       nextDeliveryCheck = Date.now() + 10000;
@@ -7653,12 +7975,35 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     }
 
     if (c.visitorId !== undefined || !snapshot.matches?.("playing") || danger() || !game.bumpkin) return false;
-    const eligible = orders.find(o => !deliveryBlockedReason(o, game, cfg, now));
-    if (!eligible) {
-      nextDeliveryCheck = now + 10000;
-      return false;
+    const eligible = pickNextDeliver(now);
+    if (eligible) return sendDeliver(eligible);
+    const skippable = pickNextSkip(now);
+    if (skippable) return sendSkip(skippable, deliverySkipReason(skippable, game, cfg, now));
+    const cookCand = deliveryFindCookCandidate(orders, game, cfg, now);
+    if (cookCand) {
+      if ((cookCand.kind === "aging" || cookCand.kind === "spice") && typeof tickSalt === "function") {
+        deliverySaltRequest = { rack: cookCand.kind, recipe: cookCand.recipe, item: cookCand.item };
+        if (tickSalt(game, nodes)) {
+          if (label) label.textContent = `Delivery: thiếu ${cookCand.item}; đang gửi Aging Shed...`;
+          return true;
+        }
+        deliverySaltRequest = null;
+      } else if (typeof tickCooking === "function" && typeof COOKING_BUILDINGS !== "undefined" && COOKING_BUILDINGS[cookCand.kind]) {
+        const building = (game.buildings?.[COOKING_BUILDINGS[cookCand.kind]] || []).find(b => b.coordinates && (b.readyAt || 0) <= now);
+        const canQueue = building && (typeof cookingHasReady !== "function" || cookingHasReady(building, nodes) ||
+          typeof cookingQueueFull !== "function" || !cookingQueueFull(game, building, nodes, now, cookCand.kind));
+        if (canQueue && (typeof cookingNextCheck === "undefined" || now >= (cookingNextCheck.get(cookCand.kind) || 0))) {
+          deliveryCookRequest = { kind: cookCand.kind, food: cookCand.recipe, item: cookCand.item };
+          if (tickCooking(game, cookCand.kind, nodes)) {
+            if (label) label.textContent = `Delivery: thiếu ${cookCand.item}; đang gửi ${COOKING_BUILDINGS[cookCand.kind]}...`;
+            return true;
+          }
+          deliveryCookRequest = null;
+        }
+      }
     }
-    return sendNext(eligible);
+    nextDeliveryCheck = now + 10000;
+    return false;
   }
 
   let craftingTask = null, nextCraftingCheck = 0, craftingOptionsSig = null;

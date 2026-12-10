@@ -18,6 +18,8 @@ function setup(overrides = {}) {
     "delivery-coins": { checked: true },
     "delivery-sfl": { checked: false },
     "delivery-profit-only": { checked: false },
+    "delivery-auto-cook": { checked: false },
+    "delivery-auto-skip": { checked: false },
     "delivery-coins-per-flower": { value: "1000" },
     "delivery-max-ticket-cost": { value: "0.5" },
     "delivery-allow-sfl-cost": { checked: false },
@@ -81,6 +83,11 @@ function setup(overrides = {}) {
       deliveryBlockedReason,
       deliveryOrderCategory,
       deliveryOrderEconomics,
+      deliveryEffectiveReward,
+      deliveryRecipeCost,
+      deliverySkipReason,
+      deliverySortOrders,
+      deliveryFindCookCandidate,
       deliveryConfig,
       deliveryHasCropkeeper,
       setPrices: p2p => { deliveryPrices.p2p = p2p; deliveryPrices.fetchedAt = Date.now(); },
@@ -131,23 +138,23 @@ test("delivers eligible orders sequentially with friendship:true, confirms compl
   ];
   const s = setup({ game: { delivery: { orders } } });
 
-  // First tick sends o1
+  // First tick sends o2 (Coins before Ticket per Flower -> Coin -> Ticket priority)
   assert.equal(s.api.tickDelivery(s.game), true);
-  assert.deepEqual(s.sent, [{ type: "order.delivered", id: "o1", friendship: true }]);
+  assert.deepEqual(s.sent, [{ type: "order.delivered", id: "o2", friendship: true }]);
   assert.equal(s.api.saved(), null);
 
   // Unconfirmed tick waits without resending
   assert.equal(s.api.tickDelivery(), true);
   assert.equal(s.sent.length, 1);
 
-  // Confirm o1 -> immediately chains to o2
-  orders[0].completedAt = now;
+  // Confirm o2 -> immediately chains to o1 (Ticket)
+  orders[1].completedAt = now;
   assert.equal(s.api.tickDelivery(), true);
-  assert.deepEqual(s.sent[1], { type: "order.delivered", id: "o2", friendship: true });
+  assert.deepEqual(s.sent[1], { type: "order.delivered", id: "o1", friendship: true });
   assert.equal(s.api.saved(), null);
 
-  // Confirm o2 -> o3 is not ready yet -> finishes and schedules save once
-  orders[1].completedAt = now;
+  // Confirm o1 -> o3 is not ready yet -> finishes and schedules save once
+  orders[0].completedAt = now;
   assert.equal(s.api.tickDelivery(), true);
   assert.equal(s.api.task(), null);
   assert.ok(s.api.saved());
@@ -206,11 +213,174 @@ test("profitOnly: enforces P2P -10% Cost < Reward, allows non-P2P items for Coin
   // Coins order with non-P2P item ("Pumpkin Soup"): Cost = 0 + 10*0.009 = 0.09 < 0.50 (500 coins / 1000) => ALLOWED!
   assert.equal(s.api.deliveryBlockedReason({ id: "c1", from: "betty", readyAt: now - 1, items: { "Pumpkin Soup": 1, Sunflower: 10 }, reward: { coins: 500 } }, s.game, cfg, now), null);
 
-  // Ticket order (bert = 2 tickets):
+  // Ticket order (bert = 2 base + 2 VIP = 4 tickets):
   // - With non-P2P item ("Pumpkin Soup") => BLOCKED specifically for tickets!
   assert.match(s.api.deliveryBlockedReason({ id: "t1", from: "bert", readyAt: now - 1, items: { "Pumpkin Soup": 1 }, reward: {} }, s.game, cfg, now), /không P2P/);
-  // - Pure P2P items: 100 Sunflower => Cost = 0.90 / 2 = 0.45 <= 0.50 => ALLOWED
-  assert.equal(s.api.deliveryBlockedReason({ id: "t2", from: "bert", readyAt: now - 1, items: { Sunflower: 100 }, reward: {} }, s.game, cfg, now), null);
-  // - Pure P2P items: 10 Egg => Cost = 1.80 / 2 = 0.90 > 0.50 => BLOCKED
+  // - Pure P2P items: 10 Egg => Cost = 1.80 / 4 VIP tickets = 0.45 <= 0.50 => ALLOWED with VIP
+  assert.equal(s.api.deliveryBlockedReason({ id: "t2", from: "bert", readyAt: now - 1, items: { Egg: 10 }, reward: {} }, s.game, cfg, now), null);
+  // - Without VIP: bert = 2 tickets => 1.80 / 2 = 0.90 > 0.50 => BLOCKED
+  s.game.vip = null;
   assert.match(s.api.deliveryBlockedReason({ id: "t3", from: "bert", readyAt: now - 1, items: { Egg: 10 }, reward: {} }, s.game, cfg, now), /Đắt/);
+});
+
+test("boosted rewards: applies VIP, Double Delivery, bumpkin skills, Chef Apron, and Faction Crown", () => {
+  const now = Date.UTC(2026, 11, 10, 12, 0, 0);
+  const s = setup({
+    game: {
+      vip: { expiresAt: now + 86400000 },
+      faction: { name: "goblins" },
+      calendar: { dates: [{ name: "doubleDelivery", date: "2026-12-10" }] },
+      bumpkin: {
+        experience: 500000,
+        skills: { "Betty's Friend": 2, "Nom Nom": 1 }, // +45% + 10%
+        equipped: { coat: "Chef Apron", hat: "Goblin Crown" }, // +20% + 25%
+      },
+      npcs: {},
+    },
+  });
+  // Betty cake order: base 1000 coins * (1 + 0.45 + 0.10 + 0.20 + 0.25) * 2 (Double Delivery) = 4000 coins = 4.0 FLOWER
+  const rew = s.api.deliveryEffectiveReward(
+    { id: "b1", from: "betty", items: { "Sunflower Cake": 1 }, reward: { coins: 1000 } },
+    s.game, now, 1000
+  );
+  assert.equal(rew.boosted, true);
+  assert.ok(Math.abs(rew.rewardFlower - 4.0) < 1e-6);
+
+  // Bert ticket order: (2 base + 2 VIP) * 2 Double Delivery = 8 tickets
+  const tRew = s.api.deliveryEffectiveReward(
+    { id: "b2", from: "bert", items: { Sunflower: 10 }, reward: {} },
+    s.game, now, 1000
+  );
+  assert.equal(tRew.tickets, 8);
+});
+
+test("recipe cost: blocks owned dish costing > 1 FLOWER, allows <= 1 FLOWER, and queues profitable missing dishes for auto-cook/age", () => {
+  const now = Date.now();
+  const s = setup({
+    controls: {
+      "delivery-profit-only": { checked: true },
+      "delivery-auto-cook": { checked: true },
+      "delivery-sfl": { checked: true },
+      "delivery-coins-per-flower": { value: "1000" },
+    },
+    game: {
+      inventory: {
+        Pumpkin: 50,
+        Potato: 50,
+        Egg: 100,
+        Salt: 20,
+        Anchovy: 5,
+        "Pumpkin Soup": 1,
+        "Boiled Eggs": 1,
+      },
+      agingShed: { level: 1, racks: { aging: [], spice: [] } },
+      buildings: { "Fire Pit": [{ coordinates: { x: 0, y: 0 }, readyAt: 0, crafting: [] }] },
+    },
+  });
+  // Pumpkin = 0.05 (10 Pumpkin => Pumpkin Soup recipeCost = 0.45 <= 1.0)
+  // Egg = 0.20 (10 Egg => Boiled Eggs recipeCost = 1.80 > 1.0)
+  // Potato = 0.02 (8 Potato => Mashed Potato recipeCost = 0.144)
+  // Salt = 0.10, Anchovy = 0.10 (Aged Anchovy recipeCost = 0.18)
+  s.api.setPrices({ Pumpkin: 0.05, Egg: 0.2, Potato: 0.02, Salt: 0.1, Anchovy: 0.1 });
+  const cfg = s.api.deliveryConfig();
+
+  // Owned Pumpkin Soup (0.45 <= 1.0) vs Reward 1.0 FLOWER => ALLOWED
+  assert.equal(
+    s.api.deliveryBlockedReason({ id: "rc1", from: "grimbly", readyAt: now - 1, items: { "Pumpkin Soup": 1 }, reward: { sfl: 1.0 } }, s.game, cfg, now),
+    null
+  );
+  // Owned Boiled Eggs (1.80 > 1.0) even with Reward 5.0 FLOWER => BLOCKED (> 1 FLOWER)
+  assert.match(
+    s.api.deliveryBlockedReason({ id: "rc2", from: "grimbly", readyAt: now - 1, items: { "Boiled Eggs": 1 }, reward: { sfl: 5.0 } }, s.game, cfg, now),
+    /Món kho đắt/
+  );
+  // Missing Mashed Potato (cost 0.144 < reward 0.5) => auto-cook candidate (firepit)
+  const orders = [
+    { id: "ac1", from: "betty", readyAt: now - 1, items: { "Mashed Potato": 1 }, reward: { coins: 100 } }, // loss (0.144 >= 0.10)
+    { id: "ac2", from: "betty", readyAt: now - 1, items: { "Mashed Potato": 1 }, reward: { coins: 500 } }, // profit (0.144 < 0.50)
+    { id: "ac3", from: "grimbly", readyAt: now - 1, items: { "Aged Anchovy": 1 }, reward: { sfl: 1.0 } }, // FLOWER priority + aging
+  ];
+  const cand1 = s.api.deliveryFindCookCandidate(orders, s.game, cfg, now);
+  assert.equal(cand1.item, "Aged Anchovy");
+  assert.equal(cand1.kind, "aging");
+  assert.equal(cand1.recipe, "Anchovy");
+
+  // Once Anchovy is already queued in agingShed, moves to Mashed Potato (ac2, skips losing ac1)
+  s.game.agingShed.racks.aging.push({ id: "j1", fish: "Anchovy", readyAt: now + 60000 });
+  const cand2 = s.api.deliveryFindCookCandidate(orders, s.game, cfg, now);
+  assert.equal(cand2.item, "Mashed Potato");
+  assert.equal(cand2.kind, "firepit");
+});
+
+test("priority order: sorts Flower -> Coin -> Ticket, highest profit first within Flower/Coin, cheapest per ticket within Ticket", () => {
+  const now = Date.now();
+  const s = setup({
+    controls: {
+      "delivery-profit-only": { checked: true },
+      "delivery-sfl": { checked: true },
+      "delivery-coins-per-flower": { value: "1000" },
+    },
+    game: { vip: null },
+  });
+  s.api.setPrices({ Sunflower: 0.01 });
+  const cfg = s.api.deliveryConfig();
+  const orders = [
+    { id: "t_exp", from: "bert", readyAt: now - 1, items: { Sunflower: 100 }, reward: {} }, // ticket 0.45/t
+    { id: "c_low", from: "betty", readyAt: now - 1, items: { Sunflower: 10 }, reward: { coins: 200 } }, // coin +0.11
+    { id: "f_low", from: "grimbly", readyAt: now - 1, items: { Sunflower: 10 }, reward: { sfl: 0.5 } }, // flower +0.41
+    { id: "t_cheap", from: "raven", readyAt: now - 1, items: { Sunflower: 100 }, reward: {} }, // ticket 0.225/t
+    { id: "c_high", from: "peggy", readyAt: now - 1, items: { Sunflower: 10 }, reward: { coins: 800 } }, // coin +0.71
+    { id: "f_high", from: "gordo", readyAt: now - 1, items: { Sunflower: 10 }, reward: { sfl: 2.0 } }, // flower +1.91
+  ];
+  const ids = s.api.deliverySortOrders(orders, s.game, cfg, now).map(x => x.order.id);
+  assert.deepEqual(ids, ["f_high", "f_low", "c_high", "c_low", "t_cheap", "t_exp"]);
+});
+
+test("auto-skip: skips eligible orders >= 24h for loss/guardrails/disabled NPC, never skips missing stock or ticket non-P2P", () => {
+  const now = Date.now();
+  const old = now - 86400000 - 1000;
+  const recent = now - 3600000;
+  const s = setup({
+    disabledNpcs: ["tywin"],
+    controls: {
+      "delivery-profit-only": { checked: true },
+      "delivery-auto-skip": { checked: true },
+      "delivery-blacklist": { value: "Honey" },
+      "delivery-coins-per-flower": { value: "1000" },
+      "delivery-max-ticket-cost": { value: "0.5" },
+    },
+    game: {
+      vip: null,
+      inventory: { Sunflower: 5, Egg: 50, Honey: 10, "Pumpkin Soup": 2 },
+    },
+  });
+  s.api.setPrices({ Sunflower: 0.01, Egg: 0.2, Honey: 0.1 });
+  const cfg = s.api.deliveryConfig();
+
+  // < 24h -> never skip
+  assert.equal(s.api.deliverySkipReason({ id: "s0", from: "betty", createdAt: recent, readyAt: recent, items: { Egg: 10 }, reward: { coins: 100 } }, s.game, cfg, now), null);
+  // >= 24h and Loss -> skip
+  assert.equal(s.api.deliverySkipReason({ id: "s1", from: "betty", createdAt: old, readyAt: old, items: { Egg: 10 }, reward: { coins: 100 } }, s.game, cfg, now), "Đơn lỗ");
+  // >= 24h and Disabled NPC -> skip
+  assert.equal(s.api.deliverySkipReason({ id: "s2", from: "tywin", createdAt: old, readyAt: old, items: { Sunflower: 1 }, reward: {} }, s.game, cfg, now), "NPC đã tắt");
+  // >= 24h and Blacklist -> skip
+  assert.match(s.api.deliverySkipReason({ id: "s3", from: "betty", createdAt: old, readyAt: old, items: { Honey: 1 }, reward: { coins: 5000 } }, s.game, cfg, now), /Vật phẩm cấm/);
+  // >= 24h and Profitable but missing stock -> DO NOT SKIP
+  assert.equal(s.api.deliverySkipReason({ id: "s4", from: "betty", createdAt: old, readyAt: old, items: { Sunflower: 50 }, reward: { coins: 1000 } }, s.game, cfg, now), null);
+  // >= 24h and Ticket with non-P2P -> DO NOT SKIP
+  assert.equal(s.api.deliverySkipReason({ id: "s5", from: "bert", createdAt: old, readyAt: old, items: { "Pumpkin Soup": 1 }, reward: {} }, s.game, cfg, now), null);
+
+  // Full tickDelivery dispatch & confirmation of order.skipped
+  s.game.delivery.orders = [
+    { id: "sk1", from: "betty", createdAt: old, readyAt: old, items: { Egg: 10 }, reward: { coins: 100 } },
+  ];
+  assert.equal(s.api.tickDelivery(s.game), true);
+  assert.deepEqual(s.sent, [{ type: "order.skipped", id: "sk1" }]);
+  // Confirm removal of old order id (replaced by new order id)
+  s.game.delivery.orders = [
+    { id: "sk1_new", from: "betty", createdAt: now, readyAt: now, items: { Sunflower: 50 }, reward: { coins: 1000 } },
+  ];
+  assert.equal(s.api.tickDelivery(), true);
+  assert.equal(s.api.task(), null);
+  assert.ok(s.api.saved());
 });
