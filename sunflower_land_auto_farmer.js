@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.9
+// @version      1.5.10
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -239,7 +239,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       :focus-visible{outline:2px solid var(--accent);outline-offset:2px}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.fields label{min-width:0}.fields input{width:100%}small{display:block;color:var(--muted);font-size:10px;line-height:1.55;margin:5px 0}p{margin:7px 0 0;overflow-wrap:anywhere}
       #status{flex-shrink:0;border:1px solid #3c5142;border-left:3px solid var(--accent);background:#15251d;border-radius:8px;margin:7px 0 0;padding:8px 10px;font-size:11px;line-height:1.5;max-height:73px;overflow:auto;scrollbar-width:thin}#status::before{content:'HOẠT ĐỘNG';display:block;letter-spacing:1px;font-size:9px;font-weight:700;color:#a9ca8f;margin-bottom:3px}
       :host([data-collapsed]) #panel-controls,:host([data-collapsed]) #status{display:none}:host([data-collapsed]) #drag-handle{padding-bottom:0}
-      #group-priorities>div{gap:6px!important;margin:2px 0}#group-priorities>div>span{color:#a6bf91!important;font-variant-numeric:tabular-nums}.toggles label{padding:6px 8px!important;border:1px solid var(--line);border-radius:7px;background:#10201b}.toggles label:has(input:checked){border-color:#64835a;background:#253b28}.toggles button{min-height:28px;border-radius:6px}
+      .toggles label{padding:6px 8px!important;border:1px solid var(--line);border-radius:7px;background:#10201b}.toggles label:has(input:checked){border-color:#64835a;background:#253b28}.toggles button{min-height:28px;border-radius:6px}
       #power-skills-list{display:grid;grid-template-columns:1fr 1fr;gap:6px}#power-skills-list label{padding:5px;border:1px solid var(--line);border-radius:7px}.item-picker{border:1px solid #40554a;background:#0f1d1a;border-radius:8px;margin:5px 0}.item-picker>summary{padding:7px 9px;font-size:11px;cursor:pointer;list-style:none}.item-current{display:inline-flex;gap:8px;align-items:center;vertical-align:middle}.item-options{display:flex;flex-direction:column;gap:4px;padding:5px;max-height:min(220px,32vh);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}.item-options button{display:flex;gap:8px;align-items:center;text-align:left;font-size:11px;background:#13241c}.item-options button[aria-pressed=true]{border-color:var(--accent);background:#2d4528;color:#e8ffd4}.item-picker img,.item-no-icon{width:24px;height:24px;object-fit:contain;image-rendering:pixelated;flex:none}.item-no-icon{display:inline-grid;place-items:center;color:var(--muted)}
       #apply-map-view{width:100%;margin-top:5px}#crop-seed-status,#fruit-seed-status{font-size:10px;color:#b5caa5}
       @media(max-height:800px){section{padding:10px;width:308px;border-radius:13px}.panel-card>summary{min-height:35px}.brand-icon{width:30px;height:30px}#drag-handle{padding-bottom:8px}#status{max-height:62px}.panel-nav{margin-top:7px}}
@@ -252,15 +252,26 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       .fields{gap:7px}.fields>label,.field-card{background:#101e1a;border:1px solid #2e4337;border-radius:9px;padding:9px;margin:4px 0;color:#b7c9b8;font-size:10px}.fields input{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;min-height:36px;margin-top:7px}.fields input:focus{border-color:var(--accent)}
       .seed-block{background:#101e1a;border:1px solid #2e4337;border-radius:9px;padding:9px;margin:8px 0}.block-caption{display:block;font-size:9px;font-weight:700;letter-spacing:1px;color:#b4cd9c;margin-bottom:7px}.seed-block .seed-priority-row{gap:5px;position:relative}.seed-block .seed-priority-cell .item-picker{position:static;margin:0}.seed-block .seed-priority-cell .item-picker>summary{height:62px;padding:4px 3px}.seed-block .seed-priority-cell .seed-short-name{font-size:9px;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.seed-block .seed-priority-cell>label{color:#b4cd9c;font-size:10px}.seed-block .seed-priority-cell .item-options{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:30;background:#0d1916;border:1px solid #527348;border-radius:10px;box-shadow:0 12px 28px #000b;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:6px;max-height:240px;overflow-y:auto}.seed-block .seed-priority-cell .item-options button{min-width:0;min-height:56px;padding:5px 3px;border-radius:7px;border-color:#2b3f33;background:#14241d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:9px;line-height:1.15;text-align:center;overflow-wrap:anywhere}.seed-block .seed-priority-cell .item-options button:hover{border-color:#7c9c6e;background:#1e3529}.seed-block .seed-priority-cell .item-options button img{width:24px;height:24px}
       .info-banner{border:1px solid #4a6045;background:#233523;border-radius:8px;padding:8px 10px!important;color:#d9e7cc!important;margin:8px 0!important;font-size:10px!important;line-height:1.5}#power-skills-list label{background:#101e1a;padding:10px 6px;min-height:48px;align-items:center}#power-skills-list label:has(input:checked){background:#253922;border-color:#638350}
-      #group-priorities>div>span{width:21px!important;height:23px;display:grid;place-items:center;border:1px solid #34483b;border-radius:6px;background:#101e1a}#group-priorities .toggles{gap:7px}#group-priorities label{min-height:35px}#apply-map-view{min-height:36px;background:#2c422c;color:#dff2d0;border-color:#5f7f51}
+      #apply-map-view{min-height:36px;background:#2c422c;color:#dff2d0;border-color:#5f7f51}
       .priority-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0;color:var(--muted);font-size:11px}
       .priority-tools button{font-size:10px;padding:5px 8px;min-height:30px}
-      #group-priorities{max-height:min(320px,45vh);overflow-y:auto;overscroll-behavior:contain;padding-right:4px;scrollbar-width:thin}
-      #group-priorities .priority-row{display:flex;align-items:center;min-height:42px;border-bottom:1px solid var(--line)}
-      #group-priorities .priority-row[hidden]{display:none}
-      #group-priorities .priority-row label{border:0;background:transparent;min-height:36px;font-size:12px}
-      #group-priorities .priority-row select{width:48px;flex:none;margin:0;padding:5px;min-height:34px}
-      #group-priorities .priority-off{opacity:.6}
+      #group-priorities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:min(340px,46vh);overflow-y:auto;overscroll-behavior:contain;padding:2px 4px 4px 2px;scrollbar-width:thin}
+      #group-priorities .priority-tile{position:relative;display:flex;flex-direction:column;gap:5px;padding:7px 8px;border:1px solid #486b49;border-left:4px solid var(--accent);border-radius:9px;background:linear-gradient(160deg,#182c21,#101f19);box-shadow:inset 0 1px 0 #ffffff12,0 2px 6px #0004;cursor:grab;user-select:none;transition:transform .12s,border-color .12s,box-shadow .12s,opacity .12s}
+      #group-priorities .priority-tile::after{content:'';position:absolute;right:-3px;top:50%;width:5px;height:14px;transform:translateY(-50%);border-radius:0 4px 4px 0;background:#294132;border:1px solid #486b49;border-left:0;pointer-events:none}
+      #group-priorities .priority-tile:hover{border-color:#7ca871;box-shadow:inset 0 1px 0 #ffffff1a,0 4px 10px #0006}
+      #group-priorities .priority-tile:active{cursor:grabbing}
+      #group-priorities .priority-tile[hidden]{display:none}
+      #group-priorities .priority-tile.priority-off{opacity:.56;border-color:#2d3d36;border-left-color:#4d5f56;background:#0e1916}
+      #group-priorities .priority-tile.priority-off::after{background:#182420;border-color:#2d3d36}
+      #group-priorities .priority-tile.priority-dragging{opacity:.35;transform:scale(.96)}
+      #group-priorities .priority-tile.priority-drop-target{outline:2px dashed var(--accent);outline-offset:1px;border-color:var(--accent);background:#223c26;transform:translateY(-1px)}
+      #group-priorities .priority-tile-head{display:flex;align-items:center;justify-content:space-between;gap:4px}
+      #group-priorities .priority-tile-meta{display:flex;align-items:center;gap:4px;min-width:0}
+      #group-priorities .priority-rank{display:inline-grid;place-items:center;min-width:22px;height:18px;padding:0 4px;border-radius:5px;background:#0b1512;border:1px solid #3c5443;color:#b8d994;font-size:10px;font-weight:700;font-variant-numeric:tabular-nums}
+      #group-priorities .priority-grip{color:#78927e;font-size:11px;letter-spacing:-1px;line-height:1}
+      #group-priorities .priority-tile-body{display:flex;align-items:center;gap:5px;min-width:0;font-size:11px;font-weight:600;color:#e5f0e2;line-height:1.2}
+      #group-priorities .priority-tile-icon{font-size:13px;flex:none}
+      #group-priorities .priority-tile-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .brand-icon{overflow:hidden;flex:none}.brand-icon img{width:30px;height:30px;object-fit:cover;object-position:center top;image-rendering:pixelated;pointer-events:none}
       .flower-choices{display:grid;grid-template-columns:1fr 1fr;gap:6px;position:relative;margin:8px 0}
       .flower-choices>.field-card{min-width:0;margin:0;padding:7px}
@@ -276,10 +287,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       .feature-switch>input[type=checkbox]::after{content:'';position:absolute;width:14px;height:14px;left:2px;top:2px;border-radius:50%;background:#fee2e2;transition:left .15s,background .15s}
       .feature-switch>input[type=checkbox]:checked{background:#16a34a;border-color:#22c55e}
       .feature-switch>input[type=checkbox]:checked::after{left:18px;background:#fff}
-      #group-priorities .priority-row input[type=checkbox]{appearance:none;width:30px;height:18px;border-radius:12px;background:#991b1b;border:1px solid #ef4444;position:relative;flex:none;margin:0;cursor:pointer;transition:background .15s,border-color .15s}
-      #group-priorities .priority-row input[type=checkbox]::after{content:'';position:absolute;width:12px;height:12px;left:2px;top:2px;border-radius:50%;background:#fee2e2;transition:left .15s}
-      #group-priorities .priority-row input[type=checkbox]:checked{background:#16a34a;border-color:#22c55e}
-      #group-priorities .priority-row input[type=checkbox]:checked::after{left:14px;background:#fff}
+      #group-priorities .priority-tile input[type=checkbox]{appearance:none;width:28px;height:16px;border-radius:12px;background:#991b1b;border:1px solid #ef4444;position:relative;flex:none;margin:0;cursor:pointer;transition:background .15s,border-color .15s}
+      #group-priorities .priority-tile input[type=checkbox]::after{content:'';position:absolute;width:10px;height:10px;left:2px;top:2px;border-radius:50%;background:#fee2e2;transition:left .15s}
+      #group-priorities .priority-tile input[type=checkbox]:checked{background:#16a34a;border-color:#22c55e}
+      #group-priorities .priority-tile input[type=checkbox]:checked::after{left:14px;background:#fff}
       .social-mode-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}
       .social-toggle{display:flex!important;align-items:flex-start!important;gap:6px!important;margin:0!important;padding:7px!important;border:1px solid #30413d;border-radius:8px;background:#101e1a;line-height:1.15;cursor:pointer;min-height:46px!important}
       .social-toggle:has(input:checked){border-color:#5b8252;background:#182d1f}
@@ -425,6 +436,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
               <option value="Sproutroot Surprise">Sproutroot Surprise</option>
             </select>
           </label>
+          <label class="feature-switch"><span>Bón phân tất cả 4 ô (tắt = chỉ Ô 1)</span><input id="crop-fert-all" type="checkbox" checked></label>
           <small>Ưu tiên hạt 1 → 4. Chỉ bón cây đúng loại đã chọn.</small>
           <label><input id="buy-seed-crop" type="checkbox"> Mua tất cả hạt Crop đang bán</label>
         </details>
@@ -452,6 +464,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
               <option value="Turbofruit Mix">Turbofruit Mix</option>
             </select>
           </label>
+          <label class="feature-switch"><span>Bón phân tất cả 4 ô (tắt = chỉ Ô 1)</span><input id="fruit-fert-all" type="checkbox"></label>
           <small>Thu → chặt gốc → trồng lại. Không bón ô trống.</small>
           <label><input id="buy-seed-fruit" type="checkbox"> Mua tất cả hạt Fruit đang bán</label>
         </details>
@@ -651,10 +664,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           <p id="social-status" class="info-banner" role="status">Bạn bè: chưa chạy.</p>
         </details>
         <details id="priority-section" class="section-group panel-card" data-tab="settings"><summary>📋 Thứ tự ưu tiên</summary>
-          <small>Chạy từ trên xuống, bỏ qua nhóm chưa sẵn sàng. Đổi số để chuyển thẳng đến vị trí mong muốn.</small>
+          <small>Kéo và thả các ô lắp ghép để đổi thứ tự chạy (#1 → cuối). Hỗ trợ phím ↑/↓ khi chọn ô.</small>
           <input id="priority-search" type="text" data-ui-only="true" placeholder="Lọc nhanh nhóm...">
           <div class="priority-tools"><span id="priority-count"></span><button id="priority-filter" type="button" aria-pressed="false">Chỉ hiện đang bật</button></div>
-          <div class="toggles" id="group-priorities" style="display:flex;flex-direction:column;gap:4px">
+          <div class="toggles" id="group-priorities">
             <label><input type="checkbox" data-kind="wood" checked> Gỗ</label>
             <label><input type="checkbox" data-kind="stone"> Đá</label>
             <label><input type="checkbox" data-kind="crop"> Crop · Hoa màu</label>
@@ -693,7 +706,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   }
   mountPanel();
   // Keep panel interactions from bubbling into the game's map controls.
-  for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "wheel", "touchstart", "touchmove"])
+  for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "wheel", "touchstart", "touchmove", "dragstart", "dragover", "drop"])
     host.addEventListener(type, event => event.stopPropagation(), { passive: true });
   const cropSeedSelect = uiEl("crop-seed");
   cropSeedSelect.replaceChildren(...[...new Set(Object.values(CROP_SEASONS).flat())].map(name => {
@@ -730,39 +743,99 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   flowerLabel.innerHTML = '<input id="auto-flower" type="checkbox" data-kind="flower" checked> Hoa';
   priorityContainer.append(flowerLabel);
   const priorityNames = { wood: "Chặt cây", stone: "Đào đá", crop: "Hoa màu", fruit: "Trái cây", flower: "Hoa", hen: "Chăm gà", pet: "Pet House", honey: "Mật ong", compost: "Ủ phân", salt: "Aging Shed", crafting: "Crafting Box", delivery: "Delivery", saltNode: "Cào muối", firepit: "Fire Pit", kitchen: "Kitchen", bakery: "Bakery", deli: "Deli", smoothie: "Smoothie Shack", fishmarket: "Fish Market" };
+  const priorityIcons = { wood: "🪓", stone: "⛏️", crop: "🌾", fruit: "🍎", flower: "🌸", hen: "🐔", pet: "🐾", honey: "🍯", compost: "🪱", salt: "🧂", crafting: "🧰", delivery: "📦", saltNode: "🌊", firepit: "🔥", kitchen: "🍳", bakery: "🧁", deli: "🥪", smoothie: "🥤", fishmarket: "🐟" };
   let priorityOnlyEnabled = false;
+  let draggingPriorityKind = null;
   const priorityRows = new Map();
+  const movePriorityKind = (fromKind, toIndex) => {
+    const fromIndex = kinds.indexOf(fromKind);
+    if (fromIndex < 0) return;
+    const bounded = Math.max(0, Math.min(kinds.length - 1, toIndex));
+    if (fromIndex === bounded) return;
+    kinds.splice(fromIndex, 1);
+    kinds.splice(bounded, 0, fromKind);
+    renderGroupPriorities();
+    saveSettings();
+  };
   for (const kind of kinds) {
-    const label = priorityContainer.querySelector(`input[data-kind="${kind}"]`).parentElement;
+    const oldLabel = priorityContainer.querySelector(`input[data-kind="${kind}"]`).parentElement;
+    const input = oldLabel.querySelector("input");
+    oldLabel.remove();
     const row = document.createElement("div");
-    row.className = "priority-row";
+    row.className = "priority-tile";
+    row.draggable = true;
+    row.tabIndex = 0;
+    row.dataset.kind = kind;
+    row.title = `Kéo để đổi thứ tự ${priorityNames[kind]} (hoặc bấm ↑/↓)`;
+    const head = document.createElement("div");
+    head.className = "priority-tile-head";
+    const meta = document.createElement("div");
+    meta.className = "priority-tile-meta";
+    const grip = document.createElement("span");
+    grip.className = "priority-grip";
+    grip.textContent = "⋮⋮";
+    grip.setAttribute("aria-hidden", "true");
     const rank = document.createElement("span");
-    rank.style.cssText = "width:14px;text-align:center;color:#94a3b8;font-size:11px";
-    label.style.cssText = "flex:1;margin:0;min-width:0";
-    const input = label.querySelector("input");
-    label.replaceChildren(input, document.createTextNode(` ${priorityNames[kind]}`));
-    const position = document.createElement("select");
-    position.dataset.uiOnly = "true";
-    position.setAttribute("aria-label", `Vị trí ưu tiên ${priorityNames[kind]}`);
-    position.title = "Chuyển tới vị trí";
-    position.replaceChildren(...kinds.map((_, index) => new Option(String(index + 1), String(index))));
-    position.addEventListener("change", () => {
-        const next = Number(position.value), index = kinds.indexOf(kind);
-        kinds.splice(index, 1);
-        kinds.splice(next, 0, kind);
-        renderGroupPriorities();
-        saveSettings();
-    });
+    rank.className = "priority-rank";
+    meta.append(grip, rank);
+    input.setAttribute("aria-label", `Bật/tắt ${priorityNames[kind]}`);
+    head.append(meta, input);
+    const body = document.createElement("div");
+    body.className = "priority-tile-body";
+    const icon = document.createElement("span");
+    icon.className = "priority-tile-icon";
+    icon.textContent = priorityIcons[kind] || "🧩";
+    icon.setAttribute("aria-hidden", "true");
+    const name = document.createElement("span");
+    name.className = "priority-tile-name";
+    name.textContent = priorityNames[kind];
+    body.append(icon, name);
+    row.append(head, body);
     input.addEventListener("change", renderGroupPriorities);
-    row.append(rank, label, position);
-    priorityRows.set(kind, { row, rank, position, input });
+    row.addEventListener("dragstart", event => {
+      if (event.target === input) { event.preventDefault(); return; }
+      draggingPriorityKind = kind;
+      row.classList.add("priority-dragging");
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", kind);
+      }
+    });
+    row.addEventListener("dragover", event => {
+      if (!draggingPriorityKind || draggingPriorityKind === kind) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+      row.classList.add("priority-drop-target");
+    });
+    row.addEventListener("dragleave", () => row.classList.remove("priority-drop-target"));
+    row.addEventListener("drop", event => {
+      event.preventDefault();
+      row.classList.remove("priority-drop-target");
+      const dragged = draggingPriorityKind || event.dataTransfer?.getData("text/plain");
+      if (!dragged || dragged === kind) return;
+      movePriorityKind(dragged, kinds.indexOf(kind));
+    });
+    row.addEventListener("dragend", () => {
+      draggingPriorityKind = null;
+      for (const item of priorityRows.values())
+        item.row.classList.remove("priority-dragging", "priority-drop-target");
+    });
+    row.addEventListener("keydown", event => {
+      if (event.target === input) return;
+      const idx = kinds.indexOf(kind);
+      if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+        event.preventDefault(); movePriorityKind(kind, idx - 1); row.focus();
+      } else if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+        event.preventDefault(); movePriorityKind(kind, idx + 1); row.focus();
+      }
+    });
+    priorityRows.set(kind, { row, rank, input });
   }
   function renderGroupPriorities() {
     const query = (uiEl("priority-search")?.value || "").trim().toLowerCase();
     kinds.forEach((kind, index) => {
-      const { row, rank, position, input } = priorityRows.get(kind);
-      rank.textContent = String(index + 1);
-      position.value = String(index);
+      const { row, rank, input } = priorityRows.get(kind);
+      rank.textContent = `#${index + 1}`;
       const matchQuery = !query || priorityNames[kind].toLowerCase().includes(query) || kind.toLowerCase().includes(query);
       row.hidden = (priorityOnlyEnabled && !input.checked) || !matchQuery;
       row.classList.toggle("priority-off", !input.checked);
@@ -3560,13 +3633,24 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const cropFertilizer = seedControls.crop.fertilizer.value.trim();
     // Fertilise configured crops even after the last seed has been planted.
     // The active planting select becomes empty when inventory runs out.
+    const cropFertCtrl = uiEl("crop-fert-all");
+    const cropFertCount = typeof cropFertCtrl?.checked === "boolean"
+      ? (cropFertCtrl.checked ? 4 : 1)
+      : (autoNextSeedControl.checked ? 4 : 1);
     const fertilizableCrops = new Set(seedControls.crop.priorities
-      .slice(0, autoNextSeedControl.checked ? 4 : 1)
+      .slice(0, cropFertCount)
       .map(select => select.value)
       .filter(seed => seed && seed !== "none")
       .map(seed => seed.replace(/ Seed$/, "")));
     const fruitSeed = seedControls.fruit.selected.value.trim();
     const fruitFertilizer = seedControls.fruit.fertilizer.value.trim();
+    const fruitFertCtrl = uiEl("fruit-fert-all");
+    const fruitFertSeeds = typeof fruitFertCtrl?.checked === "boolean" && seedControls.fruit.priorities?.length
+      ? seedControls.fruit.priorities.slice(0, fruitFertCtrl.checked ? 4 : 1).map(select => select.value)
+      : [fruitSeed];
+    const fertilizableFruits = new Set(fruitFertSeeds
+      .filter(seed => seed && seed !== "none")
+      .map(seed => seed.replace(/ (Seed|Plant)$/, "")));
     let requiredItem = null;
     const requireItem = item => {
       if (!item || item === "none") {
@@ -3674,7 +3758,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         const fert = fruitFertilizer;
 
         if (action === "bón phân fruit") {
-          if (!resource.fruit || resource.fruit.name !== seed.replace(/ (Seed|Plant)$/, "")) continue;
+          if (!resource.fruit || !fertilizableFruits.has(resource.fruit.name)) continue;
           if (resource.fertiliser || !requireItem(fert)) continue;
         }
 
@@ -3773,7 +3857,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
               event: { type: "fruit.planted", index: String(id), seed },
               before: fingerprint(patch),
             });
-          } else if (fert !== "none" && !patch.fertiliser && patch.fruit?.name === seed.replace(/ (Seed|Plant)$/, "") && requireItem(fert)) {
+          } else if (fert !== "none" && !patch.fertiliser && fertilizableFruits.has(patch.fruit?.name) && requireItem(fert)) {
             const key = `fruit:${id}`;
             if (!candidates.has(key)) candidates.set(key, {
               key, kind: "fruit", id: String(id), action: "bón phân fruit", requiredItem, phaser: true, bridge, service,

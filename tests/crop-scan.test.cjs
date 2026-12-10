@@ -5,19 +5,19 @@ const source = readFileSync(`${__dirname}/../sunflower_land_auto_farmer.js`, 'ut
 const body = source.slice(source.indexOf('  function scan('), source.indexOf('  function powerDialog()'));
 
 function scanCrop(stage, options = {}) {
-  const { fertiliser, fert = 'Sprout Mix', selectedItem = fert, stock = 2, active = true } = options;
-  const crop = stage ? { name: 'Sunflower', plantedAt: 1 } : undefined;
+  const { fertiliser, fert = 'Sprout Mix', selectedItem = fert, stock = 2, active = true, cropName = 'Sunflower', fertAll, priorities } = options;
+  const crop = stage ? { name: cropName, plantedAt: 1 } : undefined;
   const game = { season: { season: options.season || 'spring' }, inventory: { [fert]: stock, 'Sunflower Seed': 3 }, crops: { 1: { crop, fertiliser } } };
   const deps = {
-    syncCropSeason: () => {}, seasonalCropSeeds: season => season === 'spring' ? ['Sunflower Seed'] : ['Potato Seed'],
+    syncCropSeason: () => {}, seasonalCropSeeds: season => season === 'spring' ? ['Sunflower Seed', 'Potato Seed'] : ['Potato Seed'],
     reactRoot: () => ({}),
     fibers: () => [{ memoizedProps: { cropName: crop?.name, stage, island: {} } }],
     gameContext: () => ({ selectedItem, shortcutItem: options.shortcutItem, gameService: { getSnapshot: () => ({ context: { state: game } }) } }),
     recoveringTreeID: () => null, resourceID: () => '1', clickHost: () => ({}),
     visible: () => true, fingerprint: JSON.stringify, enabled: { crop: active },
     ui: { querySelector: id => ({ value: id === '#crop-seed' ? 'Sunflower Seed' : fert }) },
-    uiEl: id => ({ value: id === 'crop-seed' ? 'Sunflower Seed' : fert }),
-    seedControls: { crop: { selected: { value: 'Sunflower Seed' }, fertilizer: { value: fert }, priorities: [{ value: 'Sunflower Seed' }] }, fruit: { selected: { value: 'Apple Seed' }, fertilizer: { value: 'none' }, priorities: [{ value: 'Apple Seed' }] } },
+    uiEl: id => id === 'crop-fert-all' ? (fertAll === undefined ? {} : { checked: fertAll }) : ({ value: id === 'crop-seed' ? 'Sunflower Seed' : fert }),
+    seedControls: { crop: { selected: { value: 'Sunflower Seed' }, fertilizer: { value: fert }, priorities: priorities || [{ value: 'Sunflower Seed' }] }, fruit: { selected: { value: 'Apple Seed' }, fertilizer: { value: 'none' }, priorities: [{ value: 'Apple Seed' }] } },
     autoNextSeedControl: { checked: false },
     selectAvailableSeed: () => 'Sunflower Seed',
     syncSaltNodeStatus: () => {},
@@ -66,4 +66,11 @@ test('automatic selection prepares the required compost or seed without changing
   assert.equal(seed.candidates.get('crop:1').requiredItem, 'Sunflower Seed');
   assert.equal(selections, 0);
   assert.equal(scanCrop('halfway', { selectedItem: 'Axe', shortcutItem, stock: 0 }).candidates.size, 0);
+});
+
+test('crop-fert-all toggles fertilizing all 4 priority slots vs slot 1 only', () => {
+  const priorities = [{ value: 'Sunflower Seed' }, { value: 'Potato Seed' }, { value: 'none' }, { value: 'none' }];
+  assert.equal(scanCrop('seedling', { cropName: 'Potato', fertAll: false, priorities }).candidates.size, 0);
+  assert.equal(scanCrop('seedling', { cropName: 'Sunflower', fertAll: false, priorities }).candidates.get('crop:1')?.action, 'bón phân crop');
+  assert.equal(scanCrop('seedling', { cropName: 'Potato', fertAll: true, priorities }).candidates.get('crop:1')?.action, 'bón phân crop');
 });

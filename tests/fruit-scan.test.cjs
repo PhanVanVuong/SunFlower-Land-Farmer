@@ -4,10 +4,10 @@ const assert = require('node:assert/strict');
 const source = readFileSync(`${__dirname}/../sunflower_land_auto_farmer.js`, 'utf8');
 const body = source.slice(source.indexOf('  function scan('), source.indexOf('  function allTreesChopped('));
 
-function scanFruit(stage, { hasAxes = true, selectedItem = 'Apple Seed', fertiliser, fert = 'none' } = {}) {
+function scanFruit(stage, { hasAxes = true, selectedItem = 'Apple Seed', fertiliser, fert = 'none', fruitName = 'Apple', fertAll, priorities } = {}) {
   const props = { plantTree() {}, harvestFruit() {}, removeTree() {}, fertilise() {}, hasAxes, fertiliser };
   const el = {};
-  const fruit = stage === 'plantTree' ? undefined : { name: 'Apple', harvestsLeft: stage === 'removeTree' ? 0 : 2 };
+  const fruit = stage === 'plantTree' ? undefined : { name: fruitName, harvestsLeft: stage === 'removeTree' ? 0 : 2 };
   const game = { inventory: { 'Apple Seed': 3, 'Fruitful Blend': 2 }, crops: {}, fruitPatches: { 1: { fruit, fertiliser } } };
   const snapshot = { context: { state: game }, matches: () => true };
   const deps = {
@@ -17,8 +17,8 @@ function scanFruit(stage, { hasAxes = true, selectedItem = 'Apple Seed', fertili
     recoveringTreeID: () => null, resourceID: () => '1', clickHost: () => { throw Error('wrong host'); },
     visible: () => true, fingerprint: JSON.stringify, enabled: { fruit: true },
     ui: { querySelector: id => ({ value: id === '#fruit-seed' ? 'Apple Seed' : fert }) },
-    uiEl: id => ({ value: id === 'fruit-seed' ? 'Apple Seed' : fert }),
-    seedControls: { crop: { selected: { value: 'Sunflower Seed' }, fertilizer: { value: 'none' }, priorities: [] }, fruit: { selected: { value: 'Apple Seed' }, fertilizer: { value: fert }, priorities: [] } },
+    uiEl: id => id === 'fruit-fert-all' ? (fertAll === undefined ? {} : { checked: fertAll }) : ({ value: id === 'fruit-seed' ? 'Apple Seed' : fert }),
+    seedControls: { crop: { selected: { value: 'Sunflower Seed' }, fertilizer: { value: 'none' }, priorities: [] }, fruit: { selected: { value: 'Apple Seed' }, fertilizer: { value: fert }, priorities: priorities || [] } },
     autoNextSeedControl: { checked: false },
     selectAvailableSeed: () => 'Apple Seed',
     syncSaltNodeStatus: () => {},
@@ -43,4 +43,11 @@ test('empty soil can plant and reports the wrong selected item', () => {
 test('fertiliser spelling prevents repeated application and allows planting', () => {
   assert.equal(scanFruit('fertilise', { fert: 'Fruitful Blend', selectedItem: 'Fruitful Blend' }).candidates.get('fruit:1').action, 'bón phân fruit');
   assert.equal(scanFruit('plantTree', { fert: 'Fruitful Blend', fertiliser: { name: 'Fruitful Blend' } }).candidates.get('fruit:1').action, 'trồng');
+});
+
+test('fruit-fert-all toggles fertilizing all 4 priority slots vs slot 1 only', () => {
+  const priorities = [{ value: 'Apple Seed' }, { value: 'Banana Plant' }, { value: 'none' }, { value: 'none' }];
+  assert.equal(scanFruit('fertilise', { fert: 'Fruitful Blend', selectedItem: 'Fruitful Blend', fruitName: 'Banana', fertAll: false, priorities }).candidates.size, 0);
+  assert.equal(scanFruit('fertilise', { fert: 'Fruitful Blend', selectedItem: 'Fruitful Blend', fruitName: 'Apple', fertAll: false, priorities }).candidates.get('fruit:1')?.action, 'bón phân fruit');
+  assert.equal(scanFruit('fertilise', { fert: 'Fruitful Blend', selectedItem: 'Fruitful Blend', fruitName: 'Banana', fertAll: true, priorities }).candidates.get('fruit:1')?.action, 'bón phân fruit');
 });
