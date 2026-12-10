@@ -18,13 +18,13 @@ function setup(kind = 'crop') {
     uiEl: () => ({ checked: false }),
     fibers: () => [], reactRoot: () => null, syncCropSeason: () => {}, syncSaltNodeStatus: () => {}, selectAvailableSeed: () => '', applyMapView: () => {},
     tryCloseDialog: () => false,
-    tickSalt: () => false, tickCraftingBox: () => false, tickSaltNode: () => false, tickHoney: () => false, tickComposter: () => false,
+    tickSalt: () => false, tickCraftingBox: () => false, tickDelivery: () => false, tickSaltNode: () => false, tickHoney: () => false, tickComposter: () => false,
     tickAxeRestock: () => false, tickSeedBuy: () => false, tickHen: () => false, tickCooking: () => false,
     tickGiantFruit: () => false, tickSocial: () => false, tickFlowerPlant: () => false, tickPet: () => false, tickPetWake: () => false,
     stop: reason => { throw Error(reason); }, window: { setTimeout: () => 1 }, console };
   const run = new Function(...Object.keys(deps), `
     let running=true,timer=0,lastClick=0,pending=initial,itemSelection=null,lastKind=-1,_tickId=0,
-      cookingTask=null,saltTask=null,craftingTask=null,saltNodeTask=null,honeyTask=null,compostTask=null,axeRestockTask=null,
+      cookingTask=null,saltTask=null,craftingTask=null,deliveryTask=null,saltNodeTask=null,honeyTask=null,compostTask=null,axeRestockTask=null,
       seedBuyTask=null,henTask=null,giantFruitTask=null,socialTask=null,flowerPlantTask=null,petTask=null,petWakePending=null,
       woodRow=null,saving=null,power=null,preparedTarget=null,activeKind=null,activeKindEmptySince=null,
       idleScans=0,nextPetWakeCheck=0,lastWoodChopAt=null;
