@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.10
+// @version      1.5.11
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -885,6 +885,12 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   const settingsControls = [...ui.querySelectorAll("input,textarea,select:not([data-ui-only])")];
   const powerSkillSelections = Object.fromEntries(SUPPORTED_POWER_SKILLS.map(name =>
     [name, savedSettings.powerSkills?.[name] !== false]));
+  const DELIVERY_TICKET_NPCS = ["pumpkin' pete", "bert", "finley", "raven", "miranda", "finn", "pharaoh", "cornwell", "timmy", "tywin", "jester"];
+  const DELIVERY_COIN_NPCS = ["peggy", "blacksmith", "betty", "corale", "tango", "old salty", "victoria"];
+  const DELIVERY_SFL_NPCS = ["grimbly", "grimtooth", "grubnuk", "gambit", "gordo", "guria"];
+  const DELIVERY_ALL_NPCS = [...DELIVERY_TICKET_NPCS, ...DELIVERY_COIN_NPCS, ...DELIVERY_SFL_NPCS];
+  const deliveryDisabledNpcs = new Set(Array.isArray(savedSettings.deliveryDisabledNpcs)
+    ? savedSettings.deliveryDisabledNpcs.map(name => String(name).toLowerCase()) : []);
   const settingName = input => input.type === "checkbox" && input.dataset.kind ? `kind:${input.dataset.kind}` : input.id;
   for (const input of settingsControls) {
     let value = savedSettings.controls?.[settingName(input)] ?? savedSettings.controls?.[input.id] ?? savedSettings.controls?.[{ "priority-salt": "auto-salt", "priority-hen": "auto-hen", "priority-honey": "auto-honey" }[input.id]] ?? (input.id === "grow-interval"
@@ -1262,26 +1268,6 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         const name = document.createElement("span"); name.textContent = label;
         return [icon, name];
       }
-      if (craftingRecipe) {
-        const icon = document.createElement(value === "none" ? "span" : "img");
-        if (value === "none") icon.textContent = "🧰";
-        else {
-          const urls = craftingIcon(value);
-          icon.src = urls[0];
-          icon.alt = ""; icon.loading = "lazy";
-          let idx = 0;
-          icon.addEventListener("error", () => {
-            idx++;
-            if (idx < urls.length) { icon.src = urls[idx]; return; }
-            const fallback = document.createElement("span");
-            fallback.className = "item-no-icon";
-            fallback.textContent = "🧰";
-            icon.replaceWith(fallback);
-          });
-        }
-        const name = document.createElement("span"); name.textContent = label;
-        return [icon, name];
-      }
       const cropName = value.replace(/ Seed$/, "");
       const cropIcon = priorityGroup?.dataset.kind === "crop" && priorityGroup.dataset.iconBase && value !== "none"
         ? `${priorityGroup.dataset.iconBase}/${cropName === "Broccoli" ? "brocolli" : cropName.toLowerCase()}/seed.png` : "";
@@ -1568,12 +1554,6 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     panelContent.scrollTop = 0;
     fitPanelHeight();
   }
-  const DELIVERY_TICKET_NPCS = ["pumpkin' pete", "bert", "finley", "raven", "miranda", "finn", "pharaoh", "cornwell", "timmy", "tywin", "jester"];
-  const DELIVERY_COIN_NPCS = ["peggy", "blacksmith", "betty", "corale", "tango", "old salty", "victoria"];
-  const DELIVERY_SFL_NPCS = ["grimbly", "grimtooth", "grubnuk", "gambit", "gordo", "guria"];
-  const DELIVERY_ALL_NPCS = [...DELIVERY_TICKET_NPCS, ...DELIVERY_COIN_NPCS, ...DELIVERY_SFL_NPCS];
-  const deliveryDisabledNpcs = new Set(Array.isArray(savedSettings.deliveryDisabledNpcs)
-    ? savedSettings.deliveryDisabledNpcs.map(name => String(name).toLowerCase()) : []);
   function renderDeliveryNpcControls() {
     const hostEl = uiEl("delivery-npc-groups");
     if (!hostEl) return;
@@ -7590,34 +7570,34 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       return readyAt;
     });
   }
-  const CRAFTING_GAME_ASSETS = "https://sunflower-land.com/game-assets";
-  const CRAFTING_RAW_ASSETS = "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets";
-  const CRAFTING_MATERIAL_SLUGS = {
-    Cushion: "cushion", Timber: "timber", "Bee Box": "bee_box", Crimsteel: "crimsteel",
-    "Merino Cushion": "merino_cushion", "Ocean's Treasure": "oceans_treasure",
-    "Royal Bedding": "royal_bedding", "Royal Ornament": "royal_ornament",
-    "Kelp Fibre": "kelp_fibre", "Hardened Leather": "hardened_leather",
-    "Synthetic Fabric": "synthetic_fabric",
-  };
-  const CRAFTING_SPECIAL_ICONS = {
-    "Basic Bed": `${CRAFTING_GAME_ASSETS}/decorations/bed.webp`,
-    "Floral Bed": `${CRAFTING_RAW_ASSETS}/bumpkins/flower_bed.webp`,
-    "Sizzle Doll": `${CRAFTING_RAW_ASSETS}/sfts/dolls/sizzler_doll.webp`,
-    "Cluck Doll": `${CRAFTING_RAW_ASSETS}/sfts/dolls/cluky_doll.webp`,
-    "Pig Doll": `${CRAFTING_RAW_ASSETS}/sfts/pig_doll.webp`,
-    "Basic Bear": `${CRAFTING_RAW_ASSETS}/sfts/bears/basic_bear.png`,
-    "Jacuzzi Bear": `${CRAFTING_RAW_ASSETS}/sfts/bears/spa_bear.webp`,
-    "Pig Plush": `${CRAFTING_RAW_ASSETS}/sfts/pig_plush.webp`,
-  };
   function craftingIcon(name) {
     if (!name || name === "none") return [];
-    if (CRAFTING_MATERIAL_SLUGS[name]) return [`${CRAFTING_GAME_ASSETS}/crafting/${CRAFTING_MATERIAL_SLUGS[name]}.webp`];
-    if (CRAFTING_SPECIAL_ICONS[name]) return [CRAFTING_SPECIAL_ICONS[name]];
+    const gameAssets = "https://sunflower-land.com/game-assets";
+    const rawAssets = "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets";
+    const materialSlugs = {
+      Cushion: "cushion", Timber: "timber", "Bee Box": "bee_box", Crimsteel: "crimsteel",
+      "Merino Cushion": "merino_cushion", "Ocean's Treasure": "oceans_treasure",
+      "Royal Bedding": "royal_bedding", "Royal Ornament": "royal_ornament",
+      "Kelp Fibre": "kelp_fibre", "Hardened Leather": "hardened_leather",
+      "Synthetic Fabric": "synthetic_fabric",
+    };
+    const specialIcons = {
+      "Basic Bed": `${gameAssets}/decorations/bed.webp`,
+      "Floral Bed": `${rawAssets}/bumpkins/flower_bed.webp`,
+      "Sizzle Doll": `${rawAssets}/sfts/dolls/sizzler_doll.webp`,
+      "Cluck Doll": `${rawAssets}/sfts/dolls/cluky_doll.webp`,
+      "Pig Doll": `${rawAssets}/sfts/pig_doll.webp`,
+      "Basic Bear": `${rawAssets}/sfts/bears/basic_bear.png`,
+      "Jacuzzi Bear": `${rawAssets}/sfts/bears/spa_bear.webp`,
+      "Pig Plush": `${rawAssets}/sfts/pig_plush.webp`,
+    };
+    if (materialSlugs[name]) return [`${gameAssets}/crafting/${materialSlugs[name]}.webp`];
+    if (specialIcons[name]) return [specialIcons[name]];
     const snake = name.toLowerCase().replace(/'/g, "").replace(/[ -]+/g, "_");
-    if (name === "Doll" || / Doll$/.test(name)) return [`${CRAFTING_RAW_ASSETS}/sfts/dolls/${snake}.webp`, `${CRAFTING_RAW_ASSETS}/sfts/${snake}.webp`];
-    if (/ Bed$/.test(name)) return [`${CRAFTING_RAW_ASSETS}/bumpkins/${snake}.webp`, `${CRAFTING_RAW_ASSETS}/sfts/${snake}.webp`];
-    if (/ Bear$/.test(name)) return [`${CRAFTING_RAW_ASSETS}/sfts/bears/${snake}.webp`, `${CRAFTING_RAW_ASSETS}/sfts/bears/${snake}.png`];
-    return [`${CRAFTING_GAME_ASSETS}/crafting/${snake}.webp`, `${CRAFTING_RAW_ASSETS}/sfts/${snake}.webp`];
+    if (name === "Doll" || / Doll$/.test(name)) return [`${rawAssets}/sfts/dolls/${snake}.webp`, `${rawAssets}/sfts/${snake}.webp`];
+    if (/ Bed$/.test(name)) return [`${rawAssets}/bumpkins/${snake}.webp`, `${rawAssets}/sfts/${snake}.webp`];
+    if (/ Bear$/.test(name)) return [`${rawAssets}/sfts/bears/${snake}.webp`, `${rawAssets}/sfts/bears/${snake}.png`];
+    return [`${gameAssets}/crafting/${snake}.webp`, `${rawAssets}/sfts/${snake}.webp`];
   }
   function formatCraftDuration(ms) {
     const n = Number(ms || 0);

@@ -272,3 +272,11 @@ test("craftingIcon resolves verified CDN and repo URLs for materials, dolls, bed
   assert.match(api.icon("Jacuzzi Bear")[0], /sfts\/bears\/spa_bear\.webp$/);
   assert.match(api.icon("Basic Bear")[0], /sfts\/bears\/basic_bear\.png$/);
 });
+
+test("craftingIcon is TDZ-safe during early UI init and deliveryDisabledNpcs precedes saveSettings", () => {
+  const fnStart = source.indexOf("  function craftingIcon(");
+  const fnEnd = source.indexOf("  function formatCraftDuration(");
+  const standaloneIcon = new Function(`${source.slice(fnStart, fnEnd)}; return craftingIcon;`)();
+  assert.equal(standaloneIcon("Timber")[0], "https://sunflower-land.com/game-assets/crafting/timber.webp");
+  assert.ok(source.indexOf("const deliveryDisabledNpcs =") < source.indexOf("function saveSettings()"));
+});
