@@ -91,3 +91,19 @@ test('does not open Market if every seed is unavailable', () => {
     const kinds = ['crop']; ${body}; return tickSeedBuy;`)(...Object.values(deps));
   assert.equal(tick(g, 'crop'), false);
 });
+test('ended Chapter Crop Week event seeds are excluded from seasonal list and Market buy rules', () => {
+  const g = farm();
+  g.stock['Crystal Leaf Seed'] = 36;
+  g.stock['Saltwort Seed'] = 36;
+  g.inventory['Crystal Leaf Seed'] = 5;
+  g.features = { CHAPTER_CROP_WEEK_EARLY_ACCESS: true };
+  assert.equal(rules.canBuySeed('Crystal Leaf Seed', g), false);
+  assert.equal(rules.canBuySeed('Saltwort Seed', g), false);
+  const seasonSlice = source.slice(source.indexOf('  const CROP_SEASONS ='), source.indexOf('  const _uiCache ='));
+  const seasonalCropSeeds = new Function(`${seasonSlice}; return seasonalCropSeeds;`)();
+  for (const s of ['spring', 'summer', 'autumn', 'winter']) {
+    const list = seasonalCropSeeds(s, g);
+    assert.equal(list.includes('Crystal Leaf Seed'), false);
+    assert.equal(list.includes('Saltwort Seed'), false);
+  }
+});

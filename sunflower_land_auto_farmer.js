@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.7
+// @version      1.5.8
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -197,14 +197,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     return [...seeds, ...["Celestine Seed", "Lunara Seed", "Duskberry Seed"]
       .filter(seed => Number(game.inventory?.[seed] ?? 0) >= 1)];
   }
-  function seasonalCropSeeds(season, game = null) {
-    const seeds = (CROP_SEASONS[season] || []).map(name => `${name} Seed`);
-    // Official chapterCropWeek.ts window; also allow early-access flag or owned seed.
-    const now = Date.now();
-    if ((now >= Date.parse("2026-10-19T00:00:00Z") && now < Date.parse("2026-10-26T00:00:00Z")) ||
-      game?.features?.CHAPTER_CROP_WEEK_EARLY_ACCESS || Number(game?.inventory?.["Crystal Leaf Seed"] || 0) >= 1)
-      seeds.push("Crystal Leaf Seed");
-    return seeds;
+  function seasonalCropSeeds(season) {
+    return (CROP_SEASONS[season] || []).map(name => `${name} Seed`);
   }
 
   const _uiCache = new Map();
@@ -669,7 +663,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "wheel", "touchstart", "touchmove"])
     host.addEventListener(type, event => event.stopPropagation(), { passive: true });
   const cropSeedSelect = uiEl("crop-seed");
-  cropSeedSelect.replaceChildren(...[...new Set([...Object.values(CROP_SEASONS).flat(), "Crystal Leaf"])].map(name => {
+  cropSeedSelect.replaceChildren(...[...new Set(Object.values(CROP_SEASONS).flat())].map(name => {
     const option = document.createElement("option");
     option.value = option.textContent = `${name} Seed`;
     return option;
@@ -1177,7 +1171,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         return [icon, name];
       }
       const cropName = value.replace(/ Seed$/, "");
-      const cropIcon = priorityGroup?.dataset.kind === "crop" && priorityGroup.dataset.iconBase && value !== "none" && cropName !== "Crystal Leaf"
+      const cropIcon = priorityGroup?.dataset.kind === "crop" && priorityGroup.dataset.iconBase && value !== "none"
         ? `${priorityGroup.dataset.iconBase}/${cropName === "Broccoli" ? "brocolli" : cropName.toLowerCase()}/seed.png` : "";
       let flowerIcon = "";
       if (flowerPicker && value && value !== "none") {
@@ -3183,7 +3177,6 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     Beetroot: 14400, Pepper: 14400, Cauliflower: 28800, Parsnip: 43200,
     Eggplant: 57600, Corn: 72000, Onion: 72000, Radish: 86400, Wheat: 86400,
     Turnip: 86400, Kale: 129600, Artichoke: 129600, Barley: 172800,
-    Saltwort: 3600, "Crystal Leaf": 3600,
   };
   const FRUIT_GROW_SECONDS = {
     Tomato: 7200, Lemon: 14400, Blueberry: 21600, Orange: 28800,
@@ -5116,8 +5109,6 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     "Kale Seed": [60, 7.0, 2155, "Crop Plot", 2.5],
     "Artichoke Seed": [60, 7.0, 3405, "Crop Plot", 2.5],
     "Barley Seed": [60, 10.0, 22905, "Crop Plot", 2.5],
-    "Saltwort Seed": [0, 10.0, 0, "Crop Plot", 2.5],
-    "Crystal Leaf Seed": [36, 10.0, 0, "Crop Plot", 2.5],
     "Tomato Seed": [20, 5.0, 18405, "Fruit Patch", 2.5],
     "Lemon Seed": [20, 15.0, 14405, "Fruit Patch", 2.5],
     "Blueberry Seed": [20, 30.0, 18405, "Fruit Patch", 2],
