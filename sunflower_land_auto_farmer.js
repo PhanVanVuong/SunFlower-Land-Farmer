@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.16
+// @version      1.5.17
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -7748,6 +7748,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   }
   function deliveryItemIcons(name) {
     const raw = "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets";
+    const ga = "https://sunflower-land.com/game-assets";
     if (name === "coins") return [`${raw}/icons/coins.webp`];
     if (name === "sfl") return [`${raw}/icons/flower_token.webp`];
     const urls = [];
@@ -7759,48 +7760,57 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       add(`${raw}/fish/${fSlug}.png`);
     }
     const special = {
-      Earthworm: "composters/earthworm.png",
-      Grub: "composters/grub.png",
-      "Red Wiggler": "composters/red_wiggler.png",
-      Apple: "resources/apple.png",
-      Blueberry: "resources/blueberry.png",
-      Orange: "resources/orange.png",
-      Banana: "resources/banana.png",
-      Tomato: "fruits/tomato/tomato.png",
-      Lemon: "fruits/lemon/lemon.png",
-      Grape: "greenhouse/grape.webp",
-      Olive: "greenhouse/olive.webp",
-      Rice: "greenhouse/rice.webp",
-      Seaweed: "fish/seaweed.png",
-      Egg: "resources/egg.png",
-      Milk: "resources/milk.webp",
-      Leather: "resources/leather.webp",
-      Wool: "resources/wool.webp",
-      "Merino Wool": "resources/merino_wool.webp",
-      Feather: "resources/feather.webp",
-      Honey: "resources/honey.png",
-      Salt: "resources/salt.webp",
-      Wood: "resources/wood.png",
-      Stone: "resources/stone.png",
-      Iron: "resources/iron.png",
-      Gold: "resources/gold.png",
-      Crimstone: "resources/crimstone.png",
-      Sunstone: "resources/sunstone.png",
-      Oil: "resources/oil.webp",
-      "Wild Mushroom": "resources/wild_mushroom.png",
-      "Magic Mushroom": "resources/magic_mushroom.png",
-      Truffle: "resources/truffle.webp",
+      Earthworm: `${raw}/composters/earthworm.png`,
+      Grub: `${raw}/composters/grub.png`,
+      "Red Wiggler": `${raw}/composters/red_wiggler.png`,
+      Apple: `${raw}/resources/apple.png`,
+      Blueberry: `${raw}/resources/blueberry.png`,
+      Orange: `${raw}/resources/orange.png`,
+      Banana: `${raw}/resources/banana.png`,
+      Tomato: `${raw}/fruit/tomato/tomato.webp`,
+      Lemon: `${raw}/resources/lemon.webp`,
+      Celestine: `${ga}/fruit/celestine/celestine.webp`,
+      Lunara: `${ga}/fruit/lunara/lunara.webp`,
+      Duskberry: `${ga}/fruit/duskberry/duskberry.webp`,
+      Grape: `${raw}/greenhouse/grape.webp`,
+      Olive: `${raw}/greenhouse/olive.webp`,
+      Rice: `${raw}/greenhouse/rice.webp`,
+      Seaweed: `${raw}/fish/seaweed.png`,
+      Egg: `${ga}/resources/animals/egg.png`,
+      Milk: `${ga}/resources/animals/milk.webp`,
+      Leather: `${ga}/resources/animals/leather.webp`,
+      Wool: `${ga}/resources/animals/wool.webp`,
+      "Merino Wool": `${ga}/resources/animals/merino_wool.webp`,
+      Feather: `${ga}/resources/animals/feather.webp`,
+      Honey: `${raw}/resources/honey.png`,
+      Salt: `${raw}/resources/salt.webp`,
+      "Refined Salt": `${raw}/resources/refined_salt.webp`,
+      Wood: `${ga}/resources/wood.png`,
+      Stone: `${ga}/resources/stone.png`,
+      Iron: `${raw}/resources/iron_ore.png`,
+      Gold: `${raw}/resources/gold_ore.png`,
+      Crimstone: `${raw}/resources/crimstone.png`,
+      Sunstone: `${raw}/resources/sunstone/sunstone.png`,
+      Oil: `${raw}/resources/oil.webp`,
+      Obsidian: `${raw}/resources/obsidian.webp`,
+      "Wild Mushroom": `${ga}/resources/wild_mushroom.png`,
+      "Magic Mushroom": `${ga}/resources/magic_mushroom.png`,
+      Truffle: `${raw}/resources/truffle.webp`,
     };
-    if (special[name]) add(`${raw}/${special[name]}`);
+    if (special[name]) add(special[name]);
     if (typeof craftingIcon === "function") {
       const cu = craftingIcon(name);
       if (Array.isArray(cu)) cu.forEach(add);
     }
     const slug = String(name || "").toLowerCase().replace(/'/g, "").replace(/[ -]+/g, "_");
+    const cropSlug = slug === "broccoli" ? "brocolli" : slug;
+    add(`${ga}/crops/${cropSlug}/crop.png`);
     add(`${raw}/flowers/${slug}.webp`);
-    add(`${raw}/crops/${slug}/crop.png`);
+    add(`${raw}/pickled_crops/${slug}.webp`);
     add(`${raw}/resources/${slug}.png`);
     add(`${raw}/resources/${slug}.webp`);
+    add(`${ga}/resources/${slug}.png`);
+    add(`${ga}/resources/${slug}.webp`);
     return urls;
   }
   function deliveryFindCookCandidate(orders, game, cfg, now = Date.now()) {
