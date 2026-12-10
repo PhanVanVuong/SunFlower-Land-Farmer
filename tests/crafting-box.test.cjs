@@ -111,6 +111,7 @@ function setup(overrides = {}) {
      return {
        tick: tickCraftingBox,
        work: craftingWork,
+       icon: craftingIcon,
        maxBatches: craftingMaxBatches,
        readyAts: craftingQueueReadyAts,
        isDisabled: isCraftingBoxDisabled,
@@ -257,4 +258,17 @@ test("protects placed collectibles and FarmHand equipped wearables, and skips un
   // Unplaced Crafting Box returns null
   game.buildings["Crafting Box"] = [{ id: "cb-1" }];
   assert.equal(api.work(game, now), null);
+});
+
+test("craftingIcon resolves verified CDN and repo URLs for materials, dolls, beds, and bears", () => {
+  const { api } = setup();
+  assert.equal(api.icon("Timber")[0], "https://sunflower-land.com/game-assets/crafting/timber.webp");
+  assert.equal(api.icon("Cushion")[0], "https://sunflower-land.com/game-assets/crafting/cushion.webp");
+  assert.match(api.icon("Sizzle Doll")[0], /sfts\/dolls\/sizzler_doll\.webp$/);
+  assert.match(api.icon("Cluck Doll")[0], /sfts\/dolls\/cluky_doll\.webp$/);
+  assert.match(api.icon("Pig Doll")[0], /sfts\/pig_doll\.webp$/);
+  assert.match(api.icon("Floral Bed")[0], /bumpkins\/flower_bed\.webp$/);
+  assert.match(api.icon("Basic Bed")[0], /decorations\/bed\.webp$/);
+  assert.match(api.icon("Jacuzzi Bear")[0], /sfts\/bears\/spa_bear\.webp$/);
+  assert.match(api.icon("Basic Bear")[0], /sfts\/bears\/basic_bear\.png$/);
 });

@@ -281,3 +281,18 @@ test("Bakery, updated fish names, and Year in Review Not now handling", () => {
   assert.match(source, /"Sproutroot Surprise"/);
   assert.match(source, /year\\s\*in\\s\*review/);
 });
+
+test("phaserPlotFertile matches plant.ts Water Well capacity (17/18 + 8 * level) sorted by createdAt", () => {
+  const phaserPlotFertile = new Function(`${gameBridgeBody}; return phaserPlotFertile;`)();
+  const crops = {};
+  for (let i = 1; i <= 30; i++) crops[String(i)] = { x: i, y: 0, createdAt: i * 100 };
+  // Non-basic island + Level 1 Water Well = 18 + 8 = 26 fertile plots
+  const game = { island: { type: "spring" }, waterWell: { level: 1 }, buildings: { "Water Well": [{ coordinates: { x: 0, y: 0 } }] }, crops };
+  assert.equal(phaserPlotFertile("1", game), true);
+  assert.equal(phaserPlotFertile("26", game), true);
+  assert.equal(phaserPlotFertile("27", game), false);
+  // Basic island without Water Well = 17 fertile plots
+  const basic = { island: { type: "basic" }, waterWell: { level: 1 }, buildings: {}, crops };
+  assert.equal(phaserPlotFertile("17", basic), true);
+  assert.equal(phaserPlotFertile("18", basic), false);
+});
