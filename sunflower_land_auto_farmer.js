@@ -1,13 +1,15 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.12
+// @version      1.5.13
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
 // @downloadURL  https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
 // @run-at       document-end
-// @grant        none
+// @grant        GM_xmlhttpRequest
+// @grant        unsafeWindow
+// @connect      sfl.world
 // @noframes
 // ==/UserScript==
 
@@ -347,6 +349,9 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       .delivery-badge{font-size:9px;padding:1px 5px;border-radius:4px;white-space:nowrap;font-weight:700}
       .delivery-badge.ready{background:#233d24;color:#b4e181}.delivery-badge.done{background:#1c2d38;color:#7dd3fc}.delivery-badge.skip{background:#342624;color:#f5b7a5}
       .delivery-order-items{color:var(--muted);margin-top:2px;word-break:break-word}
+      .delivery-order-econ{color:#a8c59b;font-size:9px;margin-top:2px;font-variant-numeric:tabular-nums}
+      .delivery-price-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:6px 0;padding:5px 7px;border:1px solid var(--line);border-radius:7px;background:#0d1916;font-size:10px;color:var(--muted)}
+      .delivery-price-bar button{flex:none;min-height:24px;padding:2px 7px;font-size:10px}
       #delivery-blacklist{width:100%;min-height:46px;resize:vertical;border:1px solid #40554a;border-radius:7px;background:#0f1d1a;color:var(--text);padding:6px 8px;margin-top:4px;font:inherit;outline:none}
       .seed-priority-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;position:relative;margin:5px 0}
       .seed-priority-cell{min-width:0}.seed-priority-cell>label{text-align:center;margin:0 0 3px}
@@ -630,6 +635,15 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
             <label class="salt-toggle"><input id="delivery-coins" type="checkbox" checked><span><b>Coins</b><small>Tiền vàng</small></span></label>
             <label class="salt-toggle"><input id="delivery-sfl" type="checkbox"><span><b>FLOWER</b><small>Đơn SFL</small></span></label>
           </div>
+          <label class="feature-switch"><span>Chỉ giao khi Cost &lt; Reward (P2P -10%)</span><input id="delivery-profit-only" type="checkbox" checked></label>
+          <div class="fields">
+            <label>1 FLOWER = Coins<input id="delivery-coins-per-flower" type="number" min="1" max="1000000" step="1" value="1219"></label>
+            <label>Tối đa 🌸/Vé (0=thả)<input id="delivery-max-ticket-cost" type="number" min="0" max="100" step="0.05" value="0.5"></label>
+          </div>
+          <div class="delivery-price-bar">
+            <span id="delivery-price-meta">Giá P2P: đang chờ tải...</span>
+            <button id="delivery-price-refresh" type="button">↻ Cập nhật giá</button>
+          </div>
           <label><input id="delivery-allow-sfl-cost" type="checkbox"> Cho phép giao đơn yêu cầu trả FLOWER (mặc định chặn)</label>
           <label>Giới hạn Coins tối đa mỗi đơn (0 = chặn đơn đòi Coins)<input id="delivery-max-coins" type="number" min="0" max="10000000" step="1" value="0"></label>
           <label>Vật phẩm cần giữ / không giao (cách nhau bằng dấu phẩy)<textarea id="delivery-blacklist" placeholder="Ví dụ: Egg, Honey, Apple Cake"></textarea></label>
@@ -909,6 +923,12 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     } else if (input.id === "delivery-max-coins") {
       input.value = typeof value === "string" && value.trim() && Number.isFinite(Number(value))
         ? String(Math.min(10000000, Math.max(0, Math.floor(Number(value))))) : "0";
+    } else if (input.id === "delivery-coins-per-flower") {
+      input.value = typeof value === "string" && value.trim() && Number.isFinite(Number(value))
+        ? String(Math.min(1000000, Math.max(1, Math.floor(Number(value))))) : "1219";
+    } else if (input.id === "delivery-max-ticket-cost") {
+      input.value = typeof value === "string" && value.trim() && Number.isFinite(Number(value))
+        ? String(Math.min(100, Math.max(0, Number(value)))) : "0.5";
     } else if (input.id.startsWith("flower-quantity-")) {
       input.value = typeof value === "string" && value.trim() && Number.isFinite(Number(value))
         ? String(Math.min(9999, Math.max(0, Math.floor(Number(value))))) : "";
@@ -1616,10 +1636,13 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     updateCount();
   }
   renderDeliveryNpcControls();
-  for (const id of ["auto-delivery", "delivery-tickets", "delivery-coins", "delivery-sfl", "delivery-allow-sfl-cost", "delivery-max-coins", "delivery-blacklist"]) {
+  for (const id of ["auto-delivery", "delivery-tickets", "delivery-coins", "delivery-sfl", "delivery-profit-only", "delivery-coins-per-flower", "delivery-max-ticket-cost", "delivery-allow-sfl-cost", "delivery-max-coins", "delivery-blacklist"]) {
     uiEl(id)?.addEventListener("input", () => { deliveryRenderSig = ""; nextDeliveryCheck = 0; });
     uiEl(id)?.addEventListener("change", () => { deliveryRenderSig = ""; nextDeliveryCheck = 0; });
   }
+  uiEl("delivery-price-refresh")?.addEventListener("click", () => {
+    if (typeof refreshDeliveryPrices === "function") refreshDeliveryPrices(true);
+  });
   const panelTabs = [
     ["farm", "Trồng trọt"],
     ["mining", "Khai thác"],
@@ -3153,10 +3176,11 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     return false;
   }
 
+  const pageDocument = () => (typeof unsafeWindow !== "undefined" && unsafeWindow?.document) ? unsafeWindow.document : document;
   let _cachedRoot = null;
   function reactRoot() {
     if (_cachedRoot?.containerInfo?.isConnected && _cachedRoot.current) return _cachedRoot.current;
-    for (const rootEl of document.querySelectorAll("#root,#__next")) {
+    for (const rootEl of pageDocument().querySelectorAll("#root,#__next")) {
       for (const el of [rootEl, ...rootEl.children]) {
         const key = Object.keys(el).find(k => k.startsWith("__reactFiber$") ||
           k.startsWith("__reactContainer$"));
@@ -3278,8 +3302,9 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   }
 
   function findBodyFiber(pick) {
-    if (typeof document === "undefined" || !document.body) return null;
-    for (const el of document.body.children) {
+    const doc = typeof pageDocument === "function" ? pageDocument() : (typeof document !== "undefined" ? document : null);
+    if (!doc?.body) return null;
+    for (const el of doc.body.children) {
       const key = Object.keys(el).find(k => k.startsWith("__reactFiber$"));
       if (!key) continue;
       const stack = [el[key]];
@@ -4352,7 +4377,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
 
   function findSaveButtons() {
     const matches = [];
-    for (const button of document.querySelectorAll('button,[role="button"],div.cursor-pointer')) {
+    const saveDoc = typeof pageDocument === "function" ? pageDocument() : document;
+    for (const button of saveDoc.querySelectorAll('button,[role="button"],div.cursor-pointer')) {
       if (!visible(button) || button.closest('[disabled],[aria-disabled="true"],[inert]')) continue;
       const rect = button.getBoundingClientRect();
       if (rect.left <= innerWidth * 0.75 || rect.top <= innerHeight * 0.5 ||
@@ -7314,8 +7340,111 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   }
 
   let deliveryTask = null, nextDeliveryCheck = 0, deliveryRenderSig = "";
-  const DELIVERY_TICKET_SET = new Set(["pumpkin' pete", "bert", "finley", "raven", "miranda", "finn", "pharaoh", "cornwell", "timmy", "tywin", "jester"]);
+  const DELIVERY_TICKET_REWARDS = {
+    "pumpkin' pete": 1, bert: 2, miranda: 2, finley: 2, raven: 4,
+    finn: 5, timmy: 5, cornwell: 3, tywin: 10, jester: 4, pharaoh: 6,
+  };
+  const DELIVERY_TICKET_SET = new Set(Object.keys(DELIVERY_TICKET_REWARDS));
   const DELIVERY_REPUTATION_NPCS = new Set(["grimtooth", "grubnuk", "gordo", "guria", "gambit"]);
+  const DELIVERY_PRICES_KEY = "sfl-auto-farmer-prices-v1";
+  const DELIVERY_PRICES_TTL = 15 * 60 * 1000;
+  let deliveryPrices = { p2p: null, fetchedAt: 0, loading: false, error: null };
+  try {
+    const cached = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(DELIVERY_PRICES_KEY) || "null") : null;
+    if (cached && cached.p2p && typeof cached.p2p === "object" && Object.keys(cached.p2p).length) {
+      deliveryPrices.p2p = cached.p2p;
+      deliveryPrices.fetchedAt = Number(cached.fetchedAt || 0);
+    }
+  } catch {}
+  function updateDeliveryPriceMeta() {
+    const el = uiEl("delivery-price-meta");
+    if (!el) return;
+    const count = deliveryPrices.p2p ? Object.keys(deliveryPrices.p2p).length : 0;
+    if (deliveryPrices.loading && !count) { el.textContent = "Giá P2P: đang tải sfl.world..."; return; }
+    if (count) {
+      const time = deliveryPrices.fetchedAt ? new Date(deliveryPrices.fetchedAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "cache";
+      el.textContent = `Giá P2P: ${count} món · ${time}${deliveryPrices.error ? " (lỗi cập nhật)" : ""}`;
+    } else {
+      el.textContent = deliveryPrices.error ? `Giá P2P: ${deliveryPrices.error}` : "Giá P2P: chưa tải được.";
+    }
+  }
+  function refreshDeliveryPrices(force = false) {
+    const now = Date.now();
+    if (deliveryPrices.loading) return;
+    if (!force && deliveryPrices.p2p && now - deliveryPrices.fetchedAt < DELIVERY_PRICES_TTL) return;
+    if (typeof GM_xmlhttpRequest !== "function") {
+      deliveryPrices.error = "thiếu GM_xmlhttpRequest";
+      updateDeliveryPriceMeta();
+      return;
+    }
+    deliveryPrices.loading = true;
+    deliveryPrices.error = null;
+    updateDeliveryPriceMeta();
+    GM_xmlhttpRequest({
+      method: "GET",
+      url: "https://sfl.world/api/v1/prices",
+      timeout: 10000,
+      onload: res => {
+        deliveryPrices.loading = false;
+        try {
+          const parsed = JSON.parse(res.responseText);
+          const p2p = parsed?.data?.p2p;
+          if (p2p && typeof p2p === "object" && Object.keys(p2p).length) {
+            deliveryPrices.p2p = p2p;
+            deliveryPrices.fetchedAt = Date.now();
+            deliveryPrices.error = null;
+            try { localStorage.setItem(DELIVERY_PRICES_KEY, JSON.stringify({ p2p, fetchedAt: deliveryPrices.fetchedAt })); } catch {}
+            deliveryRenderSig = "";
+            nextDeliveryCheck = 0;
+          } else {
+            deliveryPrices.error = "dữ liệu trống";
+          }
+        } catch {
+          deliveryPrices.error = "lỗi đọc JSON";
+        }
+        updateDeliveryPriceMeta();
+      },
+      onerror: () => {
+        deliveryPrices.loading = false;
+        deliveryPrices.error = "không kết nối được sfl.world";
+        updateDeliveryPriceMeta();
+      },
+      ontimeout: () => {
+        deliveryPrices.loading = false;
+        deliveryPrices.error = "quá thời gian tải giá";
+        updateDeliveryPriceMeta();
+      },
+    });
+  }
+  updateDeliveryPriceMeta();
+  function deliveryOrderEconomics(order, prices, coinsPerFlower) {
+    const items = order?.items || {};
+    let cost = 0, hasUnpriced = false;
+    const unpricedItems = [];
+    for (const [name, rawAmt] of Object.entries(items)) {
+      const amount = Number(rawAmt || 0);
+      if (!(amount > 0)) continue;
+      if (name === "sfl") { cost += amount; continue; }
+      if (name === "coins") { cost += amount / coinsPerFlower; continue; }
+      const unit = prices ? Number(prices[name]) : NaN;
+      if (Number.isFinite(unit) && unit > 0) {
+        cost += amount * unit * 0.9; // sfl.world P2P -10% tax
+      } else {
+        hasUnpriced = true;
+        unpricedItems.push(name);
+      }
+    }
+    const cat = deliveryOrderCategory(order);
+    const npc = String(order?.from || "").toLowerCase();
+    const tickets = cat === "ticket" ? (DELIVERY_TICKET_REWARDS[npc] || 1) : 0;
+    const rewardFlower = cat === "sfl"
+      ? Number(order?.reward?.sfl || 0)
+      : cat === "coins"
+        ? Number(order?.reward?.coins || 0) / coinsPerFlower
+        : 0;
+    const costPerTicket = tickets > 0 ? cost / tickets : 0;
+    return { cat, cost, hasUnpriced, unpricedItems, rewardFlower, tickets, costPerTicket };
+  }
   function deliveryHasCropkeeper(game, now = Date.now()) {
     const vip = game?.vip;
     if (vip?.bundles?.some(b => Number(b?.expiresAt || 0) > now) ||
@@ -7347,10 +7476,18 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const blacklist = new Set(rawBlacklist.split(/[\n,;]+/).map(s => s.trim().toLowerCase()).filter(Boolean));
     const maxCoinsRaw = Number(uiEl("delivery-max-coins")?.value || 0);
     const maxCoins = Number.isFinite(maxCoinsRaw) && maxCoinsRaw > 0 ? Math.floor(maxCoinsRaw) : 0;
+    const cpfRaw = Number(uiEl("delivery-coins-per-flower")?.value || 1219);
+    const coinsPerFlower = Number.isFinite(cpfRaw) && cpfRaw >= 1 ? cpfRaw : 1219;
+    const maxTicketRaw = Number(uiEl("delivery-max-ticket-cost")?.value ?? 0.5);
+    const maxTicketCost = Number.isFinite(maxTicketRaw) && maxTicketRaw > 0 ? maxTicketRaw : 0;
     return {
       ticket: Boolean(uiEl("delivery-tickets")?.checked),
       coins: Boolean(uiEl("delivery-coins")?.checked),
       sfl: Boolean(uiEl("delivery-sfl")?.checked),
+      profitOnly: Boolean(uiEl("delivery-profit-only")?.checked),
+      coinsPerFlower,
+      maxTicketCost,
+      prices: deliveryPrices.p2p,
       allowSflCost: Boolean(uiEl("delivery-allow-sfl-cost")?.checked),
       maxCoins,
       blacklist,
@@ -7385,23 +7522,40 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       const owned = Number(game?.inventory?.[name] || 0);
       if (owned < amount) return `Thiếu ${name} (${Math.floor(owned)}/${amount})`;
     }
+    if (cfg.profitOnly) {
+      if (!cfg.prices || !Object.keys(cfg.prices).length) return "Chưa có bảng giá P2P";
+      const econ = deliveryOrderEconomics(order, cfg.prices, cfg.coinsPerFlower);
+      if (cat === "ticket") {
+        if (econ.hasUnpriced) return `Vé chứa đồ không P2P: ${econ.unpricedItems[0]}`;
+        if (cfg.maxTicketCost > 0 && econ.costPerTicket > cfg.maxTicketCost)
+          return `Đắt (${econ.costPerTicket.toFixed(2)} > ${cfg.maxTicketCost}🌸/vé)`;
+      } else if (econ.cost >= econ.rewardFlower) {
+        return `Lỗ (${econ.cost.toFixed(2)} ≥ ${econ.rewardFlower.toFixed(2)}🌸)`;
+      }
+    }
     return null;
   }
   function renderDeliveryOrders(game, now = Date.now()) {
     const listEl = uiEl("delivery-orders-list");
     const statusEl = uiEl("delivery-status");
     if (!listEl) return;
-    const orders = Array.isArray(game?.delivery?.orders) ? game.delivery.orders : [];
     const cfg = deliveryConfig();
+    if (cfg.profitOnly) refreshDeliveryPrices(false);
+    const orders = Array.isArray(game?.delivery?.orders) ? game.delivery.orders : [];
     const rows = orders.map(order => {
       const reason = deliveryBlockedReason(order, game, cfg, now);
       const cat = deliveryOrderCategory(order);
       const itemsText = Object.entries(order.items || {}).map(([k, v]) => `${v} ${k}`).join(", ") || "—";
-      return { id: order.id, npc: order.from || "?", cat, itemsText, completed: Boolean(order.completedAt), reason };
+      const econ = cfg.prices ? deliveryOrderEconomics(order, cfg.prices, cfg.coinsPerFlower) : null;
+      const econText = !econ ? ""
+        : cat === "ticket"
+          ? `Cost: ${econ.cost.toFixed(2)}🌸${econ.hasUnpriced ? " (~đồ không P2P)" : ""} · ${econ.costPerTicket.toFixed(2)}🌸/vé (${econ.tickets}🎫)`
+          : `Cost: ${econ.cost.toFixed(2)}🌸${econ.hasUnpriced ? " (~)" : ""} · Thưởng: ${econ.rewardFlower.toFixed(2)}🌸`;
+      return { id: order.id, npc: order.from || "?", cat, itemsText, econText, completed: Boolean(order.completedAt), reason };
     });
     const readyCount = rows.filter(r => !r.reason).length;
     const doneCount = rows.filter(r => r.completed).length;
-    const sig = `${enabled.delivery ? 1 : 0}|${rows.map(r => `${r.id}:${r.reason || "OK"}`).join("|")}`;
+    const sig = `${enabled.delivery ? 1 : 0}|${deliveryPrices.fetchedAt}|${rows.map(r => `${r.id}:${r.reason || "OK"}:${r.econText}`).join("|")}`;
     if (sig === deliveryRenderSig) return;
     deliveryRenderSig = sig;
     if (statusEl && !deliveryTask) {
@@ -7425,6 +7579,12 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       itemsDiv.className = "delivery-order-items";
       itemsDiv.textContent = r.itemsText;
       row.append(top, itemsDiv);
+      if (r.econText) {
+        const econDiv = document.createElement("div");
+        econDiv.className = "delivery-order-econ";
+        econDiv.textContent = r.econText;
+        row.append(econDiv);
+      }
       return row;
     }));
   }

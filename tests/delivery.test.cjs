@@ -17,6 +17,9 @@ function setup(overrides = {}) {
     "delivery-tickets": { checked: true },
     "delivery-coins": { checked: true },
     "delivery-sfl": { checked: false },
+    "delivery-profit-only": { checked: false },
+    "delivery-coins-per-flower": { value: "1000" },
+    "delivery-max-ticket-cost": { value: "0.5" },
     "delivery-allow-sfl-cost": { checked: false },
     "delivery-max-coins": { value: "0" },
     "delivery-blacklist": { value: "" },
@@ -77,8 +80,10 @@ function setup(overrides = {}) {
       tickDelivery,
       deliveryBlockedReason,
       deliveryOrderCategory,
+      deliveryOrderEconomics,
       deliveryConfig,
       deliveryHasCropkeeper,
+      setPrices: p2p => { deliveryPrices.p2p = p2p; deliveryPrices.fetchedAt = Date.now(); },
       task: () => deliveryTask,
       saved: () => saving,
       clearSave: () => { saving = null; },
@@ -172,4 +177,40 @@ test("respects visiting state, soft-ban on FLOWER orders, and Cropkeeper reputat
   s.ctx.visitorId = 999;
   assert.equal(s.api.tickDelivery(s.game), false);
   assert.equal(s.sent.length, 0);
+});
+
+test("profitOnly: enforces P2P -10% Cost < Reward, allows non-P2P items for Coins/FLOWER, blocks non-P2P items for Ticket orders", () => {
+  const now = Date.now();
+  const s = setup({
+    controls: {
+      "delivery-profit-only": { checked: true },
+      "delivery-sfl": { checked: true },
+      "delivery-coins-per-flower": { value: "1000" },
+      "delivery-max-ticket-cost": { value: "0.5" },
+    },
+  });
+  // Without prices loaded yet -> blocks safely
+  assert.equal(
+    s.api.deliveryBlockedReason({ id: "p0", from: "betty", readyAt: now - 1, items: { Sunflower: 10 }, reward: { coins: 500 } }, s.game, s.api.deliveryConfig(), now),
+    "Chưa có bảng giá P2P"
+  );
+
+  // Set P2P prices: Sunflower = 0.01 (0.009 after -10%), Egg = 0.2 (0.18 after -10%)
+  s.api.setPrices({ Sunflower: 0.01, Egg: 0.2 });
+  const cfg = s.api.deliveryConfig();
+
+  // FLOWER order: 100 Sunflower => Cost = 0.90 < Reward 1.0 => OK; 120 Sunflower => Cost = 1.08 >= 1.0 => Blocked
+  assert.equal(s.api.deliveryBlockedReason({ id: "f1", from: "grimbly", readyAt: now - 1, items: { Sunflower: 100 }, reward: { sfl: 1.0 } }, s.game, cfg, now), null);
+  assert.match(s.api.deliveryBlockedReason({ id: "f2", from: "grimbly", readyAt: now - 1, items: { Sunflower: 120 }, reward: { sfl: 1.0 } }, s.game, cfg, now), /Lỗ/);
+
+  // Coins order with non-P2P item ("Pumpkin Soup"): Cost = 0 + 10*0.009 = 0.09 < 0.50 (500 coins / 1000) => ALLOWED!
+  assert.equal(s.api.deliveryBlockedReason({ id: "c1", from: "betty", readyAt: now - 1, items: { "Pumpkin Soup": 1, Sunflower: 10 }, reward: { coins: 500 } }, s.game, cfg, now), null);
+
+  // Ticket order (bert = 2 tickets):
+  // - With non-P2P item ("Pumpkin Soup") => BLOCKED specifically for tickets!
+  assert.match(s.api.deliveryBlockedReason({ id: "t1", from: "bert", readyAt: now - 1, items: { "Pumpkin Soup": 1 }, reward: {} }, s.game, cfg, now), /không P2P/);
+  // - Pure P2P items: 100 Sunflower => Cost = 0.90 / 2 = 0.45 <= 0.50 => ALLOWED
+  assert.equal(s.api.deliveryBlockedReason({ id: "t2", from: "bert", readyAt: now - 1, items: { Sunflower: 100 }, reward: {} }, s.game, cfg, now), null);
+  // - Pure P2P items: 10 Egg => Cost = 1.80 / 2 = 0.90 > 0.50 => BLOCKED
+  assert.match(s.api.deliveryBlockedReason({ id: "t3", from: "bert", readyAt: now - 1, items: { Egg: 10 }, reward: {} }, s.game, cfg, now), /Đắt/);
 });
