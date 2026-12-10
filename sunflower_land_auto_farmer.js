@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.15
+// @version      1.5.16
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -345,19 +345,25 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       .delivery-filter-bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:6px}
       .delivery-filter-bar button{min-height:22px;padding:2px 3px;font-size:9px;border-radius:6px;background:#0d1916;color:var(--muted);border:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       .delivery-filter-bar button.active{background:#233d24;color:#eef5e9;border-color:#5b8a4e;font-weight:700}
-      .delivery-orders-list{display:flex;flex-direction:column;gap:4px;max-height:210px;overflow:auto;scrollbar-width:thin;margin-top:5px;padding-right:2px}
-      .delivery-order-row{border:1px solid var(--line);border-radius:7px;background:#0f1d1a;padding:5px 7px;font-size:10px;line-height:1.3}
-      .delivery-order-top{display:flex;align-items:center;justify-content:space-between;gap:5px;font-weight:600}
-      .delivery-order-left{display:flex;align-items:center;gap:5px;min-width:0}
-      .delivery-order-npc{text-transform:capitalize;color:#eef5e9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-      .delivery-profit{font-size:9px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;padding:1px 4px;border-radius:4px}
+      .delivery-orders-list{display:flex;flex-direction:column;gap:8px;max-height:280px;overflow:auto;scrollbar-width:thin;margin-top:6px;padding-right:2px}
+      .delivery-section{display:flex;flex-direction:column;gap:5px}
+      .delivery-section-head{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;padding:2px 8px;border-radius:6px;background:#1a2d24;border:1px solid #3c5947;color:#eef5e9;font-size:10px;font-weight:700}
+      .delivery-board-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+      .delivery-card{display:flex;flex-direction:column;border:1px solid #354e41;border-radius:8px;background:#13241d;overflow:hidden;min-width:0}
+      .delivery-card.done{border-color:#2e5b36}.delivery-card.ready{border-color:#b78328}.delivery-card.skip{border-color:#4d312e}
+      .delivery-card-head{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:4px 6px 2px;font-size:10px;font-weight:700}
+      .delivery-order-npc{text-transform:capitalize;color:#eef5e9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+      .delivery-profit{font-size:9px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;padding:1px 4px;border-radius:4px;flex:none}
       .delivery-profit.pos{background:#1b3320;color:#9de87b}.delivery-profit.neg{background:#38201e;color:#f59e8b}.delivery-profit.ticket{background:#2f2a19;color:#f3d27a}
-      .delivery-badge{font-size:9px;padding:1px 5px;border-radius:4px;white-space:nowrap;font-weight:700;max-width:135px;overflow:hidden;text-overflow:ellipsis}
-      .delivery-badge.ready{background:#233d24;color:#b4e181}.delivery-badge.done{background:#1c2d38;color:#7dd3fc}.delivery-badge.skip{background:#342624;color:#f5b7a5}
-      .delivery-order-items{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px}
-      .delivery-item-chip{display:inline-flex;align-items:center;gap:3px;padding:1px 5px;border-radius:5px;background:#13241f;border:1px solid #263d34;color:#d6e4d5;font-size:9px;font-variant-numeric:tabular-nums}
-      .delivery-item-chip.short{background:#311e1d;border-color:#5a3330;color:#f5b7a5}
-      .delivery-item-chip img{width:13px;height:13px;object-fit:contain;image-rendering:pixelated;flex:none}
+      .delivery-card-body{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px;padding:5px 6px 6px;min-height:36px}
+      .delivery-card-item{position:relative;display:inline-flex;align-items:center;gap:2px;padding:2px 4px;border-radius:5px;background:#0d1a15;border:1px solid #263d34;color:#dce9db;font-size:9px;font-weight:700;font-variant-numeric:tabular-nums;max-width:100%}
+      .delivery-card-item.short{background:#311e1d;border-color:#6e3a36;color:#f5b7a5}
+      .delivery-card-item img{width:20px;height:20px;object-fit:contain;image-rendering:pixelated;flex:none}
+      .delivery-card-item span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:96px}
+      .delivery-card-bar{display:flex;align-items:center;justify-content:center;gap:4px;min-height:20px;padding:2px 5px;font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .delivery-card-bar.done{background:#2d7a36;color:#ecfdf5}
+      .delivery-card-bar.ready{background:#d99018;color:#1b1204}
+      .delivery-card-bar.skip{background:#3a2422;color:#f5b7a5;font-size:9px;font-weight:600}
       .delivery-price-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:6px 0;padding:5px 7px;border:1px solid var(--line);border-radius:7px;background:#0d1916;font-size:10px;color:var(--muted)}
       .delivery-price-bar button{flex:none;min-height:24px;padding:2px 7px;font-size:10px}
       #delivery-blacklist{width:100%;min-height:46px;resize:vertical;border:1px solid #40554a;border-radius:7px;background:#0f1d1a;color:var(--text);padding:6px 8px;margin-top:4px;font:inherit;outline:none}
@@ -7740,24 +7746,62 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     });
     return scored;
   }
-  function deliveryItemIcon(name) {
-    if (name === "coins") return "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets/icons/coins.webp";
-    if (name === "sfl") return "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets/icons/flower_token.webp";
-    if (typeof cookingIcon === "function") {
-      const u = cookingIcon(name);
-      if (u) return u;
+  function deliveryItemIcons(name) {
+    const raw = "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets";
+    if (name === "coins") return [`${raw}/icons/coins.webp`];
+    if (name === "sfl") return [`${raw}/icons/flower_token.webp`];
+    const urls = [];
+    const add = u => { if (u && !urls.includes(u)) urls.push(u); };
+    if (typeof cookingIcon === "function") add(cookingIcon(name));
+    const fishName = name.startsWith("Aged ") ? name.slice(5) : name;
+    if (name.startsWith("Aged ") || (typeof SALT_FISH_NAMES !== "undefined" && SALT_FISH_NAMES.includes(fishName))) {
+      const fSlug = (typeof SALT_FISH_ICONS !== "undefined" && SALT_FISH_ICONS[fishName]) || fishName.toLowerCase().replace(/\s+/g, "_");
+      add(`${raw}/fish/${fSlug}.png`);
     }
-    if (name.startsWith("Aged ")) {
-      const fish = name.slice(5);
-      const slug = (typeof SALT_FISH_ICONS !== "undefined" && SALT_FISH_ICONS[fish]) || fish.toLowerCase().replace(/\s+/g, "_");
-      return `https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets/fish/${slug}.png`;
-    }
+    const special = {
+      Earthworm: "composters/earthworm.png",
+      Grub: "composters/grub.png",
+      "Red Wiggler": "composters/red_wiggler.png",
+      Apple: "resources/apple.png",
+      Blueberry: "resources/blueberry.png",
+      Orange: "resources/orange.png",
+      Banana: "resources/banana.png",
+      Tomato: "fruits/tomato/tomato.png",
+      Lemon: "fruits/lemon/lemon.png",
+      Grape: "greenhouse/grape.webp",
+      Olive: "greenhouse/olive.webp",
+      Rice: "greenhouse/rice.webp",
+      Seaweed: "fish/seaweed.png",
+      Egg: "resources/egg.png",
+      Milk: "resources/milk.webp",
+      Leather: "resources/leather.webp",
+      Wool: "resources/wool.webp",
+      "Merino Wool": "resources/merino_wool.webp",
+      Feather: "resources/feather.webp",
+      Honey: "resources/honey.png",
+      Salt: "resources/salt.webp",
+      Wood: "resources/wood.png",
+      Stone: "resources/stone.png",
+      Iron: "resources/iron.png",
+      Gold: "resources/gold.png",
+      Crimstone: "resources/crimstone.png",
+      Sunstone: "resources/sunstone.png",
+      Oil: "resources/oil.webp",
+      "Wild Mushroom": "resources/wild_mushroom.png",
+      "Magic Mushroom": "resources/magic_mushroom.png",
+      Truffle: "resources/truffle.webp",
+    };
+    if (special[name]) add(`${raw}/${special[name]}`);
     if (typeof craftingIcon === "function") {
-      const urls = craftingIcon(name);
-      if (Array.isArray(urls) && urls.length) return urls[0];
+      const cu = craftingIcon(name);
+      if (Array.isArray(cu)) cu.forEach(add);
     }
     const slug = String(name || "").toLowerCase().replace(/'/g, "").replace(/[ -]+/g, "_");
-    return `https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets/crops/${slug}/crop.png`;
+    add(`${raw}/flowers/${slug}.webp`);
+    add(`${raw}/crops/${slug}/crop.png`);
+    add(`${raw}/resources/${slug}.png`);
+    add(`${raw}/resources/${slug}.webp`);
+    return urls;
   }
   function deliveryFindCookCandidate(orders, game, cfg, now = Date.now()) {
     if (!cfg.autoCook) return null;
@@ -7826,18 +7870,24 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         const have = k === "sfl" ? Number(game?.balance || 0) : k === "coins" ? Number(game?.coins || 0) : Number(game?.inventory?.[k] || 0);
         return { name: k, amount: amt, short: !completed && have < amt };
       });
+      const rew = deliveryEffectiveReward(order, game, now, cfg.coinsPerFlower);
+      const rewardLabel = cat === "ticket"
+        ? `${rew.tickets} 🎫`
+        : cat === "sfl"
+          ? `${rew.rewardSfl.toFixed(2)} 🌸`
+          : `${Math.round(rew.rewardCoins)} 🪙`;
       const profitText = !cfg.prices ? ""
         : cat === "ticket"
-          ? `${econ.costPerTicket.toFixed(2)}🌸/vé (${econ.tickets}🎫${econ.boosted ? "⚡" : ""})`
+          ? `${econ.costPerTicket.toFixed(2)}🌸/vé${econ.boosted ? "⚡" : ""}`
           : `${econ.profit >= 0 ? "+" : ""}${econ.profit.toFixed(2)}🌸${econ.boosted ? "⚡" : ""}`;
       const profitCls = cat === "ticket" ? "ticket" : econ.profit > 0 ? "pos" : "neg";
-      return { id: order.id, npc: order.from || "?", cat, state, items, profitText, profitCls, completed, reason };
+      return { id: order.id, npc: order.from || "?", cat, state, items, rewardLabel, profitText, profitCls, completed, reason };
     });
     const readyCount = rows.filter(r => r.state === "ready").length;
     const doneCount = rows.filter(r => r.state === "done").length;
     const skipCount = rows.filter(r => r.state === "skip").length;
     const filtered = filter === "all" ? rows : rows.filter(r => r.state === filter);
-    const sig = `${enabled.delivery ? 1 : 0}|${filter}|${deliveryPrices.fetchedAt}|${rows.map(r => `${r.id}:${r.reason || "OK"}:${r.profitText}:${r.items.map(i => i.short ? 1 : 0).join("")}`).join("|")}`;
+    const sig = `${enabled.delivery ? 1 : 0}|${filter}|${deliveryPrices.fetchedAt}|${rows.map(r => `${r.id}:${r.reason || "OK"}:${r.rewardLabel}:${r.profitText}:${r.items.map(i => i.short ? 1 : 0).join("")}`).join("|")}`;
     if (sig === deliveryRenderSig) return;
     deliveryRenderSig = sig;
     const filterBar = uiEl("delivery-filter-bar");
@@ -7853,45 +7903,84 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       statusEl.textContent = !orders.length ? "Delivery: chưa đọc được bảng đơn."
         : `${enabled.delivery ? "Delivery đang bật" : "Delivery đang tắt"} · ${readyCount} sẵn sàng · ${doneCount}/${orders.length} đã giao.`;
     }
-    listEl.replaceChildren(...filtered.map(r => {
-      const row = document.createElement("div");
-      row.className = "delivery-order-row";
-      const top = document.createElement("div");
-      top.className = "delivery-order-top";
-      const left = document.createElement("div");
-      left.className = "delivery-order-left";
-      const npcSpan = document.createElement("span");
-      npcSpan.className = "delivery-order-npc";
-      const catTag = r.cat === "ticket" ? "🎫" : r.cat === "coins" ? "🪙" : "🌸";
-      npcSpan.textContent = `${catTag} ${r.npc}`;
-      left.append(npcSpan);
-      if (r.profitText) {
-        const prof = document.createElement("span");
-        prof.className = `delivery-profit ${r.profitCls}`;
-        prof.textContent = r.profitText;
-        left.append(prof);
+    const sections = [
+      ["sfl", "🌸 FLOWER"],
+      ["coins", "🪙 Coins"],
+      ["ticket", "🎫 Tickets"],
+    ];
+    const frag = [];
+    for (const [catKey, title] of sections) {
+      const list = filtered.filter(r => r.cat === catKey);
+      if (!list.length) continue;
+      const sec = document.createElement("div");
+      sec.className = "delivery-section";
+      const head = document.createElement("div");
+      head.className = "delivery-section-head";
+      head.textContent = `${title} (${list.length})`;
+      const grid = document.createElement("div");
+      grid.className = "delivery-board-grid";
+      for (const r of list) {
+        const card = document.createElement("div");
+        card.className = `delivery-card ${r.state}`;
+        const top = document.createElement("div");
+        top.className = "delivery-card-head";
+        const npcSpan = document.createElement("span");
+        npcSpan.className = "delivery-order-npc";
+        npcSpan.textContent = r.npc;
+        npcSpan.title = r.npc;
+        top.append(npcSpan);
+        if (r.profitText) {
+          const prof = document.createElement("span");
+          prof.className = `delivery-profit ${r.profitCls}`;
+          prof.textContent = r.profitText;
+          top.append(prof);
+        }
+        const body = document.createElement("div");
+        body.className = "delivery-card-body";
+        for (const item of r.items) {
+          const chip = document.createElement("span");
+          chip.className = `delivery-card-item${item.short ? " short" : ""}`;
+          chip.title = `${item.amount} ${item.name}`;
+          const urls = deliveryItemIcons(item.name);
+          const qtySpan = document.createElement("span");
+          qtySpan.textContent = `×${item.amount}`;
+          if (urls.length) {
+            let idx = 0;
+            const img = document.createElement("img");
+            img.src = urls[0];
+            img.alt = "";
+            img.loading = "lazy";
+            img.onerror = () => {
+              idx++;
+              if (idx < urls.length) img.src = urls[idx];
+              else { img.remove(); qtySpan.textContent = `${item.amount} ${item.name}`; }
+            };
+            chip.append(img, qtySpan);
+          } else {
+            qtySpan.textContent = `${item.amount} ${item.name}`;
+            chip.append(qtySpan);
+          }
+          body.append(chip);
+        }
+        const bar = document.createElement("div");
+        bar.className = `delivery-card-bar ${r.state}`;
+        if (r.completed) {
+          bar.textContent = "✓";
+          bar.title = `Đã giao · ${r.rewardLabel}`;
+        } else if (!r.reason) {
+          bar.textContent = r.rewardLabel;
+          bar.title = `Sẵn sàng · Thưởng ${r.rewardLabel}`;
+        } else {
+          bar.textContent = r.reason;
+          bar.title = `${r.reason} · Thưởng ${r.rewardLabel}`;
+        }
+        card.append(top, body, bar);
+        grid.append(card);
       }
-      const badge = document.createElement("span");
-      badge.className = `delivery-badge ${r.state}`;
-      badge.textContent = r.completed ? "Đã giao" : r.reason || "Sẵn sàng";
-      badge.title = badge.textContent;
-      top.append(left, badge);
-      const itemsDiv = document.createElement("div");
-      itemsDiv.className = "delivery-order-items";
-      for (const item of r.items) {
-        const chip = document.createElement("span");
-        chip.className = `delivery-item-chip${item.short ? " short" : ""}`;
-        chip.title = `${item.amount} ${item.name}`;
-        const img = document.createElement("img");
-        img.src = deliveryItemIcon(item.name);
-        img.alt = "";
-        img.onerror = () => img.remove();
-        chip.append(img, document.createTextNode(`${item.amount} ${item.name}`));
-        itemsDiv.append(chip);
-      }
-      row.append(top, itemsDiv);
-      return row;
-    }));
+      sec.append(head, grid);
+      frag.push(sec);
+    }
+    listEl.replaceChildren(...frag);
   }
   function tickDelivery(startGame = null, sharedNodes = null) {
     const label = uiEl("delivery-status");
