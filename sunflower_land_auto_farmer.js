@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.20
+// @version      1.5.21
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -42,6 +42,49 @@
     "Sea Horse": "seahorse",
     Weakfish: "weak_fish",
   };
+  const FERMENTATION_STATIC_RECIPES = {
+    "Pickled Radish": [1, { Radish: 10, Salt: 5 }],
+    "Pickled Zucchini": [1, { Zucchini: 75, Salt: 5 }],
+    "Pickled Tomato": [1, { Tomato: 15, Salt: 5 }],
+    "Pickled Broccoli": [1, { Broccoli: 20, Salt: 5 }],
+    "Pickled Onion": [1, { Onion: 10, Salt: 5 }],
+    "Pickled Pepper": [1, { Pepper: 30, Salt: 5 }],
+    "Pickled Cabbage to Broccoli": [0, { "Pickled Cabbage": 1 }],
+    "Sproutroot Surprise": [1, { "Sprout Mix": 5, "Rapid Root": 5, "Refined Salt": 2 }],
+    "Turbofruit Mix": [1, { "Rapid Root": 5, "Fruitful Blend": 5, "Refined Salt": 2 }],
+    "Greenhouse Glow: Pickled Tomato": [1, { "Pickled Tomato": 1, "Refined Salt": 1 }],
+    "Greenhouse Glow: Pickled Zucchini": [1, { "Pickled Zucchini": 1, "Refined Salt": 1 }],
+    "Greenhouse Glow: Pickled Broccoli": [1, { "Pickled Broccoli": 1, "Refined Salt": 1 }],
+    "Greenhouse Goodie: Pickled Radish": [1, { "Pickled Radish": 1, "Refined Salt": 1 }],
+    "Greenhouse Goodie: Pickled Pepper": [1, { "Pickled Pepper": 1, "Refined Salt": 1 }],
+    "Greenhouse Goodie: Pickled Onion": [1, { "Pickled Onion": 1, "Refined Salt": 1 }],
+    "Salt from Seaweed": [0, { Seaweed: 4 }],
+    "Salt from Old Bottle": [0, { "Old Bottle": 8 }],
+    "Salt from Crab": [0, { Crab: 4 }],
+    "Salt from Bones": [0, { "Camel Bone": 2 }],
+  };
+  const FERMENTATION_FISH_TIERS = {
+    basic: ["Anchovy", "Butterflyfish", "Blowfish", "Clownfish", "Sea Bass", "Sea Horse", "Horse Mackerel", "Halibut", "Squid", "Porgy", "Muskellunge"],
+    advanced: ["Red Snapper", "Moray Eel", "Olive Flounder", "Napoleanfish", "Surgeonfish", "Angelfish", "Zebra Turkeyfish", "Ray", "Hammerhead shark", "Barred Knifejaw", "Walleye", "Rock Blackfish", "Tilapia"],
+    expert: ["Tuna", "Mahi Mahi", "Blue Marlin", "Oarfish", "Football fish", "Sunfish", "Coelacanth", "Parrotfish", "Whale Shark", "Saw Shark", "White Shark", "Cobia", "Trout", "Weakfish"],
+  };
+  const FERMENTATION_RECIPES = { ...FERMENTATION_STATIC_RECIPES };
+  const FERMENTATION_BAIT_NAMES = [];
+  for (const [tier, bait, pickles] of [
+    ["basic", "Capsule Bait", ["Pickled Zucchini", "Pickled Tomato"]],
+    ["advanced", "Umbrella Bait", ["Pickled Broccoli", "Pickled Pepper"]],
+    ["expert", "Crimson Baitfish", ["Pickled Radish", "Pickled Onion"]],
+  ]) {
+    for (const fish of FERMENTATION_FISH_TIERS[tier]) {
+      for (const pickle of pickles) {
+        for (const prefix of ["Aged", "Prime Aged"]) {
+          const name = `${bait} (${prefix} ${fish}, ${pickle})`;
+          FERMENTATION_RECIPES[name] = [1, { [`${prefix} ${fish}`]: 1, [pickle]: 1 }];
+          FERMENTATION_BAIT_NAMES.push(name);
+        }
+      }
+    }
+  }
   const COOKING_FOODS = {
     firepit: ["Mashed Potato", "Rhubarb Tart", "Pumpkin Soup", "Reindeer Carrot", "Mushroom Soup", "Popcorn", "Bumpkin Broth", "Cabbers n Mash", "Boiled Eggs", "Kale Stew", "Kale Omelette", "Gumbo", "Rapid Roast", "Fried Tofu", "Rice Bun", "Antipasto", "Pizza Margherita", "Ember-Roasted Truffle Potatoes", "Furikake Sprinkle", "Saltbite", "Crystal Cookie"],
     kitchen: ["Sunflower Crunch", "Mushroom Jacket Potatoes", "Fruit Salad", "Pancakes", "Roast Veggies", "Cauliflower Burger", "Club Sandwich", "Bumpkin Salad", "Bumpkin ganoush", "Goblin's Treat", "Chowder", "Bumpkin Roast", "Goblin Brunch", "Beetroot Blaze", "Steamed Red Rice", "Tofu Scramble", "Fried Calamari", "Fish Burger", "Fish Omelette", "Ocean's Olive", "Seafood Basket", "Fish n Chips", "Sushi Roll", "Caprese Salad", "Spaghetti al Limone", "Creamy Truffle Risotto", "Surimi Rice Bowl", "Creamy Crab Bite", "Crimstone Infused Fish Oil"],
@@ -627,18 +670,25 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           <small>Chạy ô 1 → 4. Để trống hoặc 0: bỏ qua. Xong 1 lượt tự trừ 1; thiếu nguyên liệu sẽ không bấm mở bếp.</small>
           <small id="${kind}-status" role="status">Chưa có đợt nấu. Tiến độ được lưu khi tải lại trang.</small>
         </details>`).join("")}
-        <details id="salt-settings" class="panel-card" data-tab="cooking"><summary>🧂 Aging Shed · Muối & cá</summary>
-          <label class="feature-switch"><span>Bật Aging Shed (Muối cá & Refined Salt)</span><input id="auto-salt" type="checkbox"></label>
+        <details id="salt-settings" class="panel-card" data-tab="cooking"><summary>🧂 Aging Shed · Muối, Cá & Lên men</summary>
+          <label class="feature-switch"><span>Bật Aging Shed (Muối cá, Refined Salt & Lên men)</span><input id="auto-salt" type="checkbox"></label>
           <div class="salt-mode-row">
             <label class="salt-toggle"><input id="auto-salt-fish" type="checkbox" checked><span><b>Muối cá</b><small>Tự chọn và nhận mẻ xong</small></span></label>
             <label class="salt-toggle"><input id="auto-refined-salt" type="checkbox" checked><span><b>Refined Salt</b><small>Làm khi không có cá</small></span></label>
           </div>
+          <label class="feature-switch" style="margin-top:6px"><span>Bật Fermentation Rack (Lên men tự động)</span><input id="auto-fermentation" type="checkbox"></label>
+          <div class="salt-plan-heading"><b>Lên men (Fermentation)</b><span>Ô 1 → 4</span></div>
+          <div id="ferm-plan" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0">
+            ${[1,2,3,4].map(rank => `<select id="ferm-recipe-${rank}" aria-label="Lên men ${rank}" style="width:100%;min-width:0;font-size:10px"><option value="none">Món ${rank}</option><optgroup label="Pickled / Phân bón / Salt">${Object.keys(FERMENTATION_STATIC_RECIPES).map(n => `<option value="${n}">${n}</option>`).join("")}</optgroup><optgroup label="Bait (Cá Aged / Prime)">${FERMENTATION_BAIT_NAMES.map(n => `<option value="${n}">${n}</option>`).join("")}</optgroup></select>`).join("")}
+            ${[1,2,3,4].map(rank => `<input id="ferm-amount-${rank}" aria-label="Số lượt lên men ${rank}" type="number" min="0" max="9999" step="1" placeholder="SL ${rank}" style="width:100%;min-width:0;box-sizing:border-box">`).join("")}
+          </div>
+          <small id="ferm-status" role="status">Fermentation: chưa chạy.</small>
           <div class="salt-plan-heading"><b>Cá ưu tiên</b><span>Ô 1 → 4</span></div>
           <div id="fish-salt-plan" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0">
             ${[1,2,3,4].map(rank => `<select id="salt-fish-${rank}" aria-label="Cá muối ${rank}" style="width:100%;min-width:0;font-size:10px"><option value="none">Cá ${rank}</option>${SALT_FISH_NAMES.map(name => `<option value="${name}">${name}</option>`).join("")}</select>`).join("")}
             ${[1,2,3,4].map(rank => `<input id="salt-fish-amount-${rank}" aria-label="Số lượng cá ${rank}" type="number" min="0" max="9999" step="1" placeholder="Số lượng" style="width:100%;min-width:0;box-sizing:border-box">`).join("")}
           </div>
-          <small>Thu mẻ đã xong, ưu tiên muối cá theo ô 1 → 4; khi không có cá được chọn thì làm Refined Salt. Không thao tác khi mẻ đang chờ.</small>
+          <small>Thu mẻ đã xong, ưu tiên lên men & muối cá theo ô 1 → 4; khi không có cá được chọn thì làm Refined Salt. Không thao tác khi mẻ đang chờ.</small>
         </details>
         <details id="crafting-settings" class="section-group panel-card" data-tab="craft" open><summary>🧰 Crafting Box · Chế tạo</summary>
           <label class="feature-switch"><span>Bật Crafting Box (Tự thu & chế tạo)</span><input id="auto-crafting" type="checkbox"></label>
@@ -1012,8 +1062,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       if ([...input.options].some(option => option.value === value)) input.value = value;
     } else if (/^(axe|pickaxe|salt-rake)-buy-amount$/.test(input.id) && String(value).trim().toLowerCase() === "max") {
       input.value = "max";
-    } else if (/^(firepit|kitchen|bakery|deli|smoothie|fishmarket|crafting)-amount-\d$/.test(input.id)) {
-      const cap = input.id.startsWith("crafting-") ? 9999 : 1000;
+    } else if (/^(firepit|kitchen|bakery|deli|smoothie|fishmarket|crafting|ferm)-amount-\d$/.test(input.id)) {
+      const cap = (input.id.startsWith("crafting-") || input.id.startsWith("ferm-")) ? 9999 : 1000;
       input.value = typeof value === "string" && value.trim() && Number.isFinite(Number(value))
         ? String(Math.min(cap, Math.max(0, Math.floor(Number(value))))) : "";
     } else if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) {
@@ -1056,7 +1106,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         controls[input.id] = input.value.trim();
         continue;
       }
-      if (/^(firepit|kitchen|bakery|deli|smoothie|fishmarket|crafting)-amount-\d$/.test(input.id)) {
+      if (/^(firepit|kitchen|bakery|deli|smoothie|fishmarket|crafting|ferm)-amount-\d$/.test(input.id)) {
         controls[input.id] = input.value.trim();
         continue;
       }
@@ -4838,6 +4888,34 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     }
     return null;
   }
+  function fermentationWork(game, now = Date.now()) {
+    if (!uiEl("auto-fermentation")?.checked) return null;
+    const placed = (game.buildings?.["Aging Shed"] || []).some(b => b.coordinates && Number(b.readyAt) <= now);
+    const fermJobs = game.agingShed?.racks?.fermentation;
+    if (!placed || !Array.isArray(fermJobs)) return null;
+    if (fermJobs.some(job => Number(job.readyAt) <= now)) return { action: "Collect", rack: "fermentation" };
+    const maxSlots = Math.max(1, Math.min(6, Number(game.agingShed?.level) || 1));
+    const ager = Math.max(0, Math.min(3, Math.floor(Number(game.bumpkin?.skills?.Ager || 0))));
+    const mult = ager ? ager + 1 : 1;
+    for (let rank = 1; rank <= 4; rank++) {
+      const recipe = uiEl(`ferm-recipe-${rank}`)?.value;
+      const amount = Number(uiEl(`ferm-amount-${rank}`)?.value || 0);
+      if (!recipe || recipe === "none" || !Number.isInteger(amount) || amount <= 0) continue;
+      const def = FERMENTATION_RECIPES[recipe];
+      if (!def) continue;
+      const [timed, ingredients] = def;
+      if (timed && fermJobs.length >= maxSlots) continue;
+      const entries = Object.entries(ingredients);
+      const hasAll = entries.every(([ing, qty]) => Number(game.inventory?.[ing] || 0) >= qty * mult);
+      if (!hasAll) continue;
+      const checkIng = entries[0]?.[0] || null;
+      return {
+        action: "Start", rack: "fermentation", recipe, rank, timed: Boolean(timed),
+        checkIng, beforeIng: checkIng ? Number(game.inventory?.[checkIng] || 0) : 0,
+      };
+    }
+    return null;
+  }
   function saltWork(game, now = Date.now()) {
     const spiceJobs = game.agingShed?.racks?.spice;
     const agingJobs = game.agingShed?.racks?.aging || [];
@@ -4876,12 +4954,85 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       if (!startGame || (!uiEl("auto-salt").checked && !isDeliverySalt) || Date.now() < nextSaltCheck ||
         activeKind || pending || preparedTarget || itemSelection || saving || power || henTask ||
         compostTask || honeyTask || seedBuyTask || axeRestockTask) return false;
+      const ferm = !isDeliverySalt && typeof fermentationWork === "function" ? fermentationWork(startGame) : null;
+      if (ferm) {
+        const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
+        const service = context?.gameService;
+        const bridge = typeof gameBridge === "function" ? gameBridge(nodes) : null;
+        const dispatch = bridge?.dispatch ? (evt => bridge.dispatch(evt)) : (service ? evt => service.send(evt) : null);
+        if (dispatch) {
+          const now = Date.now();
+          const jobId = ferm.action === "Start"
+            ? (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10))
+            : null;
+          const before = (startGame.agingShed?.racks?.fermentation || []).map(j => j.id);
+          saltTask = { ...ferm, stage: "ferm", jobId, before, at: now };
+          dispatch(ferm.action === "Collect"
+            ? { type: "fermentation.collected" }
+            : { type: "fermentation.started", recipe: ferm.recipe, jobId });
+          if (typeof _snapTick === "number") _snapTick = -1;
+          const lbl = uiEl("ferm-status");
+          if (lbl) lbl.textContent = ferm.action === "Collect" ? "Fermentation: đang thu mẻ chín..." : `Fermentation: đang lên men ${ferm.recipe}...`;
+          return true;
+        }
+      }
       const work = saltWork(startGame);
       if (!work) return false;
       saltTask = { ...work, stage: "open", at: Date.now() };
     }
     const task = saltTask, snapshot = errorDialogSnapshot();
     if (snapshot.blocked) { task.at = Date.now(); task.captchaInterrupted = true; return true; }
+    if (task.stage === "ferm") {
+      const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
+      const state = context?.gameService?.getSnapshot?.() ?? context?.gameService?.state;
+      const game = state?.context?.state;
+      if (!game || !state.matches?.("playing")) return true;
+      if (Date.now() - task.at > 15000) {
+        saltTask = null;
+        stop(`Fermentation: chưa xác nhận ${task.action === "Collect" ? "thu mẻ chín" : task.recipe}; đã dừng để tránh gửi lặp.`);
+        return true;
+      }
+      const fermJobs = game.agingShed?.racks?.fermentation || [];
+      const confirmed = task.action === "Collect"
+        ? !fermJobs.some(j => Number(j.readyAt) <= task.at)
+        : task.timed
+          ? fermJobs.some(j => j.id === task.jobId || (j.recipe === task.recipe && !task.before.includes(j.id)))
+          : (task.checkIng ? Number(game.inventory?.[task.checkIng] || 0) < task.beforeIng : true);
+      if (!confirmed) return true;
+      if (task.action === "Start" && Number.isInteger(task.rank)) {
+        const amtEl = uiEl(`ferm-amount-${task.rank}`);
+        const recEl = uiEl(`ferm-recipe-${task.rank}`);
+        if (amtEl && recEl?.value === task.recipe) {
+          amtEl.value = String(Math.max(0, Number(amtEl.value || 0) - 1));
+          saveSettings();
+        }
+      }
+      log(task.action === "Collect" ? "Fermentation: đã thu mẻ chín." : `Fermentation: đã bắt đầu ${task.recipe}.`, "success");
+      const lbl = uiEl("ferm-status");
+      if (lbl) lbl.textContent = task.action === "Collect" ? "Fermentation: đã thu mẻ chín." : `Fermentation: xong lượt ${task.recipe}.`;
+      saltTask = null;
+      const nextFerm = uiEl("auto-salt").checked && typeof fermentationWork === "function" ? fermentationWork(game) : null;
+      if (nextFerm) {
+        const service = context?.gameService;
+        const bridge = typeof gameBridge === "function" ? gameBridge(nodes) : null;
+        const dispatch = bridge?.dispatch ? (evt => bridge.dispatch(evt)) : (service ? evt => service.send(evt) : null);
+        if (dispatch) {
+          const now = Date.now();
+          const jobId = nextFerm.action === "Start"
+            ? (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10))
+            : null;
+          saltTask = { ...nextFerm, stage: "ferm", jobId, before: fermJobs.map(j => j.id), at: now };
+          dispatch(nextFerm.action === "Collect"
+            ? { type: "fermentation.collected" }
+            : { type: "fermentation.started", recipe: nextFerm.recipe, jobId });
+          if (typeof _snapTick === "number") _snapTick = -1;
+          return true;
+        }
+      }
+      if (state.context?.actions?.length && !saving) saving = { started: Date.now(), clicked: false };
+      nextSaltCheck = Date.now() + 3000;
+      return true;
+    }
     if (snapshot.dialogs.length > 1) { task.at = Date.now(); return true; }
     const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
     const state = context?.gameService?.getSnapshot?.() ?? context?.gameService?.state;

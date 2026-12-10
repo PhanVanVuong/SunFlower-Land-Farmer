@@ -224,3 +224,87 @@ test('multi-slot Aging Shed queues all fish consecutively across ranks without c
   api.tick();
   assert.deepEqual(clicks, ['Start Aging', 'Start Aging', 'Select:Tuna', 'Start Aging', 'Close']);
 });
+
+test('fermentation rack collects ready jobs, starts timed & instant recipes via XState, honors Ager multiplier and decrements quota', () => {
+  const fermConstBody = source.slice(
+    source.indexOf('  const FERMENTATION_STATIC_RECIPES ='),
+    source.indexOf('  const COOKING_FOODS =')
+  );
+  const fermWorkBody = source.slice(
+    source.indexOf('  function fermentationWork('),
+    source.indexOf('  function saltWork(')
+  );
+  const tickBody = source.slice(source.indexOf('  function tickSalt('), source.indexOf('  let honeyTask ='));
+  const sent = [];
+  let savedSettings = 0;
+  const controls = {
+    'auto-salt': { checked: true },
+    'auto-fermentation': { checked: true },
+    'ferm-recipe-1': { value: 'Pickled Radish' },
+    'ferm-amount-1': { value: '1' },
+    'ferm-recipe-2': { value: 'Salt from Seaweed' },
+    'ferm-amount-2': { value: '1' },
+    'ferm-status': { textContent: '' },
+  };
+  const game = {
+    buildings: { 'Aging Shed': [{ coordinates: { x: 1, y: 1 }, readyAt: 0 }] },
+    agingShed: { level: 1, racks: { spice: [], aging: [], fermentation: [{ id: 'done1', recipe: 'Pickled Radish', readyAt: 0 }] } },
+    inventory: { Radish: 20, Salt: 10, Seaweed: 8 },
+    bumpkin: { skills: { Ager: 1 } }, // 2x multiplier: Pickled Radish needs 20 Radish + 10 Salt; Salt from Seaweed needs 8 Seaweed
+  };
+  const deps = {
+    uiEl: id => controls[id] || null,
+    saltWork: () => null,
+    errorDialogSnapshot: () => ({ blocked: false, dialogs: [] }),
+    fibers: () => [],
+    reactRoot: () => null,
+    gameContext: () => ({
+      gameService: {
+        getSnapshot: () => ({ context: { state: game, actions: [{ type: 'fermentation.collected' }] }, matches: () => true }),
+        send: evt => sent.push(evt),
+      },
+    }),
+    saveSettings: () => { savedSettings++; },
+    log: () => {},
+    stop: msg => assert.fail(msg),
+  };
+  const api = new Function(...Object.keys(deps), `
+    let saltTask = null, nextSaltCheck = 0, agingRackCap = null, saving = null,
+      activeKind = null, pending = null, preparedTarget = null, itemSelection = null, power = null,
+      henTask = null, compostTask = null, honeyTask = null, seedBuyTask = null, axeRestockTask = null, _snapTick = 0;
+    ${fermConstBody}
+    ${fermWorkBody}
+    ${tickBody}
+    return { tickSalt, fermentationWork, recipes: FERMENTATION_RECIPES, task: () => saltTask, saved: () => saving };
+  `)(...Object.values(deps));
+
+  assert.ok(api.recipes['Capsule Bait (Aged Anchovy, Pickled Zucchini)']);
+
+  // Tick 1: collects ready fermentation job
+  assert.equal(api.tickSalt(game), true);
+  assert.deepEqual(sent[0], { type: 'fermentation.collected' });
+
+  // Confirm collect -> immediately chains to Start Pickled Radish (rank 1)
+  game.agingShed.racks.fermentation = [];
+  assert.equal(api.tickSalt(), true);
+  assert.equal(sent[1].type, 'fermentation.started');
+  assert.equal(sent[1].recipe, 'Pickled Radish');
+  assert.ok(sent[1].jobId);
+
+  // Confirm timed Pickled Radish -> decrements rank 1 to 0, slot 1/1 is now full, chains to instant Salt from Seaweed (rank 2)!
+  game.agingShed.racks.fermentation = [{ id: sent[1].jobId, recipe: 'Pickled Radish', readyAt: Date.now() + 60000 }];
+  game.inventory.Radish = 0;
+  game.inventory.Salt = 0;
+  assert.equal(api.tickSalt(), true);
+  assert.equal(controls['ferm-amount-1'].value, '0');
+  assert.equal(sent[2].type, 'fermentation.started');
+  assert.equal(sent[2].recipe, 'Salt from Seaweed');
+
+  // Confirm instant Salt from Seaweed (Seaweed 8 -> 0) -> decrements rank 2 to 0, finishes and schedules save
+  game.inventory.Seaweed = 0;
+  assert.equal(api.tickSalt(), true);
+  assert.equal(controls['ferm-amount-2'].value, '0');
+  assert.equal(api.task(), null);
+  assert.ok(api.saved());
+  assert.equal(savedSettings, 2);
+});
