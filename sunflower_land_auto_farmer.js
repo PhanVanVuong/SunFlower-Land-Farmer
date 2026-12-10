@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.17
+// @version      1.5.18
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -3494,12 +3494,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const pos = placedIds.indexOf(String(id));
     return pos !== -1 && pos < supported;
   }
-  function phaserCropReady(plot, game, now) {
-    const crop = plot?.crop;
-    if (!crop) return false;
-    const baseMs = crop.baseDurationMs ?? (CROP_GROW_SECONDS[crop.name] || 60) * 1000;
+  let _lastCropDiagAt = 0;
+  function phaserCropWindows(plot, game) {
     const extra = [];
-    if (plot.fertiliser?.name === "Rapid Root" || plot.fertiliser?.name === "Sproutroot Surprise") {
+    if (plot?.fertiliser?.name === "Rapid Root" || plot?.fertiliser?.name === "Sproutroot Surprise") {
       extra.push({ from: plot.fertiliser.fertilisedAt || 0, to: Number.MAX_SAFE_INTEGER, speed: 2 });
     }
     const powerHour = game.buffs?.["Power hour"];
@@ -3509,20 +3507,40 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     for (const w of game.boostHistory?.["Power hour"] || []) {
       if (w?.to > w?.from && w.from !== powerHour?.startedAt) extra.push({ from: w.from, to: w.to, speed: 2 });
     }
-    const sunshowerAt = game.calendar?.sunshower?.startedAt;
-    const sunHist = game.boostHistory?.Sunshower || [];
-    for (const w of sunHist) {
-      if (w?.to > w?.from) extra.push({ from: w.from, to: w.to, speed: 2 });
+    const surfaces = [game.collectibles, game.home?.collectibles, game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles].filter(Boolean);
+    const guardianNames = ["Spring Guardian", "Summer Guardian", "Autumn Guardian", "Winter Guardian"];
+    const hasGuardian = guardianNames.some(g => surfaces.some(s => s?.[g]?.some(i => i?.coordinates)) || (game.boostHistory?.[g]?.length > 0));
+    const hasShadeCloth = surfaces.some(s => s?.["Shade Cloth"]?.some(i => i?.coordinates)) || (game.boostHistory?.["Shade Cloth"]?.length > 0);
+    const weatherForecast = Array.isArray(game.weather?.forecast) ? game.weather.forecast : [];
+    const weatherSunshowers = weatherForecast.filter(ev => ev?.name === "sunshower" && Number.isFinite(ev.startAt) && Number.isFinite(ev.endAt) && ev.endAt > ev.startAt);
+    for (const ev of weatherSunshowers) {
+      const speed = hasGuardian && hasShadeCloth ? 2 : (hasGuardian || hasShadeCloth ? 1.6 : 1.3);
+      extra.push({ from: ev.startAt, to: ev.endAt, speed });
     }
-    if (Number.isFinite(sunshowerAt) && !sunHist.some(w => w?.from === sunshowerAt)) {
-      const d = new Date(sunshowerAt);
-      const endOfDay = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
-      if (endOfDay > sunshowerAt) extra.push({ from: sunshowerAt, to: endOfDay, speed: 2 });
+    if (!weatherSunshowers.length) {
+      const sunshowerAt = game.calendar?.sunshower?.startedAt;
+      const sunHist = game.boostHistory?.Sunshower || [];
+      const calSun = [];
+      for (const w of sunHist) if (w?.to > w?.from) calSun.push({ from: w.from, to: w.to });
+      if (Number.isFinite(sunshowerAt) && !sunHist.some(w => w?.from === sunshowerAt)) {
+        const d = new Date(sunshowerAt);
+        const endOfDay = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
+        if (endOfDay > sunshowerAt) calSun.push({ from: sunshowerAt, to: endOfDay });
+      }
+      for (const w of calSun) {
+        extra.push({ from: w.from, to: w.to, speed: 2 });
+        if (hasGuardian) extra.push({ from: w.from, to: w.to, speed: 2 });
+      }
     }
-    const windows = collectBoostWindows(game, {
+    return collectBoostWindows(game, {
       "Sparrow Shrine": 1.35, "Harvest Hourglass": 1.35, "Super Totem": 2, "Time Warp Totem": 2,
     }, extra);
-    return workAccruedAt(crop.plantedAt, now, windows) >= baseMs;
+  }
+  function phaserCropReady(plot, game, now) {
+    const crop = plot?.crop;
+    if (!crop) return false;
+    const baseMs = crop.baseDurationMs ?? (CROP_GROW_SECONDS[crop.name] || 60) * 1000;
+    return workAccruedAt(crop.plantedAt, now, phaserCropWindows(plot, game)) >= baseMs;
   }
   function phaserFruitStage(patch, game, now) {
     const fruit = patch?.fruit;
@@ -3874,6 +3892,16 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
               });
             }
           }
+        }
+        if (![...candidates.values()].some(c => c.kind === "crop") && now - _lastCropDiagAt > 60000) {
+          _lastCropDiagAt = now;
+          const entries = Object.entries(game.crops || {}).filter(([, p]) => p?.crop);
+          const sample = entries.map(([id, p]) => {
+            const baseMs = p.crop.baseDurationMs ?? (CROP_GROW_SECONDS[p.crop.name] || 60) * 1000;
+            const accrued = workAccruedAt(p.crop.plantedAt, now, phaserCropWindows(p, game));
+            return { id, name: p.crop.name, leftS: Math.round((baseMs - accrued) / 1000), baseS: Math.round(baseMs / 1000), fert: p.fertiliser?.name || null, locked: phaserPlotWeatherLocked(id, p, game, now) };
+          }).sort((a, b) => a.leftS - b.leftS).slice(0, 3);
+          if (sample.length) console.info("[AutoBot] Crop scan (0 ready):", { totalPlots: Object.keys(game.crops || {}).length, bridge: Boolean(bridge), sample });
         }
       }
       if (enabled.fruit) {

@@ -305,6 +305,18 @@ test("phaserCropReady honors Power hour and Sunshower, and click() binds service
   assert.equal(phaserCropReady(plot, {}, baseNow), false);
   assert.equal(phaserCropReady(plot, { buffs: { "Power hour": { startedAt: baseNow - 40000, durationMS: 3600000 } } }, baseNow), true);
   assert.equal(phaserCropReady(plot, { calendar: { sunshower: { startedAt: baseNow - 40000 } } }, baseNow), true);
+  // Weather forecast Sun Shower (1.6x with Winter Guardian -> 40s * 1.6 = 64s >= 60s)
+  const plotWeather = { crop: { name: "Sunflower", plantedAt: baseNow - 40000 } };
+  assert.equal(phaserCropReady(plotWeather, {
+    weather: { forecast: [{ name: "sunshower", startAt: baseNow - 50000, endAt: baseNow + 50000 }] },
+    collectibles: { "Winter Guardian": [{ coordinates: { x: 0, y: 0 } }] },
+  }, baseNow), true);
+  // Calendar sunshower + Winter Guardian (2x * 2x = 4x -> 16s * 4 = 64s >= 60s)
+  const plot4x = { crop: { name: "Sunflower", plantedAt: baseNow - 16000 } };
+  assert.equal(phaserCropReady(plot4x, {
+    calendar: { sunshower: { startedAt: baseNow - 20000 } },
+    collectibles: { "Winter Guardian": [{ coordinates: { x: 0, y: 0 } }] },
+  }, baseNow), true);
 
   // click() preserves `this` on service.send when bridge is null
   const sent = [];
