@@ -83,9 +83,10 @@ test('collect then start aging fish preserves rank, decrements queued amount, an
   let savedCount = 0;
   const deps = {
     saltWork: g => {
-      const ready = (g.agingShed.racks.aging || []).find(j => j.readyAt <= Date.now());
+      const aging = g.agingShed.racks.aging || [];
+      const ready = aging.find(j => j.readyAt <= Date.now());
       if (ready) return { action: 'Collect', id: ready.id, rack: 'aging' };
-      return Number(controls['salt-fish-amount-1'].value) > 0
+      return aging.length < (g.agingShed.level || 1) && Number(controls['salt-fish-amount-1'].value) > 0
         ? { action: 'Start', recipe: 'Anchovy', amount: 2, rank: 1, rack: 'aging' }
         : null;
     },
@@ -133,4 +134,93 @@ test('collect then start aging fish preserves rank, decrements queued amount, an
   api.tick();
   assert.equal(api.get().rack, 'aging');
   assert.equal(api.get().stage, 'tab');
+});
+
+test('multi-slot Aging Shed queues all fish consecutively across ranks without closing early, then closes once', () => {
+  const game = farm(), clicks = [];
+  class MockEl {}
+  const tunaEl = new MockEl();
+  const dialog = { querySelectorAll: () => [], contains: el => el === tunaEl };
+  game.agingShed.level = 3;
+  game.agingShed.racks.aging = [];
+  game.inventory = { Salt: 50, Anchovy: 5, Tuna: 5 };
+  const controls = {
+    'auto-salt': { checked: true },
+    'auto-salt-fish': { checked: true },
+    'auto-refined-salt': { checked: false },
+    'salt-fish-1': { value: 'Anchovy' },
+    'salt-fish-amount-1': { value: '2' },
+    'salt-fish-2': { value: 'Tuna' },
+    'salt-fish-amount-2': { value: '1' },
+    'salt-fish-3': { value: 'none' },
+    'salt-fish-amount-3': { value: '0' },
+    'salt-fish-4': { value: 'none' },
+    'salt-fish-amount-4': { value: '0' },
+  };
+  let selectedFish = 'Anchovy';
+  const selectBody = source.slice(source.indexOf('  function selectedSaltFish('), source.indexOf('  let honeyTask ='));
+  const deps = {
+    ui: { querySelector: () => controls['auto-salt'] },
+    uiEl: id => controls[id],
+    syncSaltFishOptions: () => {},
+    saveSettings: () => {},
+    errorDialogSnapshot: () => ({ dialogs: [dialog] }),
+    reactRoot: () => null,
+    fibers: () => [
+      { memoizedProps: { currentTab: 'agingRack', selectedFish } },
+      { key: '.$Tuna', stateNode: tunaEl, memoizedProps: { onClick: () => {} }, return: null },
+    ],
+    HTMLElement: MockEl,
+    gameContext: () => ({ gameService: { getSnapshot: () => ({ context: { state: game, actions: [{}] }, matches: () => true }) } }),
+    compostClick: value => {
+      if (value === tunaEl) { selectedFish = 'Tuna'; clicks.push('Select:Tuna'); }
+      else clicks.push(value);
+      return true;
+    },
+    powerButton: (_, label) => label,
+    powerCloseButton: () => 'Close',
+    clickableElement: x => x,
+    hitPoint: () => true,
+    log: () => {},
+    stop: message => assert.fail(message),
+  };
+  const api = new Function(...Object.keys(deps), `let saltTask = null, nextSaltCheck = 0, agingRackCap = null, saving = null,
+    activeKind, pending, preparedTarget, itemSelection, power, henTask, compostTask, honeyTask, seedBuyTask, axeRestockTask;
+    ${selectBody}
+    return { tick: tickSalt, set: t => saltTask = t, get: () => saltTask };`)(...Object.values(deps));
+
+  // Start already inside open Aging Shed on agingRack tab for slot 1 (Anchovy #1)
+  api.set({ stage: 'select', action: 'Start', recipe: 'Anchovy', rank: 1, rack: 'aging', dialog, at: Date.now() });
+  api.tick(); // select -> act (Anchovy already selected)
+  api.tick(); // act -> verify (clicks Start Aging #1)
+  assert.deepEqual(clicks, ['Start Aging']);
+  game.agingShed.racks.aging.push({ id: 'slot-1', fish: 'Anchovy', readyAt: Date.now() + 60000 });
+  game.inventory.Anchovy--;
+  api.tick(); // verify #1 -> stays open in 'select' for Anchovy #2!
+  assert.equal(controls['salt-fish-amount-1'].value, '1');
+  assert.equal(api.get().stage, 'select');
+  assert.equal(api.get().recipe, 'Anchovy');
+
+  api.tick(); // select -> act
+  api.tick(); // act -> verify (clicks Start Aging #2)
+  assert.deepEqual(clicks, ['Start Aging', 'Start Aging']);
+  game.agingShed.racks.aging.push({ id: 'slot-2', fish: 'Anchovy', readyAt: Date.now() + 60000 });
+  game.inventory.Anchovy--;
+  api.tick(); // verify #2 -> amount-1 hits 0, advances immediately to rank 2 (Tuna) without closing!
+  assert.equal(controls['salt-fish-amount-1'].value, '0');
+  assert.equal(api.get().stage, 'select');
+  assert.equal(api.get().recipe, 'Tuna');
+  assert.equal(api.get().rank, 2);
+
+  api.tick(); // clicks Tuna box -> waitSelect
+  api.tick(); // waitSelect -> act
+  api.tick(); // act -> verify (clicks Start Aging #3)
+  assert.deepEqual(clicks, ['Start Aging', 'Start Aging', 'Select:Tuna', 'Start Aging']);
+  game.agingShed.racks.aging.push({ id: 'slot-3', fish: 'Tuna', readyAt: Date.now() + 60000 });
+  game.inventory.Tuna--;
+  api.tick(); // verify #3 -> all 3 slots full, amount-2 hits 0 -> NOW transitions to 'close' once!
+  assert.equal(controls['salt-fish-amount-2'].value, '0');
+  assert.equal(api.get().stage, 'close');
+  api.tick();
+  assert.deepEqual(clicks, ['Start Aging', 'Start Aging', 'Select:Tuna', 'Start Aging', 'Close']);
 });

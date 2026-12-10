@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.4
+// @version      1.5.5
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -286,19 +286,40 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       #group-priorities .priority-row input[type=checkbox]::after{content:'';position:absolute;width:12px;height:12px;left:2px;top:2px;border-radius:50%;background:#fee2e2;transition:left .15s}
       #group-priorities .priority-row input[type=checkbox]:checked{background:#16a34a;border-color:#22c55e}
       #group-priorities .priority-row input[type=checkbox]:checked::after{left:14px;background:#fff}
-      .social-limit-card{display:flex!important;align-items:center;justify-content:space-between;gap:10px;margin:6px 0}
-      .social-limit-card input{width:84px;flex:none;margin-top:0;min-height:30px;font-size:12px;text-align:center;font-variant-numeric:tabular-nums}
-      .social-list-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
-      .social-list-head span{font-size:10px;font-weight:700;letter-spacing:.6px;color:#b4cd9c;text-transform:uppercase}
-      #social-add-farm{padding:4px 8px;min-height:26px;font-size:10px;background:#1e3528;border-color:#4b6b4d;color:#d9f2c7}
-      .social-farm-legend{display:block;font-size:9px;color:#9caf9e;margin:-2px 0 6px}
-      .social-farm-row{display:flex;align-items:center;gap:4px;margin:5px 0}
-      .social-farm-row input[type=text]{flex:1;min-width:0;margin-top:0;min-height:30px;padding:5px 7px;font-size:11px;font-variant-numeric:tabular-nums}
-      .social-farm-flag{display:inline-flex!important;align-items:center;gap:3px!important;flex:none;margin:0!important;padding:0 5px;height:30px;min-height:30px!important;border:1px solid #30413d;border-radius:7px;background:#101c19;font-size:11px;user-select:none}
+      .social-mode-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}
+      .social-toggle{display:flex!important;align-items:flex-start!important;gap:6px!important;margin:0!important;padding:7px!important;border:1px solid #30413d;border-radius:8px;background:#101e1a;line-height:1.15;cursor:pointer;min-height:46px!important}
+      .social-toggle:has(input:checked){border-color:#5b8252;background:#182d1f}
+      .social-toggle input{margin:2px 0 0!important;flex:none}
+      .social-toggle b{display:block;font-size:11px;color:#e6f2e2}
+      .social-toggle small{display:block;color:var(--muted);font-size:9px;margin:3px 0 0;line-height:1.25}
+      .social-limit-card{display:flex!important;align-items:center;justify-content:space-between;gap:10px;margin:6px 0;padding:7px 9px}
+      .social-limit-card input{width:76px;flex:none;margin-top:0;min-height:28px;font-size:12px;text-align:center;font-variant-numeric:tabular-nums}
+      .social-list-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px}
+      .social-list-title{display:flex;flex-direction:column;gap:1px;min-width:0}
+      .social-list-title>span{font-size:10px;font-weight:700;letter-spacing:.6px;color:#b4cd9c;text-transform:uppercase}
+      #social-list-meta{font-size:9px;color:#95b38c;margin:0;font-variant-numeric:tabular-nums}
+      #social-add-farm{padding:4px 8px;min-height:26px;font-size:10px;background:#1e3528;border-color:#4b6b4d;color:#d9f2c7;flex:none}
+      .social-col-head{display:flex;align-items:center;gap:4px;padding:0 2px 4px;border-bottom:1px solid #263831;margin-bottom:4px;font-size:9px;color:#8fa695}
+      .social-col-id{flex:1;min-width:0;padding-left:26px}
+      .social-col-btn{flex:none;width:36px;height:22px;min-height:22px;padding:0;font-size:11px;border-radius:6px;background:#14241d;border-color:#354e3c;line-height:1}
+      .social-col-pad{flex:none;width:26px}
+      #social-farm-rows{max-height:min(215px,34vh);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:2px}
+      .social-farm-row{display:flex;align-items:center;gap:4px;margin:4px 0;transition:opacity .12s}
+      .social-row-idx{flex:none;width:22px;text-align:center;font-size:9px;font-weight:700;color:#a6bf91;font-variant-numeric:tabular-nums;user-select:none}
+      .social-farm-row.is-muted{opacity:.5}
+      .social-farm-row.is-muted .social-row-idx{color:#7c8f83}
+      .social-farm-row.is-over-limit{opacity:.68}
+      .social-farm-row.is-over-limit .social-row-idx{color:#eab308}
+      .social-farm-row.is-invalid input[type=text]{border-color:#ef4444}
+      .social-farm-row.is-invalid .social-row-idx{color:#f87171}
+      .social-farm-row input[type=text]{flex:1;min-width:0;margin-top:0;height:30px;min-height:30px;padding:4px 6px;font-size:11px;font-variant-numeric:tabular-nums}
+      .social-farm-flag{display:inline-flex!important;align-items:center;justify-content:center;gap:2px!important;flex:none;width:36px;margin:0!important;padding:0 2px;height:30px;min-height:30px!important;border:1px solid #30413d;border-radius:7px;background:#101c19;font-size:11px;user-select:none}
       .social-farm-flag:has(input:checked){border-color:#5b8252;background:#1d3321}
-      .social-farm-flag input[type=checkbox]{width:13px;height:13px;border-radius:4px}
-      .social-farm-flag input[type=checkbox]:checked::after{font-size:10px}
-      .social-farm-row button{flex:none;width:28px;height:30px;min-height:30px;padding:0;color:#fca5a5;background:#2d1d1d;border-color:#5a3333;font-size:14px;line-height:1}
+      .social-farm-flag input[type=checkbox]{width:12px;height:12px;border-radius:3px}
+      .social-farm-flag input[type=checkbox]:checked::after{font-size:9px}
+      #social-settings:has(#social-help:not(:checked)) .social-farm-flag[data-role=help],#social-settings:has(#social-help:not(:checked)) .social-col-btn[data-role=help]{opacity:.35;pointer-events:none}
+      #social-settings:has(#social-cheer:not(:checked)) .social-farm-flag[data-role=cheer],#social-settings:has(#social-cheer:not(:checked)) .social-col-btn[data-role=cheer]{opacity:.35;pointer-events:none}
+      .social-farm-row button{flex:none;width:26px;height:30px;min-height:30px;padding:0;color:#fca5a5;background:#2d1d1d;border-color:#5a3333;font-size:14px;line-height:1}
       .social-farm-row button:hover{background:#452626;border-color:#ef4444}
       #social-again{width:100%;margin-top:6px;min-height:34px;background:#243827;border-color:#527348;color:#dff2d0;font-weight:600}
       .salt-mode-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
@@ -565,16 +586,26 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           <small>Thu mẻ đã xong, ưu tiên muối cá theo ô 1 → 4; khi không có cá được chọn thì làm Refined Salt. Không thao tác khi mẻ đang chờ.</small>
         </details>
         <details id="social-settings" class="section-group panel-card" data-tab="social" open><summary>🤝 Help farm</summary>
-          <label><input id="social-help" type="checkbox"> Tự giúp farm (dọn rác, dự án, pet)</label>
-          <label><input id="social-cheer" type="checkbox"> Tự gửi Cheers</label>
+          <div class="social-mode-row">
+            <label class="social-toggle"><input id="social-help" type="checkbox"><span><b>🤝 Giúp farm</b><small>Rác, dự án & thăm pet</small></span></label>
+            <label class="social-toggle"><input id="social-cheer" type="checkbox"><span><b>📣 Gửi Cheers</b><small>Tặng Cheer bạn bè</small></span></label>
+          </div>
           <label class="field-card social-limit-card"><span>Số farm tối đa mỗi đợt</span><input id="social-limit" type="number" min="1" max="100" value="5"></label>
           <div class="field-card">
-            <div class="social-list-head"><span>Danh sách Farm ID</span><button id="social-add-farm" type="button">＋ Thêm farm</button></div>
-            <small class="social-farm-legend">🤝 Giúp (dọn rác, dự án, pet) · 📣 Cheers cho từng ID</small>
+            <div class="social-list-head">
+              <div class="social-list-title"><span>Danh sách Farm ID</span><small id="social-list-meta">0 farm</small></div>
+              <button id="social-add-farm" type="button">＋ Thêm farm</button>
+            </div>
+            <div class="social-col-head">
+              <span class="social-col-id">Thứ tự · Farm ID</span>
+              <button type="button" class="social-col-btn" data-role="help" title="Bật/tắt nhanh Giúp farm (dọn rác, dự án, pet) cho tất cả dòng">🤝</button>
+              <button type="button" class="social-col-btn" data-role="cheer" title="Bật/tắt nhanh Cheers cho tất cả dòng">📣</button>
+              <span class="social-col-pad"></span>
+            </div>
             <textarea id="social-farms" hidden></textarea>
             <div id="social-farm-rows"></div>
           </div>
-          <small>Tự chạy một đợt mỗi ngày khi bật. Dùng lượt giúp và Cheers đang có, không mua thêm. Xong sẽ về farm nhà.</small>
+          <small>Tự chạy 1 đợt/ngày theo thứ tự #1 → giới hạn đợt; dòng tắt hết (—) tự bỏ qua. Xong tự về farm nhà.</small>
           <button id="social-again" type="button">↻ Chạy lại danh sách</button>
           <p id="social-status" class="info-banner" role="status">Bạn bè: chưa chạy.</p>
         </details>
@@ -857,6 +888,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   ui.addEventListener("change", saveSettings);
   const socialStorage = ui.getElementById("social-farms");
   const socialRows = ui.getElementById("social-farm-rows");
+  const socialMeta = ui.getElementById("social-list-meta");
   function parseSocialRowToken(raw = "") {
     const match = String(raw).trim().match(/^([^:]*?)(?::(hc|ch|h|c|-))?$/);
     if (!match) return { id: String(raw).trim(), help: true, cheer: true };
@@ -867,6 +899,47 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       cheer: flags ? flags.includes("c") : true,
     };
   }
+  function renderSocialMeta() {
+    const gHelp = uiEl("social-help").checked, gCheer = uiEl("social-cheer").checked;
+    const limit = Math.min(100, Math.max(1, Math.floor(Number(uiEl("social-limit").value) || 5)));
+    const seen = new Set();
+    let activeOrder = 0, runCount = 0, helpCount = 0, cheerCount = 0, totalValid = 0;
+    for (const row of socialRows.querySelectorAll(".social-farm-row")) {
+      const idxEl = row.querySelector(".social-row-idx");
+      const raw = row.querySelector('input[type="text"]').value.trim();
+      const h = row.querySelector('input[data-role="help"]').checked;
+      const c = row.querySelector('input[data-role="cheer"]').checked;
+      row.classList.remove("is-muted", "is-over-limit", "is-invalid");
+      if (!raw) { idxEl.textContent = "·"; continue; }
+      const num = Number(raw);
+      if (!/^\d+$/.test(raw) || !Number.isSafeInteger(num) || num <= 0) {
+        row.classList.add("is-invalid"); idxEl.textContent = "!"; idxEl.title = "Farm ID không hợp lệ"; continue;
+      }
+      if (seen.has(num)) {
+        row.classList.add("is-muted"); idxEl.textContent = "≡"; idxEl.title = "Trùng Farm ID ở dòng trên (sẽ bỏ qua)"; continue;
+      }
+      seen.add(num);
+      totalValid++;
+      const effH = gHelp && h, effC = gCheer && c;
+      if (!effH && !effC) {
+        row.classList.add("is-muted"); idxEl.textContent = "—"; idxEl.title = "Đang tắt cả Giúp & Cheers (bỏ qua)"; continue;
+      }
+      activeOrder++;
+      if (activeOrder > limit) {
+        row.classList.add("is-over-limit"); idxEl.textContent = `>${limit}`; idxEl.title = `Vượt giới hạn ${limit} farm/đợt`; continue;
+      }
+      runCount++;
+      if (effH) helpCount++;
+      if (effC) cheerCount++;
+      idxEl.textContent = String(activeOrder);
+      idxEl.title = `Chạy thứ #${activeOrder} trong đợt`;
+    }
+    if (socialMeta) {
+      socialMeta.textContent = !totalValid
+        ? "Chưa có Farm ID"
+        : `${runCount}/${totalValid} farm sẽ chạy · 🤝 ${helpCount} · 📣 ${cheerCount}`;
+    }
+  }
   function saveSocialRows() {
     socialStorage.value = [...socialRows.querySelectorAll(".social-farm-row")].map(row => {
       const id = row.querySelector('input[type="text"]').value.trim();
@@ -876,19 +949,21 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       const flags = (h ? "h" : "") + (c ? "c" : "") || "-";
       return `${id}:${flags}`;
     }).filter(Boolean).join("\n");
+    renderSocialMeta();
     saveSettings();
   }
-  function addSocialRow(value = "") {
+  function addSocialRow(value = "", afterRow = null) {
     const parsed = parseSocialRowToken(value);
     const row = document.createElement("div");
     row.className = "social-farm-row";
+    const idx = document.createElement("span");
+    idx.className = "social-row-idx"; idx.textContent = "·";
     const input = document.createElement("input");
     input.type = "text"; input.inputMode = "numeric"; input.placeholder = "Nhập Farm ID";
     input.setAttribute("aria-label", "Farm ID"); input.value = parsed.id;
-    input.addEventListener("input", saveSocialRows);
     const mkFlag = (role, icon, title, checked) => {
       const lbl = document.createElement("label");
-      lbl.className = "social-farm-flag"; lbl.title = title;
+      lbl.className = "social-farm-flag"; lbl.dataset.role = role; lbl.title = title;
       const cb = document.createElement("input");
       cb.type = "checkbox"; cb.dataset.role = role; cb.dataset.uiOnly = "true"; cb.checked = checked;
       cb.setAttribute("aria-label", title);
@@ -900,15 +975,51 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     };
     const helpFlag = mkFlag("help", "🤝", "Dọn rác, dự án và thăm pet", parsed.help);
     const cheerFlag = mkFlag("cheer", "📣", "Tặng Cheers", parsed.cheer);
+    input.addEventListener("input", () => {
+      const parts = input.value.trim().split(/[\s,;]+/).filter(Boolean);
+      if (parts.length > 1) {
+        const curH = helpFlag.querySelector("input").checked;
+        const curC = cheerFlag.querySelector("input").checked;
+        const defFlags = (curH ? "h" : "") + (curC ? "c" : "") || "-";
+        const first = parseSocialRowToken(parts[0]);
+        input.value = first.id;
+        if (parts[0].includes(":")) {
+          helpFlag.querySelector("input").checked = first.help;
+          cheerFlag.querySelector("input").checked = first.cheer;
+        }
+        let anchor = row;
+        for (const token of parts.slice(1)) {
+          const nextInput = addSocialRow(token.includes(":") ? token : `${token}:${defFlags}`, anchor);
+          anchor = nextInput.closest(".social-farm-row");
+        }
+      }
+      saveSocialRows();
+    });
     const remove = document.createElement("button");
     remove.type = "button"; remove.textContent = "×"; remove.title = "Xóa farm"; remove.setAttribute("aria-label", "Xóa farm");
     remove.addEventListener("click", () => { row.remove(); if (!socialRows.children.length) addSocialRow(); saveSocialRows(); });
-    row.append(input, helpFlag, cheerFlag, remove); socialRows.append(row);
+    row.append(idx, input, helpFlag, cheerFlag, remove);
+    if (afterRow) afterRow.after(row); else socialRows.append(row);
     return input;
   }
   const initialFarmIDs = socialStorage.value.trim().split(/[\s,;]+/).filter(Boolean);
   for (const id of initialFarmIDs.length ? initialFarmIDs : [""]) addSocialRow(id);
-  ui.getElementById("social-add-farm").addEventListener("click", () => addSocialRow().focus());
+  renderSocialMeta();
+  ui.getElementById("social-add-farm").addEventListener("click", () => { const inp = addSocialRow(); renderSocialMeta(); inp.focus(); });
+  for (const id of ["social-help", "social-cheer", "social-limit"]) {
+    ui.getElementById(id).addEventListener("change", renderSocialMeta);
+    ui.getElementById(id).addEventListener("input", renderSocialMeta);
+  }
+  for (const btn of ui.querySelectorAll(".social-col-btn")) {
+    btn.addEventListener("click", () => {
+      const role = btn.dataset.role;
+      const boxes = [...socialRows.querySelectorAll(`.social-farm-row input[data-role="${role}"]`)];
+      if (!boxes.length) return;
+      const nextChecked = boxes.some(cb => !cb.checked);
+      for (const cb of boxes) cb.checked = nextChecked;
+      saveSocialRows();
+    });
+  }
   settingsGroups.forEach(group => group.addEventListener("toggle", saveSettings));
   prioritySection.addEventListener("toggle", saveSettings);
   stoneSection.addEventListener("toggle", saveSettings);
@@ -1188,8 +1299,6 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     "auto-close-dialog": ["×", "Tự đóng hộp thoại", "Bấm bên ngoài hoặc nút đóng"],
     "auto-solve-captcha": ["🧩", "Tự giải CAPTCHA", "Rotate, Drag Crop & Jigsaw khi đang chạy"],
     "auto-reload": ["↻", "Làm mới mỗi ngày", "07:00 · Giờ Việt Nam (UTC+7)"],
-    "social-help": ["🤝", "Tự giúp farm", "Dọn rác, dự án và thăm pet"],
-    "social-cheer": ["📣", "Tự gửi Cheers", "Tặng Cheer khi ghé thăm bạn bè"],
     "auto-giant-fruit": ["🍊", "Big Orange / Apple / Banana", "Tự nhận thưởng & làm mới bằng Coin"],
     "pet-wake": ["🐾", "Đánh thức / vuốt pet", "Nhận +10 EXP khi pet đang ngủ (mỗi 2 giờ)"],
     "pet-feed": ["🍖", "Cho pet ăn food", "Theo yêu cầu hàng ngày của pet và món đã chọn"],
@@ -4212,11 +4321,14 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   }
   function selectedSaltFish(game) {
     syncSaltFishOptions(game);
+    const ager = Math.max(0, Math.min(3, Math.floor(Number(game.bumpkin?.skills?.Ager || 0))));
+    const fishCost = ager ? ager + 1 : 1;
     for (let rank = 1; rank <= 4; rank++) {
       const fish = uiEl(`salt-fish-${rank}`)?.value;
       const amount = Number(uiEl(`salt-fish-amount-${rank}`)?.value || 0);
-      if (fish && fish !== "none" && Number.isInteger(amount) && amount > 0 && Number(game.inventory?.[fish] || 0) > 0)
-        return { fish, amount: Math.min(amount, Number(game.inventory?.[fish] || 0)), rank };
+      const owned = Number(game.inventory?.[fish] || 0);
+      if (fish && fish !== "none" && Number.isInteger(amount) && amount > 0 && owned >= fishCost)
+        return { fish, amount: Math.min(amount, Math.floor(owned / fishCost)), rank };
     }
     return null;
   }
@@ -4337,9 +4449,9 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           }
         }
         log(`${task.rack === "aging" ? "Aging cá" : "Refined Salt"}: đã xác nhận ${task.action}.`, "success");
-        const next = task.action === "Collect" && uiEl("auto-salt").checked ? saltWork(game) : null;
-        // Keep the Spice dialog open after collecting; select the next ready
-        // batch or start its replacement before closing once.
+        const next = uiEl("auto-salt").checked ? saltWork(game) : null;
+        // Keep the Aging Shed dialog open while slots remain to collect or fill
+        // across aging and spice racks before closing once.
         const prevRack = task.rack || "spice";
         task.stage = next ? ((next.rack || "spice") !== prevRack ? "tab" : "select") : "close";
         task.at = Date.now();
