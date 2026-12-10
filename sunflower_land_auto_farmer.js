@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.19
+// @version      1.5.20
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -368,6 +368,11 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       .delivery-price-bar button{flex:none;min-height:24px;padding:2px 7px;font-size:10px}
       #delivery-blacklist{width:100%;min-height:46px;resize:vertical;border:1px solid #40554a;border-radius:7px;background:#0f1d1a;color:var(--text);padding:6px 8px;margin-top:4px;font:inherit;outline:none}
       .seed-priority-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;position:relative;margin:5px 0}
+      .season-preset-bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:6px 0 4px}
+      .season-preset-bar button{position:relative;min-height:24px;padding:2px 3px;font-size:9px;border-radius:6px;background:#0d1916;color:var(--muted);border:1px solid var(--line);white-space:nowrap}
+      .season-preset-bar button.active{background:#233d24;color:#eef5e9;border-color:#74a85d;font-weight:700}
+      .season-preset-bar button.live::after{content:"";position:absolute;top:2px;right:3px;width:5px;height:5px;border-radius:50%;background:#b4e181}
+      .slot-fert-select{width:100%;min-width:0;margin-top:3px;padding:2px 2px;font-size:9px;border-radius:5px;background:#0d1916;color:#d6e4d5;border:1px solid #2e4337;text-align:center}
       .seed-priority-cell{min-width:0}.seed-priority-cell>label{text-align:center;margin:0 0 3px}
       .seed-priority-cell .item-picker{position:static;margin:0}
       .seed-priority-cell .item-picker>summary{display:flex;justify-content:center;align-items:center;box-sizing:border-box;height:59px;padding:5px 3px;list-style:none;border-radius:6px;background:#102019}
@@ -455,8 +460,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
               <option value="Sproutroot Surprise">Sproutroot Surprise</option>
             </select>
           </label>
-          <label class="feature-switch"><span>Bón phân tất cả 4 ô (tắt = chỉ Ô 1)</span><input id="crop-fert-all" type="checkbox" checked></label>
-          <small>Ưu tiên hạt 1 → 4. Chỉ bón cây đúng loại đã chọn.</small>
+          <small>Cấu hình riêng 4 ô hạt &amp; phân bón cho từng mùa. Khi chạy bot tự dùng bộ của mùa hiện tại.</small>
           <label><input id="buy-seed-crop" type="checkbox"> Mua tất cả hạt Crop đang bán</label>
         </details>
         <details id="fruit-settings" class="section-group panel-card" data-tab="farm"><summary>🍎 Trái cây · Cây giống & phân bón</summary>
@@ -483,8 +487,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
               <option value="Turbofruit Mix">Turbofruit Mix</option>
             </select>
           </label>
-          <label class="feature-switch"><span>Bón phân tất cả 4 ô (tắt = chỉ Ô 1)</span><input id="fruit-fert-all" type="checkbox"></label>
-          <small>Thu → chặt gốc → trồng lại. Không bón ô trống.</small>
+          <small>Thu → chặt gốc → trồng lại. Chọn hạt &amp; phân bón riêng từng ô cho cả 4 mùa.</small>
           <label><input id="buy-seed-fruit" type="checkbox"> Mua tất cả hạt Fruit đang bán</label>
         </details>
         <details id="seed-buy-settings" class="panel-card" data-tab="farm"><summary>🌸 Hoa · Thu hoạch, trồng & hạt giống</summary>
@@ -573,6 +576,15 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           </div>
           <div class="hen-block"><label class="hen-option"><span class="hen-option-icon" aria-hidden="true">🥚</span><span class="hen-option-copy"><b>Thu sản phẩm</b><small>Tự thu khi gà sẵn sàng</small></span><input id="hen-collect" type="checkbox" checked></label></div>
           <div class="hen-block"><label class="hen-option"><span class="hen-option-icon" aria-hidden="true">💊</span><span class="hen-option-copy"><b>Chữa gà ốm</b><small>Dùng Barn Delight khi có trong kho</small></span><input id="hen-cure" type="checkbox"></label></div>
+          <div class="hen-block">
+            <label class="hen-option"><span class="hen-option-icon" aria-hidden="true">🎫</span><span class="hen-option-copy"><b>Đổi gà ốm lấy Vé sự kiện</b><small>Duende Cap / Chapter Bounties (ưu tiên trước)</small></span><input id="hen-bounty-ticket" type="checkbox"></label>
+            <label class="hen-option" style="margin-top:6px"><span class="hen-option-icon" aria-hidden="true">🪙</span><span class="hen-option-copy"><b>Đổi gà ốm lấy Coins</b><small>Coins Bounties</small></span><input id="hen-bounty-coins" type="checkbox"></label>
+            <label class="hen-option" style="margin-top:6px"><span class="hen-option-icon" aria-hidden="true">🐣</span><span class="hen-option-copy"><b>Tự mua gà mới khi trống chuồng</b><small>Mua gà mới (50 Coins) sau khi bán / còn slot</small></span><input id="hen-auto-buy" type="checkbox"></label>
+            <div class="fields" style="margin-top:6px">
+              <label style="grid-column:1/-1">Độ chênh cấp tối đa khi bán gà ốm (0 = khớp đúng cấp)<input id="hen-bounty-max-diff" type="number" min="0" max="15" step="1" value="2"></label>
+            </div>
+            <p id="hen-bounty-status" class="hen-note">Bounty gà: chưa đọc được danh sách.</p>
+          </div>
           <div class="fields">
             <label style="grid-column:1/-1">Chăm sóc gà (ms)<input id="hen-interval" type="number" min="100" max="60000" step="50" value="100"><small>Animal Tools · Cho ăn · Thu trứng</small></label>
           </div>
@@ -887,6 +899,33 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     renderGroupPriorities();
   });
   renderGroupPriorities();
+  const PRESET_SEASONS = ["spring", "summer", "autumn", "winter"];
+  const PRESET_SEASON_LABELS = { spring: "🌸 Xuân", summer: "☀️ Hè", autumn: "🍂 Thu", winter: "❄️ Đông" };
+  const SLOT_FERT_OPTIONS = {
+    crop: [["none", "—"], ["Sprout Mix", "Sprout"], ["Rapid Root", "Rapid"], ["Sproutroot Surprise", "Surprise"]],
+    fruit: [["none", "—"], ["Fruitful Blend", "Fruitful"], ["Turbofruit Mix", "Turbo"]],
+  };
+  const seasonalView = { crop: "spring", fruit: "spring" };
+  const seasonalManualPick = { crop: false, fruit: false };
+  const seasonalLive = { crop: null, fruit: null };
+  const seasonalPresets = { crop: {}, fruit: {} };
+  for (const kind of ["crop", "fruit"]) {
+    const legacySeeds = [1, 2, 3, 4].map(rank => {
+      let v = savedSettings.controls?.[rank === 2 ? `${kind}-backup-seed` : `${kind}-priority-${rank}`];
+      if (rank === 1 && !v) v = savedSettings.controls?.[`${kind}-seed`];
+      if (kind === "fruit" && v === "Banana Seed") v = "Banana Plant";
+      return typeof v === "string" && v ? v : "none";
+    });
+    const legacyFert = typeof savedSettings.controls?.[`${kind}-fertilizer`] === "string" ? savedSettings.controls[`${kind}-fertilizer`] : "none";
+    const legacyAll = savedSettings.controls?.[`${kind}-fert-all`];
+    const legacyFerts = [0, 1, 2, 3].map(i => (i === 0 || (kind === "crop" ? legacyAll !== false : legacyAll === true)) ? legacyFert : "none");
+    for (const s of PRESET_SEASONS) {
+      const saved = savedSettings.seasonalPresets?.[kind]?.[s];
+      const seeds = Array.isArray(saved?.seeds) && saved.seeds.length === 4 ? saved.seeds.map(v => (kind === "fruit" && v === "Banana Seed" ? "Banana Plant" : String(v || "none"))) : [...legacySeeds];
+      const ferts = Array.isArray(saved?.ferts) && saved.ferts.length === 4 ? saved.ferts.map(v => String(v || "none")) : [...legacyFerts];
+      seasonalPresets[kind][s] = { seeds, ferts };
+    }
+  }
   for (const kind of ["crop", "fruit"]) {
     const source = uiEl(`${kind}-seed`);
     const backup = uiEl(`${kind}-backup-seed`);
@@ -907,7 +946,13 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         ...[...source.options].map(option => option.cloneNode(true)));
       if (rank === 1) select.value = source.value;
       label.append(select);
-      cell.append(label);
+      const fertSelect = document.createElement("select");
+      fertSelect.id = `${kind}-fert-${rank}`;
+      fertSelect.className = "slot-fert-select";
+      fertSelect.dataset.uiOnly = "true";
+      fertSelect.title = `Phân bón cho Ô ${rank}`;
+      for (const [val, txt] of SLOT_FERT_OPTIONS[kind]) fertSelect.add(new Option(txt, val));
+      cell.append(label, fertSelect);
       group.append(cell);
     }
     backupLabel.remove();
@@ -952,6 +997,9 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     } else if (input.id === "delivery-max-ticket-cost") {
       input.value = typeof value === "string" && value.trim() && Number.isFinite(Number(value))
         ? String(Math.min(100, Math.max(0, Number(value)))) : "0.5";
+    } else if (input.id === "hen-bounty-max-diff") {
+      input.value = typeof value === "string" && value.trim() && Number.isFinite(Number(value))
+        ? String(Math.min(15, Math.max(0, Math.floor(Number(value))))) : "2";
     } else if (input.id.startsWith("flower-quantity-")) {
       input.value = typeof value === "string" && value.trim() && Number.isFinite(Number(value))
         ? String(Math.min(9999, Math.max(0, Math.floor(Number(value))))) : "";
@@ -1033,7 +1081,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       groupOpen: Object.fromEntries([...ui.querySelectorAll("details.panel-card[id]")].map(group => [group.id, group.open])),
       uiTab: ui.querySelector(".panel-nav button[aria-pressed=true]")?.dataset.tab || savedSettings.uiTab || "farm",
       minimized: isMinimized, powerSkills: { ...powerSkillSelections },
-      deliveryDisabledNpcs: [...deliveryDisabledNpcs] };
+      deliveryDisabledNpcs: [...deliveryDisabledNpcs],
+      seasonalPresets: JSON.parse(JSON.stringify(seasonalPresets)) };
     try { localStorage.setItem(settingsKey, JSON.stringify(savedSettings)); }
     catch { console.warn("[AutoBot] Không lưu được thiết lập: bộ nhớ trình duyệt không khả dụng."); }
   }
@@ -1528,22 +1577,72 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     copy.append(name, hint);
     label.replaceChildren(symbol, copy, input);
   }
+  function syncSeedSeasonUI(kind) {
+    const season = seasonalView[kind];
+    const preset = seasonalPresets[kind][season];
+    const group = ui.querySelector(`.seed-priority-row[data-kind="${kind}"]`);
+    if (group) {
+      const allowed = kind === "crop" ? seasonalCropSeeds(season) : seasonalFruitSeeds({ season: { season } });
+      group.dataset.allowed = JSON.stringify(allowed);
+    }
+    for (let rank = 1; rank <= 4; rank++) {
+      const sel = ui.getElementById(rank === 2 ? `${kind}-backup-seed` : `${kind}-priority-${rank}`);
+      const fert = ui.getElementById(`${kind}-fert-${rank}`);
+      if (sel) {
+        sel.value = [...sel.options].some(o => o.value === preset.seeds[rank - 1]) ? preset.seeds[rank - 1] : "none";
+        priorityRenderers.get(sel)?.();
+      }
+      if (fert) fert.value = [...fert.options].some(o => o.value === preset.ferts[rank - 1]) ? preset.ferts[rank - 1] : "none";
+    }
+    const bar = ui.getElementById(`${kind}-season-bar`);
+    if (bar) {
+      for (const b of bar.querySelectorAll("button[data-season]")) {
+        b.classList.toggle("active", b.dataset.season === season);
+        b.classList.toggle("live", b.dataset.season === seasonalLive[kind]);
+      }
+    }
+  }
   for (const kind of ["crop", "fruit"]) {
     const seeds = ui.querySelector(`.seed-priority-row[data-kind="${kind}"]`);
     const block = document.createElement("div");
     block.className = "seed-block";
     const caption = document.createElement("span");
     caption.className = "block-caption";
-    caption.textContent = "HẠT GIỐNG · ƯU TIÊN 1 → 4";
+    caption.textContent = "HẠT GIỐNG & PHÂN BÓN THEO MÙA · Ô 1 → 4";
+    const bar = document.createElement("div");
+    bar.id = `${kind}-season-bar`;
+    bar.className = "season-preset-bar";
+    for (const s of PRESET_SEASONS) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.season = s;
+      btn.textContent = PRESET_SEASON_LABELS[s];
+      btn.addEventListener("click", () => {
+        seasonalView[kind] = s;
+        seasonalManualPick[kind] = true;
+        syncSeedSeasonUI(kind);
+      });
+      bar.append(btn);
+    }
     seeds.before(block);
-    block.append(caption, seeds, ui.getElementById(`${kind}-seed-status`));
+    block.append(caption, bar, seeds, ui.getElementById(`${kind}-seed-status`));
+    for (let rank = 1; rank <= 4; rank++) {
+      const sel = ui.getElementById(rank === 2 ? `${kind}-backup-seed` : `${kind}-priority-${rank}`);
+      const fert = ui.getElementById(`${kind}-fert-${rank}`);
+      sel?.addEventListener("change", () => {
+        seasonalPresets[kind][seasonalView[kind]].seeds[rank - 1] = sel.value;
+        saveSettings();
+      });
+      fert?.addEventListener("change", () => {
+        seasonalPresets[kind][seasonalView[kind]].ferts[rank - 1] = fert.value;
+        saveSettings();
+      });
+    }
+    syncSeedSeasonUI(kind);
     const fertilizerLabel = ui.getElementById(`${kind}-fertilizer`).closest("label");
     const fertilizerPicker = fertilizerLabel.nextElementSibling;
-    const fertilizerBlock = document.createElement("div");
-    fertilizerBlock.className = "field-card";
-    fertilizerLabel.before(fertilizerBlock);
-    fertilizerBlock.append(fertilizerLabel);
-    if (fertilizerPicker?.classList.contains("item-picker")) fertilizerBlock.append(fertilizerPicker);
+    fertilizerLabel.hidden = true;
+    if (fertilizerPicker?.classList.contains("item-picker")) fertilizerPicker.hidden = true;
   }
   for (const id of ["auto-hen", "auto-pet", "auto-honey", "auto-salt", "auto-crafting", "auto-firepit", "auto-kitchen", "auto-bakery", "auto-deli", "auto-smoothie", "auto-fishmarket"]) {
     const input = ui.getElementById(id);
@@ -1756,13 +1855,21 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       ui.getElementById("flower-plant-status").textContent = "Hãy chọn hạt hoa phù hợp mùa hiện tại; giữ nguyên nguyên liệu lai đã chọn.";
   }
   function syncFruitSeason(game) {
+    const season = game.season?.season;
     const seeds = seasonalFruitSeeds(game);
-    const signature = seeds.join("|");
+    const signature = `${season}|${seeds.join("|")}`;
     if (signature === fruitSeedSignature) return;
     fruitSeedSignature = signature;
+    if (PRESET_SEASONS.includes(season)) {
+      seasonalLive.fruit = season;
+      if (!seasonalManualPick.fruit) seasonalView.fruit = season;
+      syncSeedSeasonUI("fruit");
+    }
     const group = ui.querySelector('.seed-priority-row[data-kind="fruit"]');
-    group.dataset.allowed = JSON.stringify(seeds);
-    for (const select of group.querySelectorAll("select")) priorityRenderers.get(select)?.();
+    if (seasonalView.fruit === season) {
+      group.dataset.allowed = JSON.stringify(seeds);
+      for (const select of group.querySelectorAll("select:not(.slot-fert-select)")) priorityRenderers.get(select)?.();
+    }
   }
   let cropSeason = null, cropIconBase = "", cropSeedSignature = "";
   function syncCropSeason(game) {
@@ -1783,10 +1890,15 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     cropSeedSignature = signature;
     cropIconBase = iconBase;
     const priorityGroup = ui.querySelector('.seed-priority-row[data-kind="crop"]');
-    priorityGroup.dataset.allowed = JSON.stringify(seeds);
     priorityGroup.dataset.iconBase = iconBase;
+    if (PRESET_SEASONS.includes(season)) {
+      seasonalLive.crop = season;
+      if (!seasonalManualPick.crop) seasonalView.crop = season;
+      syncSeedSeasonUI("crop");
+    }
+    if (seasonalView.crop === season) priorityGroup.dataset.allowed = JSON.stringify(seeds);
     for (const id of ["flower-seed", "flower-crossbreed"]) priorityRenderers.get(ui.getElementById(id))?.();
-    for (const select of priorityGroup.querySelectorAll("select")) priorityRenderers.get(select)?.();
+    for (const select of priorityGroup.querySelectorAll("select:not(.slot-fert-select)")) priorityRenderers.get(select)?.();
     const previous = cropSeedSelect.value || savedSettings.controls?.["crop-seed"];
     cropSeedSelect.replaceChildren(...seeds.map(seed => {
       const option = document.createElement("option");
@@ -3655,20 +3767,36 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     priorities: [1, 2, 3, 4].map(rank => ui.querySelector(rank === 2 ? `#${kind}-backup-seed` : `#${kind}-priority-${rank}`)),
   }]));
   const autoNextSeedControl = uiEl("auto-next-seed");
+  function activeSeedPlan(kind, game) {
+    const season = game?.season?.season;
+    if (typeof seasonalPresets !== "undefined" && season && seasonalPresets[kind]?.[season]) {
+      return seasonalPresets[kind][season];
+    }
+    const controls = seedControls[kind];
+    const seeds = (controls.priorities || []).map(s => s?.value || "none");
+    const legacyFert = controls.fertilizer?.value?.trim() || "none";
+    const fertAllCtrl = uiEl(`${kind}-fert-all`);
+    const fertCount = typeof fertAllCtrl?.checked === "boolean"
+      ? (fertAllCtrl.checked ? 4 : 1)
+      : (kind === "crop" ? (autoNextSeedControl.checked ? 4 : 1) : 1);
+    const ferts = seeds.map((_, i) => (i < fertCount ? legacyFert : "none"));
+    return { seeds, ferts };
+  }
   function selectAvailableSeed(game) {
     for (const kind of ["crop", "fruit"]) {
       if (!enabled[kind]) continue;
       const controls = seedControls[kind];
       const select = controls.selected;
+      const plan = activeSeedPlan(kind, game);
       const allowed = kind === "crop" ? seasonalCropSeeds(game.season?.season, game) : seasonalFruitSeeds(game);
       const ranks = autoNextSeedControl.checked ? [1, 2, 3, 4] : [1];
-      const next = ranks.map(rank => controls.priorities[rank - 1].value)
+      const next = ranks.map(rank => plan.seeds[rank - 1] || "none")
         .find(seed => seed !== "none" && (!allowed || allowed.includes(seed)) && Number(game.inventory[seed] ?? 0) >= 1);
       const value = next || "";
       const seedStatus = controls.status;
       const message = next ? `Hạt đang dùng: ${next} · còn ${Number(game.inventory[next] ?? 0)}.`
         : ranks.map(rank => {
-          const seed = controls.priorities[rank - 1].value;
+          const seed = plan.seeds[rank - 1] || "none";
           return seed === "none" ? null : `${seed}: ${Number(game.inventory[seed] ?? 0)}${allowed && !allowed.includes(seed) ? " (ngoài mùa/sự kiện)" : ""}`;
         }).filter(Boolean).join(" · ") || "Chưa chọn hạt.";
       if (seedStatus.textContent !== message) seedStatus.textContent = message;
@@ -3701,27 +3829,45 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const needsTreeRecovery = uiEl("power").checked;
     const waiting = new Set();
     const cropSeed = seedControls.crop.selected.value.trim();
-    const cropFertilizer = seedControls.crop.fertilizer.value.trim();
-    // Fertilise configured crops even after the last seed has been planted.
-    // The active planting select becomes empty when inventory runs out.
-    const cropFertCtrl = uiEl("crop-fert-all");
-    const cropFertCount = typeof cropFertCtrl?.checked === "boolean"
-      ? (cropFertCtrl.checked ? 4 : 1)
-      : (autoNextSeedControl.checked ? 4 : 1);
-    const fertilizableCrops = new Set(seedControls.crop.priorities
-      .slice(0, cropFertCount)
-      .map(select => select.value)
-      .filter(seed => seed && seed !== "none")
-      .map(seed => seed.replace(/ Seed$/, "")));
+    const cropPlan = typeof activeSeedPlan === "function" ? activeSeedPlan("crop", game) : {
+      seeds: seedControls.crop.priorities.map(s => s.value),
+      ferts: (() => {
+        const f = seedControls.crop.fertilizer.value.trim();
+        const c = uiEl("crop-fert-all");
+        const n = typeof c?.checked === "boolean" ? (c.checked ? 4 : 1) : (autoNextSeedControl.checked ? 4 : 1);
+        return [0, 1, 2, 3].map(i => i < n ? f : "none");
+      })(),
+    };
+    const cropFertMap = new Map();
+    for (let i = 0; i < cropPlan.seeds.length; i++) {
+      const s = cropPlan.seeds[i], f = cropPlan.ferts[i];
+      if (s && s !== "none" && f && f !== "none") {
+        const name = s.replace(/ Seed$/, "");
+        if (!cropFertMap.has(name)) cropFertMap.set(name, f);
+      }
+    }
     const fruitSeed = seedControls.fruit.selected.value.trim();
-    const fruitFertilizer = seedControls.fruit.fertilizer.value.trim();
-    const fruitFertCtrl = uiEl("fruit-fert-all");
-    const fruitFertSeeds = typeof fruitFertCtrl?.checked === "boolean" && seedControls.fruit.priorities?.length
-      ? seedControls.fruit.priorities.slice(0, fruitFertCtrl.checked ? 4 : 1).map(select => select.value)
-      : [fruitSeed];
-    const fertilizableFruits = new Set(fruitFertSeeds
-      .filter(seed => seed && seed !== "none")
-      .map(seed => seed.replace(/ (Seed|Plant)$/, "")));
+    const fruitPlan = typeof activeSeedPlan === "function" ? activeSeedPlan("fruit", game) : {
+      seeds: (seedControls.fruit.priorities || []).map(s => s.value),
+      ferts: (() => {
+        const f = seedControls.fruit.fertilizer.value.trim();
+        const c = uiEl("fruit-fert-all");
+        const n = typeof c?.checked === "boolean" && seedControls.fruit.priorities?.length ? (c.checked ? 4 : 1) : 1;
+        return [0, 1, 2, 3].map(i => i < n ? f : "none");
+      })(),
+    };
+    const fruitFertMap = new Map();
+    if (fruitPlan.seeds.length) {
+      for (let i = 0; i < fruitPlan.seeds.length; i++) {
+        const s = fruitPlan.seeds[i], f = fruitPlan.ferts[i];
+        if (s && s !== "none" && f && f !== "none") {
+          const name = s.replace(/ (Seed|Plant)$/, "");
+          if (!fruitFertMap.has(name)) fruitFertMap.set(name, f);
+        }
+      }
+    } else if (fruitSeed && seedControls.fruit.fertilizer?.value?.trim() && seedControls.fruit.fertilizer.value.trim() !== "none") {
+      fruitFertMap.set(fruitSeed.replace(/ (Seed|Plant)$/, ""), seedControls.fruit.fertilizer.value.trim());
+    }
     let requiredItem = null;
     const requireItem = item => {
       if (!item || item === "none") {
@@ -3765,7 +3911,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           kind = "fruit";
           action = "trồng";
         } else if (handler === p.fertilise && !p.fertiliser &&
-          fruitFertilizer !== "none") {
+          fruitFertMap.size > 0) {
           kind = "fruit"; action = "bón phân fruit";
         }
       }
@@ -3777,7 +3923,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         action = "khai thác";
       } else if ("cropName" in p && "stage" in p && p.island) {
         kind = "crop";
-        const needsFertilizer = cropFertilizer !== "none";
+        const needsFertilizer = cropFertMap.size > 0;
 
         if (p.stage === "ready" && p.cropName) {
           action = "thu hoạch";
@@ -3799,11 +3945,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
 
       if (kind === "crop") {
         const seed = cropSeed;
-        const fert = cropFertilizer;
         if (action === "trồng" && !seed) {
           const ranks = uiEl("auto-next-seed").checked ? [1, 2, 3, 4] : [1];
           const details = ranks.map(rank => {
-            const name = ui.querySelector(rank === 2 ? "#crop-backup-seed" : `#crop-priority-${rank}`).value;
+            const name = cropPlan.seeds[rank - 1] || "none";
             return name === "none" ? null : `${name}: ${Number(game.inventory[name] ?? 0)}`;
           }).filter(Boolean);
           waiting.add(`Crop đang chờ hạt: ${details.join(", ") || "chưa chọn hạt"}.${ranks.length === 1 ? " Chế độ 1 → 4 đang tắt." : ""}`);
@@ -3811,8 +3956,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         }
 
         if (action === "bón phân crop") {
-          if (!resource.crop || !fertilizableCrops.has(resource.crop.name)) continue;
-          if (resource.fertiliser || !requireItem(fert)) continue;
+          const fert = resource.crop ? cropFertMap.get(resource.crop.name) : null;
+          if (!fert || resource.fertiliser || !requireItem(fert)) continue;
         }
 
         if (action === "trồng") {
@@ -3826,11 +3971,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
 
       if (kind === "fruit") {
         const seed = fruitSeed;
-        const fert = fruitFertilizer;
 
         if (action === "bón phân fruit") {
-          if (!resource.fruit || !fertilizableFruits.has(resource.fruit.name)) continue;
-          if (resource.fertiliser || !requireItem(fert)) continue;
+          const fert = resource.fruit ? fruitFertMap.get(resource.fruit.name) : null;
+          if (!fert || resource.fertiliser || !requireItem(fert)) continue;
         }
 
         if (action === "trồng") {
@@ -3851,7 +3995,6 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       const surfaces = [game.collectibles, game.home?.collectibles, game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles].filter(Boolean);
       const hasBuilt = name => surfaces.some(s => s?.[name]?.some(item => item?.coordinates));
       if (enabled.crop) {
-        const fert = cropFertilizer;
         const seed = cropSeed;
         const allowedCrops = seasonalCropSeeds(game.season?.season, game);
         for (const [id, plot] of Object.entries(game.crops || {})) {
@@ -3861,16 +4004,17 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           if (candidates.has(key)) continue;
           requiredItem = null;
           if (plot.crop) {
+            const slotFert = cropFertMap.get(plot.crop.name);
             if (phaserCropReady(plot, game, now)) {
               candidates.set(key, {
                 key, kind: "crop", id: String(id), action: "thu hoạch", phaser: true, bridge, service,
                 event: { type: "crop.harvested", index: String(id) },
                 before: fingerprint(plot),
               });
-            } else if (fert !== "none" && !plot.fertiliser && fertilizableCrops.has(plot.crop.name) && requireItem(fert)) {
+            } else if (slotFert && !plot.fertiliser && requireItem(slotFert)) {
               candidates.set(key, {
                 key, kind: "crop", id: String(id), action: "bón phân crop", requiredItem, phaser: true, bridge, service,
-                event: { type: "plot.fertilised", plotID: String(id), fertiliser: fert },
+                event: { type: "plot.fertilised", plotID: String(id), fertiliser: slotFert },
                 before: fingerprint(plot),
               });
             }
@@ -3879,7 +4023,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
             if (!seed) {
               const ranks = uiEl("auto-next-seed").checked ? [1, 2, 3, 4] : [1];
               const details = ranks.map(rank => {
-                const name = ui.querySelector(rank === 2 ? "#crop-backup-seed" : `#crop-priority-${rank}`).value;
+                const name = cropPlan.seeds[rank - 1] || "none";
                 return name === "none" ? null : `${name}: ${Number(game.inventory[name] ?? 0)}`;
               }).filter(Boolean);
               waiting.add(`Crop đang chờ hạt: ${details.join(", ") || "chưa chọn hạt"}.${ranks.length === 1 ? " Chế độ 1 → 4 đang tắt." : ""}`);
@@ -3905,7 +4049,6 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         }
       }
       if (enabled.fruit) {
-        const fert = fruitFertilizer;
         const seed = fruitSeed;
         const allowedFruits = seasonalFruitSeeds(game);
         const hasBeaver = hasBuilt("Foreman Beaver");
@@ -3939,13 +4082,16 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
               event: { type: "fruit.planted", index: String(id), seed },
               before: fingerprint(patch),
             });
-          } else if (fert !== "none" && !patch.fertiliser && fertilizableFruits.has(patch.fruit?.name) && requireItem(fert)) {
-            const key = `fruit:${id}`;
-            if (!candidates.has(key)) candidates.set(key, {
-              key, kind: "fruit", id: String(id), action: "bón phân fruit", requiredItem, phaser: true, bridge, service,
-              event: { type: "fruitPatch.fertilised", patchID: String(id), fertiliser: fert },
-              before: fingerprint(patch),
-            });
+          } else if (!patch.fertiliser && patch.fruit?.name) {
+            const slotFert = fruitFertMap.get(patch.fruit.name);
+            if (slotFert && requireItem(slotFert)) {
+              const key = `fruit:${id}`;
+              if (!candidates.has(key)) candidates.set(key, {
+                key, kind: "fruit", id: String(id), action: "bón phân fruit", requiredItem, phaser: true, bridge, service,
+                event: { type: "fruitPatch.fertilised", patchID: String(id), fertiliser: slotFert },
+                before: fingerprint(patch),
+              });
+            }
           }
         }
       }
@@ -5684,10 +5830,79 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const at = Math.max(asleepAt + third, lovedAt + third);
     return at < awakeAt ? at : Infinity;
   }
+  const CHICKEN_LEVEL_XP = [0, 60, 120, 240, 360, 480, 660, 840, 1020, 1200, 1440, 1680, 1920, 2160, 2400, 2720];
+  function henLevelFromXp(xp) {
+    let lvl = 0;
+    for (let i = 0; i < CHICKEN_LEVEL_XP.length; i++) {
+      if (xp >= CHICKEN_LEVEL_XP[i]) lvl = i;
+      else break;
+    }
+    return lvl;
+  }
+  function henBountyLevel(animal) {
+    const lvl = henLevelFromXp(Number(animal?.experience || 0));
+    if (Number.isFinite(animal?.claimedExperience)) {
+      const cl = henLevelFromXp(Number(animal.claimedExperience));
+      return lvl > cl && lvl < 15 ? cl : lvl;
+    }
+    if (animal?.state === "ready" && lvl > 0 && lvl < 15) return lvl - 1;
+    return lvl;
+  }
+  function henCapacity(game) {
+    const level = Math.max(1, Number(game?.henHouse?.level || 1));
+    const base = 10 + (level - 1) * 5;
+    const surfaces = [game?.collectibles, game?.home?.collectibles, game?.interior?.ground?.collectibles, game?.interior?.level_one?.collectibles].filter(Boolean);
+    const hasCoop = surfaces.some(s => s?.["Chicken Coop"]?.some(i => i?.coordinates !== undefined));
+    return base + (hasCoop ? 5 * level : 0);
+  }
+  function henBountyMatch(game, now = Date.now()) {
+    const wantTicket = Boolean(uiEl("hen-bounty-ticket")?.checked);
+    const wantCoins = Boolean(uiEl("hen-bounty-coins")?.checked);
+    const rawDiff = Number(uiEl("hen-bounty-max-diff")?.value ?? 2);
+    const maxDiff = Number.isFinite(rawDiff) && rawDiff >= 0 ? Math.min(15, Math.floor(rawDiff)) : 2;
+    const requests = Array.isArray(game?.bounties?.requests) ? game.bounties.requests : [];
+    const completed = new Set((game?.bounties?.completed || []).map(c => c?.id));
+    const chickenDeals = requests.filter(r => r && r.name === "Chicken" && !completed.has(r.id)).map(deal => {
+      const isCoins = Number(deal.coins || 0) > 0;
+      const isTicket = !isCoins && deal.items && Object.keys(deal.items).length > 0;
+      return { deal, isCoins, isTicket, level: Number(deal.level || 0) };
+    });
+    const sickChickens = Object.entries(game?.henHouse?.animals || {})
+      .filter(([, a]) => a && a.type === "Chicken" && a.state === "sick")
+      .map(([id, a]) => {
+        const awakeAt = Number(a.awakeAt || 0) > 0 ? henAwakeAt(a, game) : 0;
+        return { id, animal: a, level: henBountyLevel(a), awake: !awakeAt || awakeAt <= now };
+      });
+    const statusEl = uiEl("hen-bounty-status");
+    if (statusEl) {
+      const dealTxt = chickenDeals.map(d => `Lv${d.level} (${d.isTicket ? "🎫" : "🪙"})`).join(" · ") || "không có";
+      statusEl.textContent = `Bounty gà mở: ${dealTxt} · Gà ốm: ${sickChickens.length}.`;
+    }
+    if (!wantTicket && !wantCoins) return null;
+    const enabledDeals = chickenDeals
+      .filter(d => (d.isTicket && wantTicket) || (d.isCoins && wantCoins))
+      .sort((a, b) => (a.isTicket === b.isTicket ? a.level - b.level : a.isTicket ? -1 : 1));
+    for (const d of enabledDeals) {
+      const match = sickChickens
+        .filter(c => c.awake && c.level >= d.level && c.level - d.level <= maxDiff)
+        .sort((a, b) => a.level - b.level)[0];
+      if (match) return { deal: d.deal, animalId: match.id, level: match.level, kind: d.isTicket ? "ticket" : "coins" };
+    }
+    return null;
+  }
+  function henCanAutoBuy(game) {
+    if (!uiEl("hen-auto-buy")?.checked) return false;
+    if (!game?.henHouse?.animals) return false;
+    const count = Object.keys(game.henHouse.animals).length;
+    return count < henCapacity(game) && Number(game.coins || 0) >= 50;
+  }
   function henSchedule(game, now = Date.now()) {
     let ready = false, next = Infinity;
+    const bounty = henBountyMatch(game, now);
+    if (bounty || henCanAutoBuy(game)) ready = true;
     for (const [id, animal] of Object.entries(game.henHouse?.animals || {})) {
       if (animal.state === "sick") {
+        if (bounty?.animalId === id) { ready = true; continue; }
         if (uiEl("hen-cure")?.checked && Number(game.inventory["Barn Delight"] || 0) >= 1) ready = true;
         continue;
       }
@@ -5803,14 +6018,45 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (!henTask) {
       if (!uiEl("auto-hen").checked || !startGame ||
         activeKind || pending || preparedTarget || power || saving || compostTask || honeyTask || itemSelection) return false;
-      const schedule = henSchedule(startGame);
+      const now = Date.now();
+      const bounty = henBountyMatch(startGame, now);
+      if (bounty) {
+        const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
+        const service = context?.gameService;
+        const bridge = typeof gameBridge === "function" ? gameBridge(nodes) : null;
+        const dispatch = bridge?.dispatch ? (evt => bridge.dispatch(evt)) : (service ? evt => service.send(evt) : null);
+        if (dispatch) {
+          henTask = { stage: "bounty", mode: "sell", requestId: bounty.deal.id, animalId: bounty.animalId, level: bounty.level, kind: bounty.kind, at: now, home: location.href };
+          dispatch({ type: "animal.sold", requestId: bounty.deal.id, animalId: bounty.animalId });
+          if (typeof _snapTick === "number") _snapTick = -1;
+          status.textContent = `Hen House: đang đổi gà ốm Lv${bounty.level} lấy Bounty ${bounty.kind === "ticket" ? "Vé" : "Coins"}...`;
+          return true;
+        }
+      }
+      if (henCanAutoBuy(startGame)) {
+        const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
+        const service = context?.gameService;
+        const bridge = typeof gameBridge === "function" ? gameBridge(nodes) : null;
+        const dispatch = bridge?.dispatch ? (evt => bridge.dispatch(evt)) : (service ? evt => service.send(evt) : null);
+        if (dispatch) {
+          const newId = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+            ? crypto.randomUUID() : `ch-${now}-${Math.random().toString(36).slice(2, 8)}`;
+          const beforeCount = Object.keys(startGame.henHouse?.animals || {}).length;
+          henTask = { stage: "bounty", mode: "buy", id: newId, beforeCount, at: now, home: location.href };
+          dispatch({ type: "animal.bought", id: newId, animal: "Chicken" });
+          if (typeof _snapTick === "number") _snapTick = -1;
+          status.textContent = "Hen House: đang mua gà mới lấp chỗ trống...";
+          return true;
+        }
+      }
+      const schedule = henSchedule(startGame, now);
       if (!schedule.ready) {
         nextHenCheck = schedule.next;
         return false;
       }
-      if (Date.now() < nextHenCheck && nextHenCheck - Date.now() <= 60000) return false;
-      nextHenCheck = Date.now() + 60000;
-      henTask = { stage: "enter", at: Date.now(), home: location.href, pending: null, skipped: new Set() };
+      if (now < nextHenCheck && nextHenCheck - now <= 60000) return false;
+      nextHenCheck = now + 60000;
+      henTask = { stage: "enter", at: now, home: location.href, pending: null, skipped: new Set() };
     }
     const task = henTask;
     const snapshot = errorDialogSnapshot();
@@ -5822,6 +6068,28 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       if (task.selecting) task.selecting.at = now;
       if (task.mix) { task.mix.at = now; task.mix.captchaInterrupted = true; }
       status.textContent = "Hen House: đang chờ xử lý CAPTCHA.";
+      return true;
+    }
+    if (task.stage === "bounty") {
+      const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
+      const state = context?.gameService?.getSnapshot?.() ?? context?.gameService?.state;
+      const game = state?.context?.state;
+      if (!game || !state.matches?.("playing")) return true;
+      if (Date.now() - task.at > 15000) {
+        henTask = null;
+        stop(`Hen House: chưa xác nhận ${task.mode === "sell" ? "đổi Bounty gà ốm" : "mua gà mới"}; đã dừng để tránh gửi lặp.`);
+        return true;
+      }
+      const confirmed = task.mode === "sell"
+        ? (!game.henHouse?.animals?.[task.animalId] || Boolean(game.bounties?.completed?.some(c => c?.id === task.requestId)))
+        : (Boolean(game.henHouse?.animals?.[task.id]) || Object.keys(game.henHouse?.animals || {}).length > task.beforeCount);
+      if (!confirmed) return true;
+      log(task.mode === "sell"
+        ? `Hen House: đã đổi gà ốm Lv${task.level} lấy Bounty ${task.kind === "ticket" ? "Vé sự kiện" : "Coins"}.`
+        : "Hen House: đã mua gà mới lấp chỗ trống.", "success");
+      henTask = null;
+      if (state.context?.actions?.length && !saving) saving = { started: Date.now(), clicked: false };
+      nextHenCheck = 0;
       return true;
     }
     if (snapshot.dialogs.length && (!task.mix || snapshot.dialogs.length > 1)) {
@@ -8649,7 +8917,9 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
             const checkKind = c.kind === "fruitStump" ? "fruit" : c.kind;
             return checkKind === kind && (c.phaser || hitPoint(c.el));
           });
-          target = (kind === "crop" ? matching.find(c => c.action === "thu hoạch") : null) || matching[0];
+          target = (kind === "crop" ? matching.find(c => c.action === "thu hoạch")
+            : kind === "fruit" ? (matching.find(c => c.action === "thu hoạch") || matching.find(c => c.kind === "fruitStump"))
+            : null) || matching[0];
           if (target?.kind === "wood") {
             woodRow = beginWoodRow(candidates, tables.wood);
             if (!woodRow) {

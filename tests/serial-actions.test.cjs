@@ -28,7 +28,7 @@ function setup(kind = 'crop') {
       seedBuyTask=null,henTask=null,giantFruitTask=null,socialTask=null,flowerPlantTask=null,petTask=null,petWakePending=null,
       woodRow=null,saving=null,power=null,preparedTarget=null,activeKind=null,activeKindEmptySince=null,
       idleScans=0,nextPetWakeCheck=0,lastWoodChopAt=null;
-    const MIN_DELAY=1500,MAX_DELAY=4000,status={},enabled={crop:true,wood:true},kinds=['crop','wood'],failures=new Map(),checkAutoReload=()=>{},taskKind=k=>k==='fruitStump'?'fruit':k,COOKING_BUILDINGS={};
+    const MIN_DELAY=1500,MAX_DELAY=4000,status={},enabled={crop:true,fruit:true,wood:true},kinds=['crop','fruit','wood'],failures=new Map(),checkAutoReload=()=>{},taskKind=k=>k==='fruitStump'?'fruit':k,COOKING_BUILDINGS={};
     ${body}
     return { tick, pending:()=>pending, status };
   `)(...Object.values(deps));
@@ -66,4 +66,18 @@ test('crop harvests all ready plots before planting empty plots', () => {
   s.tick();
   assert.equal(s.pending()?.key, 'crop:ready2');
   assert.equal(s.pending()?.action, 'thu hoạch');
+});
+test('fruit prioritizes harvest -> chop stump -> plant', () => {
+  const s = setup('fruit');
+  s.resource.plantedAt = 2;
+  s.snapshot.candidates.clear();
+  s.snapshot.candidates.set('fruit:empty1', { kind: 'fruit', id: 'empty1', key: 'fruit:empty1', action: 'trồng', phaser: true, before: '{}' });
+  s.snapshot.candidates.set('fruitStump:dead2', { kind: 'fruitStump', id: 'dead2', key: 'fruitStump:dead2', action: 'chặt gốc trái cây', phaser: true, before: '{"dead":1}' });
+  s.snapshot.candidates.set('fruit:ready3', { kind: 'fruit', id: 'ready3', key: 'fruit:ready3', action: 'thu hoạch', phaser: true, before: '{"ready":1}' });
+  s.tick();
+  assert.equal(s.pending()?.key, 'fruit:ready3');
+  s.snapshot.candidates.delete('fruit:ready3');
+  s.snapshot.tables.fruit.ready3 = { changed: true };
+  s.tick();
+  assert.equal(s.pending()?.key, 'fruitStump:dead2');
 });
