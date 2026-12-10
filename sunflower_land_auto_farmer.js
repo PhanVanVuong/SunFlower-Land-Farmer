@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.21
+// @version      1.5.22
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -84,6 +84,21 @@
         }
       }
     }
+  }
+  function fermentationIcon(name) {
+    const raw = "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets";
+    if (!name || name === "none") return "";
+    if (name === "Pickled Cabbage to Broccoli") return `${raw}/pickled_crops/pickled_broccoli.webp`;
+    if (name.startsWith("Pickled ")) return `${raw}/pickled_crops/${name.toLowerCase().replace(/ /g, "_")}.webp`;
+    if (name.startsWith("Greenhouse Glow")) return `${raw}/icons/greenhouse_glow.webp`;
+    if (name.startsWith("Greenhouse Goodie")) return `${raw}/icons/greenhouse_goodie.webp`;
+    if (name === "Sproutroot Surprise") return `${raw}/icons/sproutroot_surprise.webp`;
+    if (name === "Turbofruit Mix") return `${raw}/icons/turbofruit_mix.webp`;
+    if (name.startsWith("Salt from ")) return `${raw}/resources/salt.webp`;
+    if (name.startsWith("Capsule Bait")) return `${raw}/fish/bait/capsule_bait.webp`;
+    if (name.startsWith("Umbrella Bait")) return `${raw}/fish/bait/umbrella_bait.webp`;
+    if (name.startsWith("Crimson Baitfish")) return `${raw}/fish/bait/crimson_baitfish.webp`;
+    return "";
   }
   const COOKING_FOODS = {
     firepit: ["Mashed Potato", "Rhubarb Tart", "Pumpkin Soup", "Reindeer Carrot", "Mushroom Soup", "Popcorn", "Bumpkin Broth", "Cabbers n Mash", "Boiled Eggs", "Kale Stew", "Kale Omelette", "Gumbo", "Rapid Roast", "Fried Tofu", "Rice Bun", "Antipasto", "Pizza Margherita", "Ember-Roasted Truffle Potatoes", "Furikake Sprinkle", "Saltbite", "Crystal Cookie"],
@@ -1327,6 +1342,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const select = uiEl(`${id}`);
     const flowerTarget = id.startsWith("flower-target-");
     const saltFish = id.startsWith("salt-fish-");
+    const fermRecipe = id.startsWith("ferm-recipe-");
     const craftingRecipe = id.startsWith("crafting-recipe-");
     const flowerPicker = id === "flower-seed" || id === "flower-crossbreed";
     const fertilizerPicker = id === "crop-fertilizer" || id === "fruit-fertilizer";
@@ -1346,12 +1362,12 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     list.setAttribute("role", "group");
     list.setAttribute("aria-label", title);
     picker.append(summary, list);
-    if (flowerTarget || saltFish || craftingRecipe || select.dataset.food) {
+    if (flowerTarget || saltFish || fermRecipe || craftingRecipe || select.dataset.food) {
       const cell = document.createElement("div");
       cell.style.minWidth = "0";
       select.before(cell); cell.append(select, picker);
-      if (flowerTarget || saltFish || craftingRecipe) picker.classList.add("flower-target-picker");
-      if (saltFish || craftingRecipe) picker.classList.add("salt-fish-picker");
+      if (flowerTarget || saltFish || fermRecipe || craftingRecipe) picker.classList.add("flower-target-picker");
+      if (saltFish || fermRecipe || craftingRecipe) picker.classList.add("salt-fish-picker");
     } else if (id.startsWith("flower-")) {
       const label = select.parentElement, field = document.createElement("div"), caption = document.createElement("span");
       field.className = "field-card";
@@ -1390,6 +1406,25 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
             fallback.textContent = "🧰";
             icon.replaceWith(fallback);
           });
+        }
+        const name = document.createElement("span"); name.textContent = label;
+        return [icon, name];
+      }
+      if (fermRecipe) {
+        const src = fermentationIcon(value);
+        const icon = document.createElement(src ? "img" : "span");
+        if (!src) {
+          icon.className = "item-no-icon";
+          icon.textContent = "🧪";
+        } else {
+          icon.src = src;
+          icon.alt = ""; icon.loading = "lazy";
+          icon.addEventListener("error", () => {
+            const fallback = document.createElement("span");
+            fallback.className = "item-no-icon";
+            fallback.textContent = "🧪";
+            icon.replaceWith(fallback);
+          }, { once: true });
         }
         const name = document.createElement("span"); name.textContent = label;
         return [icon, name];
@@ -1563,6 +1598,24 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   }
   uiEl("auto-salt-fish").addEventListener("change", syncSaltFishControls);
   syncSaltFishControls();
+  for (let rank = 1; rank <= 4; rank++) createItemPicker(`ferm-recipe-${rank}`, `Chọn lên men ${rank}`);
+  function syncFermControls() {
+    const on = uiEl("auto-fermentation").checked;
+    for (let rank = 1; rank <= 4; rank++) {
+      const select = uiEl(`ferm-recipe-${rank}`);
+      const amount = uiEl(`ferm-amount-${rank}`);
+      select.disabled = !on;
+      amount.disabled = !on;
+      priorityRenderers.get(select)?.();
+      const picker = uiEl(`ferm-recipe-${rank}-picker`);
+      if (picker) {
+        picker.style.opacity = on ? "1" : "0.45";
+        picker.title = on ? "" : "Bật Fermentation Rack để chọn món lên men.";
+      }
+    }
+  }
+  uiEl("auto-fermentation").addEventListener("change", syncFermControls);
+  syncFermControls();
   for (let rank = 1; rank <= 4; rank++) createItemPicker(`crafting-recipe-${rank}`, `Chọn món chế tạo ${rank}`);
   function syncCraftingControls() {
     const enabledQueue = uiEl("auto-crafting-queue").checked;
@@ -8201,8 +8254,9 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const urls = [];
     const add = u => { if (u && !urls.includes(u)) urls.push(u); };
     if (typeof cookingIcon === "function") add(cookingIcon(name));
-    const fishName = name.startsWith("Aged ") ? name.slice(5) : name;
-    if (name.startsWith("Aged ") || (typeof SALT_FISH_NAMES !== "undefined" && SALT_FISH_NAMES.includes(fishName))) {
+    if (typeof fermentationIcon === "function") add(fermentationIcon(name));
+    const fishName = name.startsWith("Prime Aged ") ? name.slice(11) : name.startsWith("Aged ") ? name.slice(5) : name;
+    if (name.startsWith("Aged ") || name.startsWith("Prime Aged ") || (typeof SALT_FISH_NAMES !== "undefined" && SALT_FISH_NAMES.includes(fishName))) {
       const fSlug = (typeof SALT_FISH_ICONS !== "undefined" && SALT_FISH_ICONS[fishName]) || fishName.toLowerCase().replace(/\s+/g, "_");
       add(`${raw}/fish/${fSlug}.png`);
     }
