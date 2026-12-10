@@ -215,7 +215,7 @@ test("Phaser scan respects weather lock, Tree Blitz recoveringTrees, flower harv
     source.indexOf("  const CAPTCHA_SELECTOR =")
   );
   const deps = {
-    document: { getElementById: () => null, querySelectorAll: () => [] },
+    document: { getElementById: id => id === "game-board" ? { querySelectorAll: () => [] } : null, querySelectorAll: () => [] },
     performance: { now: () => 1000 },
     reactRoot: () => ({}),
     fibers: () => nodes,

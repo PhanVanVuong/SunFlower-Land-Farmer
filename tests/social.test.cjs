@@ -149,3 +149,35 @@ test('persisted daily help skips visits even after rerun; previous day does not 
     }
   }
 });
+
+test('per-farm flags (:h, :c, :-) run only selected actions per ID and skip muted rows', () => {
+  const s = setup();
+  s.controls['social-farms'].value = '2:h\n3:c\n4:-';
+  // Farm 2 (:h) -> Help only, must NOT send farm.cheered
+  s.api.tick(); s.api.tick();
+  assert.deepEqual(s.events.at(-1), { type: 'VISIT', landId: 2 });
+  s.visit(2); s.api.tick(); s.api.tick(); s.api.tick();
+  assert.equal(s.events.filter(e => e.type === 'garbage.collected').length, 1);
+  delete s.c.state.socialFarming.clutter.locations.a;
+  s.api.tick(); s.api.tick(); s.api.tick();
+  assert.equal(s.events.filter(e => e.type === 'farm.helped').length, 1);
+  s.c.hasHelpedPlayerToday = true; s.mode('helpingFarmSuccess'); s.api.tick();
+  s.mode('visiting'); s.api.tick(); s.api.tick(); s.api.tick();
+  assert.equal(s.events.filter(e => e.type === 'farm.cheered').length, 0);
+  assert.equal(s.events.at(-1).type, 'END_VISIT');
+
+  // Farm 3 (:c) -> Cheer only, must NOT send garbage.collected or farm.helped; Farm 4 (:-) skipped
+  s.home(); s.api.tick(); s.api.tick();
+  assert.deepEqual(s.events.at(-1), { type: 'VISIT', landId: 3 });
+  s.visit(3); s.api.tick(); s.api.tick(); s.api.tick();
+  assert.equal(s.events.filter(e => e.type === 'garbage.collected').length, 1);
+  assert.equal(s.events.filter(e => e.type === 'farm.helped').length, 1);
+  assert.equal(s.events.filter(e => e.type === 'farm.cheered').length, 1);
+  s.own.socialFarming.cheersGiven = { date: new Date().toISOString().slice(0, 10), farms: [3] };
+  s.mode('cheeringFarmVisitingSuccess'); s.api.tick();
+  s.mode('visiting'); s.api.tick(); s.api.tick();
+  assert.equal(s.events.at(-1).type, 'END_VISIT');
+  s.home(); s.api.tick(); s.api.tick();
+  assert.equal(s.api.get(), null);
+  assert.equal(s.events.some(e => e.type === 'VISIT' && e.landId === 4), false);
+});

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.3
+// @version      1.5.4
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -291,9 +291,14 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       .social-list-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
       .social-list-head span{font-size:10px;font-weight:700;letter-spacing:.6px;color:#b4cd9c;text-transform:uppercase}
       #social-add-farm{padding:4px 8px;min-height:26px;font-size:10px;background:#1e3528;border-color:#4b6b4d;color:#d9f2c7}
-      .social-farm-row{display:flex;align-items:center;gap:6px;margin:5px 0}
-      .social-farm-row input{flex:1;min-width:0;margin-top:0;min-height:30px;font-size:11px;font-variant-numeric:tabular-nums}
-      .social-farm-row button{flex:none;width:30px;height:30px;min-height:30px;padding:0;color:#fca5a5;background:#2d1d1d;border-color:#5a3333;font-size:14px;line-height:1}
+      .social-farm-legend{display:block;font-size:9px;color:#9caf9e;margin:-2px 0 6px}
+      .social-farm-row{display:flex;align-items:center;gap:4px;margin:5px 0}
+      .social-farm-row input[type=text]{flex:1;min-width:0;margin-top:0;min-height:30px;padding:5px 7px;font-size:11px;font-variant-numeric:tabular-nums}
+      .social-farm-flag{display:inline-flex!important;align-items:center;gap:3px!important;flex:none;margin:0!important;padding:0 5px;height:30px;min-height:30px!important;border:1px solid #30413d;border-radius:7px;background:#101c19;font-size:11px;user-select:none}
+      .social-farm-flag:has(input:checked){border-color:#5b8252;background:#1d3321}
+      .social-farm-flag input[type=checkbox]{width:13px;height:13px;border-radius:4px}
+      .social-farm-flag input[type=checkbox]:checked::after{font-size:10px}
+      .social-farm-row button{flex:none;width:28px;height:30px;min-height:30px;padding:0;color:#fca5a5;background:#2d1d1d;border-color:#5a3333;font-size:14px;line-height:1}
       .social-farm-row button:hover{background:#452626;border-color:#ef4444}
       #social-again{width:100%;margin-top:6px;min-height:34px;background:#243827;border-color:#527348;color:#dff2d0;font-weight:600}
       .salt-mode-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
@@ -460,6 +465,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           </label>
           </div>
           <small id="mining-rate" class="info-banner"></small>
+          <label><input id="auto-daily-shipment" type="checkbox" checked> Daily Shipment · Restock Free mỗi ngày</label>
           <label><input id="auto-axe-restock" type="checkbox"> Restock Workbench · 10 gem khi hết rìu</label>
           <label><input id="auto-buy-axe" type="checkbox"> Tự mua rìu khi hết</label>
           <label class="field-card">Số rìu mua mỗi lần hết (hoặc max):<input id="axe-buy-amount" type="text" min="1" max="1000" value="10" placeholder="10, 350 hoặc max"></label>
@@ -564,6 +570,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           <label class="field-card social-limit-card"><span>Số farm tối đa mỗi đợt</span><input id="social-limit" type="number" min="1" max="100" value="5"></label>
           <div class="field-card">
             <div class="social-list-head"><span>Danh sách Farm ID</span><button id="social-add-farm" type="button">＋ Thêm farm</button></div>
+            <small class="social-farm-legend">🤝 Giúp (dọn rác, dự án, pet) · 📣 Cheers cho từng ID</small>
             <textarea id="social-farms" hidden></textarea>
             <div id="social-farm-rows"></div>
           </div>
@@ -850,21 +857,53 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   ui.addEventListener("change", saveSettings);
   const socialStorage = ui.getElementById("social-farms");
   const socialRows = ui.getElementById("social-farm-rows");
+  function parseSocialRowToken(raw = "") {
+    const match = String(raw).trim().match(/^([^:]*?)(?::(hc|ch|h|c|-))?$/);
+    if (!match) return { id: String(raw).trim(), help: true, cheer: true };
+    const flags = match[2];
+    return {
+      id: match[1].trim(),
+      help: flags ? flags.includes("h") : true,
+      cheer: flags ? flags.includes("c") : true,
+    };
+  }
   function saveSocialRows() {
-    socialStorage.value = [...socialRows.querySelectorAll("input")].map(input => input.value.trim()).filter(Boolean).join("\n");
+    socialStorage.value = [...socialRows.querySelectorAll(".social-farm-row")].map(row => {
+      const id = row.querySelector('input[type="text"]').value.trim();
+      if (!id) return "";
+      const h = row.querySelector('input[data-role="help"]').checked;
+      const c = row.querySelector('input[data-role="cheer"]').checked;
+      const flags = (h ? "h" : "") + (c ? "c" : "") || "-";
+      return `${id}:${flags}`;
+    }).filter(Boolean).join("\n");
     saveSettings();
   }
   function addSocialRow(value = "") {
+    const parsed = parseSocialRowToken(value);
     const row = document.createElement("div");
     row.className = "social-farm-row";
     const input = document.createElement("input");
     input.type = "text"; input.inputMode = "numeric"; input.placeholder = "Nhập Farm ID";
-    input.setAttribute("aria-label", "Farm ID"); input.value = value;
+    input.setAttribute("aria-label", "Farm ID"); input.value = parsed.id;
     input.addEventListener("input", saveSocialRows);
+    const mkFlag = (role, icon, title, checked) => {
+      const lbl = document.createElement("label");
+      lbl.className = "social-farm-flag"; lbl.title = title;
+      const cb = document.createElement("input");
+      cb.type = "checkbox"; cb.dataset.role = role; cb.dataset.uiOnly = "true"; cb.checked = checked;
+      cb.setAttribute("aria-label", title);
+      cb.addEventListener("change", saveSocialRows);
+      const sp = document.createElement("span");
+      sp.setAttribute("aria-hidden", "true"); sp.textContent = icon;
+      lbl.append(cb, sp);
+      return lbl;
+    };
+    const helpFlag = mkFlag("help", "🤝", "Dọn rác, dự án và thăm pet", parsed.help);
+    const cheerFlag = mkFlag("cheer", "📣", "Tặng Cheers", parsed.cheer);
     const remove = document.createElement("button");
     remove.type = "button"; remove.textContent = "×"; remove.title = "Xóa farm"; remove.setAttribute("aria-label", "Xóa farm");
     remove.addEventListener("click", () => { row.remove(); if (!socialRows.children.length) addSocialRow(); saveSocialRows(); });
-    row.append(input, remove); socialRows.append(row);
+    row.append(input, helpFlag, cheerFlag, remove); socialRows.append(row);
     return input;
   }
   const initialFarmIDs = socialStorage.value.trim().split(/[\s,;]+/).filter(Boolean);
@@ -1132,7 +1171,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     "auto-buy-axe": ["🪓", "Tự mua rìu", "Mua theo số lượng bên dưới khi hết rìu"],
     "auto-buy-pickaxe": ["⛏", "Tự mua cuốc đào đá", "Mua theo số lượng bên dưới khi hết cuốc"],
     "auto-buy-salt-rake": ["🧹", "Tự mua Salt Rake", "Mua tại Workbench theo số lượng bên dưới khi hết"],
-    "auto-axe-restock": ["💎", "Restock Workbench", "10 gem khi kho và hàng rìu đều hết"],
+    "auto-daily-shipment": ["📦", "Daily Shipment (Free)", "Tự dùng gói Free mỗi ngày trước khi dùng 10 gem"],
+    "auto-axe-restock": ["💎", "Restock Workbench (10 gem)", "Dùng 10 gem khi hết rìu và đã hết lượt Free trong ngày"],
     "buy-seed-crop": ["🌱", "Mua hạt Crop", "Tất cả hạt đúng mùa đang bán"],
     "buy-seed-fruit": ["🍎", "Mua hạt Fruit", "Tất cả hạt đúng mùa đang bán"],
     "buy-seed-flower": ["🌸", "Mua hạt Flower", "Tất cả hạt đúng mùa đang bán"],
@@ -4101,7 +4141,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       }
     }
     const bridge = gameBridge(nodes);
-    if (bridge && !document.getElementById("game-board") && readyIds.length) {
+    const isPhaser = Boolean(bridge && (typeof document === "undefined" || !document.getElementById("genesisBlock")));
+    if (isPhaser && readyIds.length) {
       const id = readyIds[0];
       return {
         key: `saltNode:${id}`, id, phaser: true, bridge, action: "cào muối",
@@ -4115,7 +4156,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   }
   function tickSaltNode(game, nodes, saveState) {
     if (saltNodeTask) {
-      const current = saltNodeTask.id != null ? game.saltFarm?.nodes?.[saltNodeTask.id] : game.saltFarm?.nodes;
+      const saltNodes = game.saltFarm?.nodes || game.saltNodes;
+      const current = saltNodeTask.id != null ? saltNodes?.[saltNodeTask.id] : saltNodes;
       const changed = (current && fingerprint(current) !== saltNodeTask.before) ||
         Number(game.inventory?.Salt || 0) > saltNodeTask.beforeSalt;
       if (changed) {
@@ -4536,9 +4578,22 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     return simPointerClick(point, null, () => running && !errorDialogSnapshot().blocked);
   }
   function canRestockAxes(game) {
-    return uiEl("auto-axe-restock").checked &&
-      Number(game.inventory?.Axe || 0) < 1 && Number(game.stock?.Axe || 0) <= 0 &&
-      Number(game.inventory?.Gem || 0) >= 10;
+    return Number(game.inventory?.Axe || 0) < 1 && Number(game.stock?.Axe || 0) <= 0 &&
+      ((uiEl("auto-daily-shipment")?.checked && canRestockShipment(game)) ||
+        (uiEl("auto-axe-restock").checked && Number(game.inventory?.Gem || 0) >= 10));
+  }
+  function canRestockShipment(game, now = Date.now()) {
+    if (!game?.shipments || typeof game.shipments !== "object") return false;
+    const restockedAt = new Date(game.shipments.restockedAt || 0).toISOString().slice(0, 10);
+    return restockedAt !== new Date(now).toISOString().slice(0, 10);
+  }
+  function canRestockTool(name, game) {
+    if (name === "Axe") return canRestockAxes(game);
+    if (name === "Pickaxe") {
+      return Number(game.inventory?.Pickaxe || 0) < 1 && Number(game.stock?.Pickaxe || 0) <= 0 &&
+        Boolean(uiEl("auto-daily-shipment")?.checked && canRestockShipment(game));
+    }
+    return false;
   }
   function workbenchCloseButton(dialog) {
     // Headless UI's dialog fills the viewport; its X belongs to the smaller panel.
@@ -4586,11 +4641,20 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           target: toolBuyAmount(tool.name), purchased: 0,
           stage: "open", at: Date.now() };
       } else {
-      if (!enabled.wood || !uiEl("auto-axe-restock").checked ||
-        Date.now() < nextAxeRestockCheck || (activeKind && activeKind !== "wood")) return false;
-      nextAxeRestockCheck = Date.now() + 60000;
-      if (!canRestockAxes(startGame)) return false;
-      axeRestockTask = { name: "Axe", control: "auto-axe-restock", stage: "open", at: Date.now(), gems: Number(startGame.inventory.Gem) };
+        const freeOn = Boolean(uiEl("auto-daily-shipment")?.checked);
+        const axeWant = enabled.wood && (freeOn || uiEl("auto-axe-restock").checked) &&
+          (!activeKind || activeKind === "wood") && canRestockAxes(startGame);
+        const pickWant = !axeWant && enabled.stone && freeOn &&
+          (!activeKind || activeKind === "stone") && canRestockTool("Pickaxe", startGame);
+        if ((!axeWant && !pickWant) || Date.now() < nextAxeRestockCheck) return false;
+        nextAxeRestockCheck = Date.now() + 60000;
+        const rName = axeWant ? "Axe" : "Pickaxe";
+        const useFree = freeOn && canRestockShipment(startGame);
+        axeRestockTask = {
+          name: rName,
+          control: useFree ? "auto-daily-shipment" : "auto-axe-restock",
+          stage: "open", at: Date.now(), gems: Number(startGame.inventory?.Gem || 0),
+        };
       }
     }
     const task = axeRestockTask;
@@ -4611,9 +4675,11 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       stop(`Workbench: quá thời gian ở bước ${task.stage} (${task.name}); hãy kiểm tra hộp thoại.`); return true;
     }
     status.textContent = `Workbench: ${task.name} · bước ${task.stage} · kho ${Number(game.inventory?.[task.name] || 0)} · hàng ${Number(game.stock?.[task.name] || 0)}.`;
-    if (!uiEl(`${task.control}`).checked && !["verify", "verifyBuy"].includes(task.stage)) task.stage = "close";
+    if (!uiEl(`${task.control}`)?.checked && !["verify", "verifyBuy"].includes(task.stage)) task.stage = "close";
     if (["restock", "confirm"].includes(task.stage) &&
-      !uiEl("auto-axe-restock").checked) task.stage = "close";
+      !uiEl("auto-axe-restock").checked && !(uiEl("auto-daily-shipment")?.checked && canRestockShipment(game))) {
+      task.stage = "close";
+    }
     if (task.stage === "open") {
       if (dialog) { axeRestockTask = null; return false; }
       const host = nodes.find(node => {
@@ -4626,12 +4692,19 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       task.stage = "select"; task.at = Date.now(); return true;
     }
     if (task.stage === "verify") {
-      if (Number(game.stock?.Axe || 0) > 0 && Number(game.inventory.Gem) === task.gems - 10) {
+      const stockOk = Number(game.stock?.[task.name || "Axe"] || 0) > 0;
+      const done = task.usedShipment
+        ? stockOk && Number(game.shipments?.restockedAt || 0) !== task.shipmentAt
+        : stockOk && Number(game.inventory.Gem) === task.gems - 10;
+      if (done) {
         delete task.captchaInterrupted;
         task.restocked = true;
         task.stage = task.buying ? "resumeBuy" : "close"; task.at = Date.now();
-        log("Đã Restock Workbench bằng 10 gem. Hàng rìu đã được bổ sung.", "success");
+        log(task.usedShipment
+          ? "Đã dùng Daily Shipment miễn phí để bổ sung hàng."
+          : "Đã Restock Workbench bằng 10 gem. Hàng rìu đã được bổ sung.", "success");
         nextToolBuyCheck.delete("Axe");
+        nextToolBuyCheck.delete("Pickaxe");
       } else if (task.captchaInterrupted && Date.now() - task.at > 4000) {
         delete task.captchaInterrupted;
         task.stage = "restock"; task.at = Date.now();
@@ -4737,30 +4810,66 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         task.stage = "verifyBuy"; task.at = Date.now();
         return true;
       }
-      if (task.name === "Axe" && canRestockAxes(game) && !task.restocked && powerButton(dialog, "Restock")) {
+      if ((task.name === "Axe" || task.name === "Pickaxe") && canRestockTool(task.name, game) && !task.restocked && powerButton(dialog, "Restock")) {
         task.stage = "restock"; task.at = Date.now();
-        log("Hết hàng rìu: chuyển sang Restock Workbench 10 gem.");
+        const useFree = Boolean(uiEl("auto-daily-shipment")?.checked && canRestockShipment(game));
+        log(useFree
+          ? `Hết hàng ${task.name}: chuyển sang Daily Shipment miễn phí.`
+          : "Hết hàng rìu: chuyển sang Restock Workbench 10 gem.");
         return true;
       }
       log(`Chưa mua được ${task.name}: hết hàng hoặc chưa đủ xu/nguyên liệu.`, "warn");
       task.stage = "close"; task.at = Date.now();
       return true;
     }
-    if (Number(game.inventory.Axe || 0) > 0 || Number(game.stock?.Axe || 0) > 0) { task.stage = "close"; return true; }
+    const toolName = task.name || "Axe";
+    if (Number(game.inventory?.[toolName] || 0) > 0 || Number(game.stock?.[toolName] || 0) > 0) { task.stage = "close"; return true; }
     if (task.stage === "restock") {
-      if (dialog !== task.shop || Number(game.inventory.Gem || 0) < 10) { task.stage = "close"; return true; }
-      const selected = workbenchToolSelected(dialog, nodes, "Axe");
+      if (dialog !== task.shop || !canRestockTool(toolName, game)) { task.stage = "close"; return true; }
+      const selected = workbenchToolSelected(dialog, nodes, toolName);
       const button = selected && powerButton(dialog, "Restock");
-      if (button && workbenchClick(button)) { task.stage = "confirm"; task.at = Date.now(); }
-      else status.textContent = `Workbench: ${selected ? "chờ nút Restock có thể bấm" : "chờ xác nhận đã chọn Axe"}.`;
+      if (button && workbenchClick(button)) {
+        task.stage = "confirm";
+        delete task.optionSent;
+        delete task.shipmentOptionSent;
+        task.at = Date.now();
+      }
+      else status.textContent = `Workbench: ${selected ? "chờ nút Restock có thể bấm" : `chờ xác nhận đã chọn ${toolName}`}.`;
       return true;
     }
     if (task.stage === "confirm") {
+      task.confirmation = dialog;
+      const wantShipment = Boolean(uiEl("auto-daily-shipment")?.checked && canRestockShipment(game));
+      if (wantShipment) {
+        const confirmBtn = (task.shipmentOptionSent || powerButton(dialog, "Close")) && powerButton(dialog, "Restock");
+        if (confirmBtn) {
+          task.usedShipment = true;
+          task.shipmentAt = Number(game.shipments?.restockedAt || 0);
+          if (workbenchClick(confirmBtn)) { task.stage = "verify"; task.at = Date.now(); }
+          return true;
+        }
+        if (!task.shipmentOptionSent) {
+          const cards = [...dialog.querySelectorAll("p,span,div")]
+            .filter(el => /^daily\s+shipment$/i.test(el.textContent?.trim() || ""))
+            .map(clickableElement)
+            .filter(el => el && dialog.contains(el) && /free/i.test(el.textContent || "") &&
+              !/full\s+restock|work\s?bench\s+restock|restock\s+work\s?bench/i.test(el.textContent || "") &&
+              !el.closest?.('[disabled],[aria-disabled="true"],.pointer-events-none'));
+          const unique = [...new Set(cards)];
+          if (unique.length === 1 && workbenchClick(unique[0])) {
+            task.shipmentOptionSent = true; task.at = Date.now();
+            log("Đã chọn Daily Shipment miễn phí; chờ nút xác nhận Restock.");
+          } else {
+            status.textContent = "Workbench: đang tìm gói Daily Shipment miễn phí.";
+          }
+        }
+        return true;
+      }
+      if (toolName !== "Axe" || !uiEl("auto-axe-restock").checked) { task.stage = "close"; return true; }
       const isWorkbench = /work\s?bench/i.test(dialog.textContent || "") &&
         (/blacksmith/i.test(dialog.textContent || "") ||
           nodes.some(node => node.memoizedProps?.npc === "blacksmith"));
       const button = isWorkbench && powerButton(dialog, "Restock 10");
-      task.confirmation = dialog;
       if (!button && isWorkbench && !task.optionSent) {
         const options = [...dialog.querySelectorAll("p,span")]
           .filter(el => /^(?:restock\s+work\s?bench|work\s?bench(?:\s+restock)?)$/i.test(el.textContent?.trim() || ""))
@@ -4776,6 +4885,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         return true;
       }
       if (!button || Number(game.inventory.Gem || 0) < 10) return true;
+      task.usedShipment = false;
       task.gems = Number(game.inventory.Gem);
       if (workbenchClick(button)) { task.stage = "verify"; task.at = Date.now(); }
       return true;
@@ -5853,11 +5963,26 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     socialDailyMemory.add(key);
     try { localStorage.setItem(key, "done"); } catch {}
   }
+  function socialFarmEntries(text) {
+    const tokens = String(text || "").trim().split(/[\s,;]+/).filter(Boolean);
+    const seen = new Map();
+    for (const token of tokens) {
+      const match = token.match(/^(\d+)(?::(hc|ch|h|c|-))?$/);
+      if (!match || !Number.isSafeInteger(Number(match[1])) || Number(match[1]) <= 0)
+        throw new Error("Farm ID phải là số nguyên dương; nhập mỗi farm trên một dòng.");
+      const id = Number(match[1]), flags = match[2];
+      if (!seen.has(id)) {
+        seen.set(id, {
+          id,
+          help: flags ? flags.includes("h") : true,
+          cheer: flags ? flags.includes("c") : true,
+        });
+      }
+    }
+    return [...seen.values()];
+  }
   function socialFarmIDs(text) {
-    const tokens = text.trim().split(/[\s,;]+/).filter(Boolean);
-    if (tokens.some(id => !/^\d+$/.test(id) || !Number.isSafeInteger(Number(id)) || Number(id) <= 0))
-      throw new Error("Farm ID phải là số nguyên dương; nhập mỗi farm trên một dòng.");
-    return [...new Set(tokens.map(Number))];
+    return socialFarmEntries(text).map(entry => entry.id);
   }
   function socialSurfaces(game) {
     return [game.collectibles, game.home?.collectibles, game.interior?.ground?.collectibles,
@@ -6060,17 +6185,21 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         woodRow || saltTask || axeRestockTask || seedBuyTask || henTask || compostTask || honeyTask) return false;
       // Let the normal dialog/safety handler settle the home screen first.
       if (danger()) return false;
-      const ids = socialFarmIDs(uiEl("social-farms").value).filter(id => id !== Number(c.farmId));
-      if (!ids.length) { socialReport("Nhập Farm ID bạn bè để bắt đầu."); return false; }
+      const allEntries = socialFarmEntries(uiEl("social-farms").value).filter(e => e.id !== Number(c.farmId));
+      if (!allEntries.length) { socialReport("Nhập Farm ID bạn bè để bắt đầu."); return false; }
+      const activeEntries = allEntries.filter(e => (help && e.help) || (cheer && e.cheer));
+      if (!activeEntries.length) { socialReport("Chưa có Farm ID nào bật Giúp hoặc Cheers."); return false; }
       const limit = Math.min(100, Math.max(1, Math.floor(Number(uiEl("social-limit").value) || 5)));
-      const key = `sfl-social:${c.farmId}:${socialDay()}:${help}:${cheer}:${ids.join(",")}:${limit}`;
+      const selectedEntries = activeEntries.slice(0, limit);
+      const sig = selectedEntries.map(e => `${e.id}:${(e.help ? "h" : "") + (e.cheer ? "c" : "")}`).join(",");
+      const key = `sfl-social:${c.farmId}:${socialDay()}:${help}:${cheer}:${sig}:${limit}`;
       if (socialLastKey === key) return false;
       socialLastKey = key;
       try {
         if (localStorage.getItem(key)) return false;
         localStorage.setItem(key, "started");
       } catch {}
-      socialTask = { owner: Number(c.farmId), ids: ids.slice(0, limit), index: 0, help, cheer,
+      socialTask = { owner: Number(c.farmId), entries: selectedEntries, ids: selectedEntries.map(e => e.id), index: 0, help, cheer,
         stage: "save", at: Date.now(), url: location.href, helped: 0, cheered: 0, key };
     }
     const task = socialTask;
@@ -6091,6 +6220,9 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const advance = stage => { task.stage = stage; task.at = Date.now(); };
     const send = (event, stage) => { advance(stage); service.send(event); };
     const target = task.ids[task.index];
+    const currentEntry = task.entries?.[task.index];
+    const farmHelp = Boolean(task.help && help && (currentEntry ? currentEntry.help : true));
+    const farmCheer = Boolean(task.cheer && cheer && (currentEntry ? currentEntry.cheer : true));
     socialReport(`Bạn bè ${Math.min(task.index + 1, task.ids.length)}/${task.ids.length} · Farm ${target || task.owner} · ${task.stage} · Giúp ${task.helped}, Cheers ${task.cheered}`);
     if (task.stage === "save") {
       if (visiting || Number(c.farmId) !== task.owner) throw new Error("Không ở đúng farm nhà.");
@@ -6105,8 +6237,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     }
     if (task.stage === "next") {
       if (!snapshot.matches("playing") || visiting || Number(c.farmId) !== task.owner) return true;
-      if (target && (!task.help || !help || socialDoneToday(task.owner, target, "help")) &&
-        (!task.cheer || !cheer || socialDoneToday(task.owner, target, "cheer") || socialCheered(c.state, target))) {
+      if (target && (!farmHelp || socialDoneToday(task.owner, target, "help")) &&
+        (!farmCheer || socialDoneToday(task.owner, target, "cheer") || socialCheered(c.state, target))) {
         task.index++; advance("next"); return true;
       }
       if (!target || (!help && !cheer)) {
@@ -6215,7 +6347,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     }
     if (task.stage === "help") {
       if (c.hasHelpedPlayerToday === true) rememberSocialDone(task.owner, target, "help");
-      if (!task.help || !help || c.hasHelpedPlayerToday === true || socialDoneToday(task.owner, target, "help") ||
+      if (!farmHelp || c.hasHelpedPlayerToday === true || socialDoneToday(task.owner, target, "help") ||
         !Number.isFinite(c.totalHelpedToday) || c.totalHelpedToday >= socialHelpLimit(own)) {
         advance("cheer"); return true;
       }
@@ -6227,7 +6359,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       return true;
     }
     if (task.stage === "cheer") {
-      if (task.cheer && cheer && Number(own.inventory?.Cheer || 0) > 0 && !socialCheered(own, target))
+      if (farmCheer && Number(own.inventory?.Cheer || 0) > 0 && !socialCheered(own, target))
         send({ type: "farm.cheered", effect: { type: "farm.cheered", cheeredFarmId: target, visitedFarmId: target } }, "cheerConfirm");
       else advance("return");
       return true;
@@ -6263,7 +6395,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         if (child.child) stack.push(child.child);
       }
     }
-    if (typeof gameBridge === "function" && gameBridge(nodes) && (typeof document === "undefined" || !document.getElementById("game-board"))) {
+    if (typeof gameBridge === "function" && gameBridge(nodes) && (typeof document === "undefined" || !document.getElementById("genesisBlock"))) {
       const now = Date.now();
       const windows = collectBoostWindows(game, { "Blossom Hourglass": 1.35, "Moth Shrine": 1.35 });
       for (const [id, bed] of Object.entries(game.flowers?.flowerBeds || {})) {
@@ -6271,7 +6403,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         if (!flower || flower.dirty || !Number.isFinite(bed.x) || !Number.isFinite(bed.y)) continue;
         const seed = FLOWER_RECIPES[flower.name]?.seed;
         const baseMs = flower.baseDurationMs ?? ((FLOWER_GROW_DAYS[seed] || 1) * 86400 * 1000);
-        if (workAccruedAt(flower.plantedAt, now, windows) >= baseMs) {
+        if (now > computeReadyAt(flower.plantedAt, baseMs, windows)) {
           return { id: String(id), action: "harvest", name: flower.name };
         }
       }
@@ -6343,9 +6475,12 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (Number(game.inventory?.[seed] || 0) < 1) return { reason: `Hết ${seed}; đang chờ hạt.` };
     if (Number(game.inventory?.[crossbreed] || 0) < amount)
       return { reason: `Cần ${amount} ${crossbreed}/luống; không đủ trong kho.` };
-    const entry = Object.entries(game.flowers?.flowerBeds || {}).find(([, bed]) =>
-      Number.isFinite(bed.x) && Number.isFinite(bed.y) && !bed.flower);
-    if (!entry) return { reason: "Không có luống hoa trống đã đặt trên đảo." };
+    const placedBeds = Object.entries(game.flowers?.flowerBeds || {}).filter(([, bed]) =>
+      Number.isFinite(bed.x) && Number.isFinite(bed.y));
+    const entry = placedBeds.find(([, bed]) => !bed.flower);
+    if (!entry) return { reason: placedBeds.length
+      ? "Các luống hoa trên đảo đều đang có hoa; chờ thu hoạch."
+      : "Không có luống hoa trống đã đặt trên đảo." };
     return { id: entry[0], seed, crossbreed, amount };
   }
   function tickFlowerPlant(game = null, sharedNodes = null) {
@@ -6393,8 +6528,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     flowerPlantTask = { ...choice, at: Date.now(), farmId: c.farmId, url: location.href,
       seedBefore: Number(c.state.inventory[choice.seed]) };
     label.textContent = `Đang ${harvest ? "thu hoạch" : "trồng"} luống ${choice.id}; chờ game xác nhận…`;
-    service.send(harvest ? { type: "flower.harvested", id: choice.id } :
+    const dispatch = (typeof gameBridge === "function" && gameBridge(nodes)?.dispatch) || service.send;
+    dispatch(harvest ? { type: "flower.harvested", id: choice.id } :
       { type: "flower.planted", id: choice.id, seed: choice.seed, crossbreed: choice.crossbreed });
+    if (typeof _snapTick === "number") _snapTick = -1;
     return true;
   }
 

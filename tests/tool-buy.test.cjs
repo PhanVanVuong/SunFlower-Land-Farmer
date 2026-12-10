@@ -333,3 +333,54 @@ for (const [target, expected] of [[230, 'Craft 10'], [500, 'Craft 10'], [350, 'C
     assert.deepEqual(clicked, [expected]);
   });
 }
+test('prefers free Daily Shipment before 10-gem Workbench Restock, even with 0 Gems, then falls back to 10-gem once used today', () => {
+  const { api, shop, game, snapshot, controls, clicked } = setup();
+  controls['auto-daily-shipment'] = true;
+  controls['auto-axe-restock'] = true;
+  game.inventory.Gem = 0;
+  game.stock.Axe = 0;
+  game.shipments = { restockedAt: 0 };
+  shop.querySelectorAll = () => [{ textContent: 'Restock' }];
+  api.set({ name: 'Axe', control: 'auto-buy-axe', buying: true, target: 1, purchased: 0, stage: 'buy', shop, at: Date.now() });
+  api.tick();
+  assert.equal(api.get().stage, 'restock');
+  api.tick();
+  assert.deepEqual(clicked, ['Restock']);
+  const freeCard = { textContent: 'Daily ShipmentFreeBasic SeedsMedium SeedsTools' };
+  const gemCard = { textContent: 'Workbench RestockTools10' };
+  const dialog = {
+    textContent: `Blacksmith ran out of stock. ${freeCard.textContent}${gemCard.textContent}`,
+    availableLabels: [],
+    querySelectorAll: () => [
+      { textContent: 'Daily Shipment', clickable: freeCard },
+      { textContent: 'Workbench Restock', clickable: gemCard },
+    ],
+    contains: el => el === freeCard || el === gemCard,
+  };
+  snapshot.dialogs = [shop, dialog];
+  api.tick();
+  assert.deepEqual(clicked, ['Restock', freeCard]);
+  dialog.availableLabels = ['Close', 'Restock'];
+  api.tick();
+  assert.equal(api.get().stage, 'verify');
+  assert.deepEqual(clicked, ['Restock', freeCard, 'Restock']);
+  game.stock.Axe = 50;
+  game.shipments.restockedAt = Date.now();
+  api.tick();
+  assert.equal(api.get().stage, 'resumeBuy');
+  assert.equal(game.inventory.Gem, 0);
+
+  // Now simulate running out again on the same UTC day: must fall back to 10-gem Workbench Restock.
+  clicked.length = 0;
+  game.inventory.Gem = 50;
+  game.stock.Axe = 0;
+  dialog.availableLabels = [];
+  snapshot.dialogs = [shop, dialog];
+  api.set({ name: 'Axe', control: 'auto-buy-axe', buying: true, target: 1, purchased: 0, stage: 'confirm', shop, at: Date.now() });
+  api.tick();
+  assert.deepEqual(clicked, [gemCard]);
+  dialog.availableLabels = ['Cancel', 'Restock 10'];
+  api.tick();
+  assert.equal(api.get().stage, 'verify');
+  assert.deepEqual(clicked, [gemCard, 'Restock 10']);
+});
