@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.24
+// @version      1.5.25
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -403,22 +403,22 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       .delivery-filter-bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:6px}
       .delivery-filter-bar button{min-height:22px;padding:2px 3px;font-size:9px;border-radius:6px;background:#0d1916;color:var(--muted);border:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       .delivery-filter-bar button.active{background:#233d24;color:#eef5e9;border-color:#5b8a4e;font-weight:700}
-      .delivery-orders-list{display:flex;flex-direction:column;gap:8px;max-height:280px;overflow:auto;scrollbar-width:thin;margin-top:6px;padding-right:2px}
+      .delivery-orders-list{display:flex;flex-direction:column;gap:8px;max-height:440px;overflow:auto;scrollbar-width:thin;margin-top:6px;padding-right:2px}
       .delivery-section{display:flex;flex-direction:column;gap:5px}
       .delivery-section-head{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;padding:2px 8px;border-radius:6px;background:#1a2d24;border:1px solid #3c5947;color:#eef5e9;font-size:10px;font-weight:700}
-      .delivery-board-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+      .delivery-board-grid{display:grid;grid-template-columns:1fr;gap:6px}
       .delivery-card{display:flex;flex-direction:column;border:1px solid #354e41;border-radius:8px;background:#13241d;overflow:hidden;min-width:0}
       .delivery-card.done{border-color:#2e5b36}.delivery-card.ready{border-color:#b78328}.delivery-card.skip{border-color:#4d312e}
-      .delivery-card-head{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:4px 6px 2px;font-size:10px;font-weight:700}
+      .delivery-card-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px 3px;font-size:11px;font-weight:700}
       .delivery-order-npc{text-transform:capitalize;color:#eef5e9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-      .delivery-profit{font-size:9px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;padding:1px 4px;border-radius:4px;flex:none}
+      .delivery-profit{font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;padding:1px 5px;border-radius:4px;flex:none}
       .delivery-profit.pos{background:#1b3320;color:#9de87b}.delivery-profit.neg{background:#38201e;color:#f59e8b}.delivery-profit.ticket{background:#2f2a19;color:#f3d27a}
-      .delivery-card-body{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px;padding:5px 6px 6px;min-height:36px}
-      .delivery-card-item{position:relative;display:inline-flex;align-items:center;gap:2px;padding:2px 4px;border-radius:5px;background:#0d1a15;border:1px solid #263d34;color:#dce9db;font-size:9px;font-weight:700;font-variant-numeric:tabular-nums;max-width:100%}
+      .delivery-card-body{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:5px;padding:4px 8px 6px;min-height:30px}
+      .delivery-card-item{position:relative;display:inline-flex;align-items:center;gap:3px;padding:2px 5px;border-radius:5px;background:#0d1a15;border:1px solid #263d34;color:#dce9db;font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;max-width:100%}
       .delivery-card-item.short{background:#311e1d;border-color:#6e3a36;color:#f5b7a5}
       .delivery-card-item img{width:20px;height:20px;object-fit:contain;image-rendering:pixelated;flex:none}
-      .delivery-card-item span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:96px}
-      .delivery-card-bar{display:flex;align-items:center;justify-content:center;gap:4px;min-height:20px;padding:2px 5px;font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .delivery-card-item span{white-space:nowrap}
+      .delivery-card-bar{display:flex;align-items:center;justify-content:center;gap:4px;min-height:22px;padding:3px 8px;font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;text-align:center;line-height:1.3;white-space:normal;word-break:break-word}
       .delivery-card-bar.done{background:#2d7a36;color:#ecfdf5}
       .delivery-card-bar.ready{background:#d99018;color:#1b1204}
       .delivery-card-bar.skip{background:#3a2422;color:#f5b7a5;font-size:9px;font-weight:600}
@@ -727,22 +727,26 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
             <label class="salt-toggle"><input id="delivery-coins" type="checkbox" checked><span><b>Coins</b><small>Tiền vàng</small></span></label>
             <label class="salt-toggle"><input id="delivery-sfl" type="checkbox"><span><b>FLOWER</b><small>Đơn SFL</small></span></label>
           </div>
-          <label class="feature-switch"><span>Chỉ giao khi Cost &lt; Reward (P2P -10%)</span><input id="delivery-profit-only" type="checkbox" checked></label>
-          <label class="feature-switch"><span>Tự nấu ăn / ướp cá cho đơn lãi thiếu món</span><input id="delivery-auto-cook" type="checkbox"></label>
-          <label class="feature-switch"><span>Tự bỏ qua đơn lỗ / bị chặn (đủ 24h)</span><input id="delivery-auto-skip" type="checkbox"></label>
-          <div class="fields">
-            <label>1 FLOWER = Coins<input id="delivery-coins-per-flower" type="number" min="1" max="1000000" step="1" value="320"></label>
-            <label>Tối đa 🌸/Vé (0=thả)<input id="delivery-max-ticket-cost" type="number" min="0" max="100" step="0.05" value="0.5"></label>
-          </div>
           <div class="delivery-price-bar">
             <span id="delivery-price-meta">Giá P2P: đang chờ tải...</span>
             <button id="delivery-price-refresh" type="button">↻ Cập nhật giá</button>
           </div>
-          <label><input id="delivery-allow-sfl-cost" type="checkbox"> Cho phép giao đơn yêu cầu trả FLOWER (mặc định chặn)</label>
-          <label>Giới hạn Coins tối đa mỗi đơn (0 = chặn đơn đòi Coins)<input id="delivery-max-coins" type="number" min="0" max="10000000" step="1" value="0"></label>
-          <label>Vật phẩm cần giữ / không giao (cách nhau bằng dấu phẩy)<textarea id="delivery-blacklist" placeholder="Ví dụ: Egg, Honey, Apple Cake"></textarea></label>
-          <details class="delivery-npc-details"><summary><span>Chọn NPC được phép giao</span><span id="delivery-npc-count">24/24</span></summary>
-            <div id="delivery-npc-groups"></div>
+          <details class="delivery-npc-details"><summary><span>⚙ Cài đặt Delivery</span><span style="font-size:10px;color:var(--muted)">Mở / Thu gọn</span></summary>
+            <div style="padding:4px 0 8px">
+              <label class="feature-switch"><span>Chỉ giao khi Cost &lt; Reward (P2P -10%)</span><input id="delivery-profit-only" type="checkbox" checked></label>
+              <label class="feature-switch"><span>Tự nấu ăn / ướp cá cho đơn lãi thiếu món</span><input id="delivery-auto-cook" type="checkbox"></label>
+              <label class="feature-switch"><span>Tự bỏ qua đơn lỗ / bị chặn (đủ 24h)</span><input id="delivery-auto-skip" type="checkbox"></label>
+              <div class="fields">
+                <label>1 FLOWER = Coins<input id="delivery-coins-per-flower" type="number" min="1" max="1000000" step="1" value="320"></label>
+                <label>Tối đa 🌸/Vé (0=thả)<input id="delivery-max-ticket-cost" type="number" min="0" max="100" step="0.05" value="0.5"></label>
+              </div>
+              <label><input id="delivery-allow-sfl-cost" type="checkbox"> Cho phép giao đơn yêu cầu trả FLOWER (mặc định chặn)</label>
+              <label>Giới hạn Coins tối đa mỗi đơn (0 = chặn đơn đòi Coins)<input id="delivery-max-coins" type="number" min="0" max="10000000" step="1" value="0"></label>
+              <label>Vật phẩm cần giữ / không giao (cách nhau bằng dấu phẩy)<textarea id="delivery-blacklist" placeholder="Ví dụ: Egg, Honey, Apple Cake"></textarea></label>
+              <details class="delivery-npc-details" style="margin-bottom:0"><summary><span>Chọn NPC được phép giao</span><span id="delivery-npc-count">24/24</span></summary>
+                <div id="delivery-npc-groups"></div>
+              </details>
+            </div>
           </details>
           <small id="delivery-status" role="status">Delivery: đang tắt.</small>
           <div id="delivery-filter-bar" class="delivery-filter-bar">
@@ -8324,9 +8328,23 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (typeof cookingIcon === "function") add(cookingIcon(name));
     if (typeof fermentationIcon === "function") add(fermentationIcon(name));
     const fishName = name.startsWith("Prime Aged ") ? name.slice(11) : name.startsWith("Aged ") ? name.slice(5) : name;
-    if (name.startsWith("Aged ") || name.startsWith("Prime Aged ") || (typeof SALT_FISH_NAMES !== "undefined" && SALT_FISH_NAMES.includes(fishName))) {
+    const specialFish = {
+      Butterflyfish: "butterfly_fish.png",
+      "Sea Horse": "seahorse.png",
+      Napoleanfish: "napoleonfish.png",
+      "Giant Isopod": "isopod.webp",
+      "Longhorn Cowfish": "cow_fish.webp",
+      Angelfish: "angel_fish.png",
+      Parrotfish: "parrot_fish.png",
+      Weakfish: "weak_fish.png",
+      Cobia: "copia.png",
+    };
+    if (specialFish[fishName]) {
+      add(`${raw}/fish/${specialFish[fishName]}`);
+    } else if (name.startsWith("Aged ") || name.startsWith("Prime Aged ") || (typeof SALT_FISH_NAMES !== "undefined" && SALT_FISH_NAMES.includes(fishName))) {
       const fSlug = (typeof SALT_FISH_ICONS !== "undefined" && SALT_FISH_ICONS[fishName]) || fishName.toLowerCase().replace(/\s+/g, "_");
       add(`${raw}/fish/${fSlug}.png`);
+      add(`${raw}/fish/${fSlug}.webp`);
     }
     const special = {
       Earthworm: `${raw}/composters/earthworm.png`,
@@ -8365,6 +8383,27 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       "Wild Mushroom": `${ga}/resources/wild_mushroom.png`,
       "Magic Mushroom": `${ga}/resources/magic_mushroom.png`,
       Truffle: `${raw}/resources/truffle.webp`,
+      "Heart Leaf": `${ga}/resources/heartleaf.webp`,
+      "Heart leaf": `${ga}/resources/heartleaf.webp`,
+      "Kale & Mushroom Pie": `${raw}/food/mushroom_kale_pie.png`,
+      "Mushroom Jacket Potatoes": `${raw}/food/mushroom_jacket_potato.png`,
+      Cornbread: `${raw}/food/corn_bread.png`,
+      "Pirate Cake": `${raw}/food/cakes/pirate_cake.webp`,
+      "Fish Flake": `${raw}/processedFoods/fish_flake.webp`,
+      "Fish Stick": `${raw}/processedFoods/fish_stick.webp`,
+      "Fish Oil": `${raw}/processedFoods/fish_oil.webp`,
+      "Crab Stick": `${raw}/processedFoods/crab_stick.webp`,
+      "Furikake Sprinkle": `${raw}/processedFoods/furikake_sprinkle.webp`,
+      "Surimi Rice Bowl": `${raw}/processedFoods/surimi_rice_bowl.webp`,
+      "Creamy Crab Bite": `${raw}/processedFoods/creamy_crab_bite.webp`,
+      "Crimstone Infused Fish Oil": `${raw}/processedFoods/crimstone_infused_fish_oil.webp`,
+      Saltbite: `${raw}/food/salt_snack.png`,
+      "Fish n Chips": `${raw}/food/fish_and_chips.webp`,
+      "Steamed Red Rice": `${raw}/food/red_rice.webp`,
+      "Pizza Margherita": `${raw}/food/pizza_marguerita.webp`,
+      "Honey Cheddar": `${raw}/food/honey_chedder.webp`,
+      "Spiced Cheese": `${raw}/food/honey_chedder.webp`,
+      "Spaghetti al Limone": `${raw}/food/spaghetti_al_limone2.webp`,
     };
     if (special[name]) add(special[name]);
     if (typeof craftingIcon === "function") {
@@ -8375,11 +8414,18 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const cropSlug = slug === "broccoli" ? "brocolli" : slug;
     add(`${ga}/crops/${cropSlug}/crop.png`);
     add(`${raw}/flowers/${slug}.webp`);
+    add(`${raw}/flowers/${slug}.png`);
+    add(`${raw}/fish/${slug}.png`);
+    add(`${raw}/fish/${slug}.webp`);
     add(`${raw}/pickled_crops/${slug}.webp`);
+    add(`${raw}/food/${slug}.webp`);
+    add(`${raw}/food/${slug}.png`);
+    add(`${raw}/processedFoods/${slug}.webp`);
     add(`${raw}/resources/${slug}.png`);
     add(`${raw}/resources/${slug}.webp`);
     add(`${ga}/resources/${slug}.png`);
     add(`${ga}/resources/${slug}.webp`);
+    add(`${ga}/crustaceans/${slug}.webp`);
     return urls;
   }
   function deliveryFindCookCandidate(orders, game, cfg, now = Date.now()) {
