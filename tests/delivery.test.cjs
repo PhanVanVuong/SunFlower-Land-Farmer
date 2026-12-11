@@ -70,6 +70,7 @@ function setup(overrides = {}) {
     log: (msg, level) => logs.push({ msg, level }),
     stop: reason => stops.push(reason),
     location: { href: "https://sunflower-land.com/play/" },
+    COOKING_BUILDINGS: { firepit: "Fire Pit", kitchen: "Kitchen", bakery: "Bakery", deli: "Deli", smoothie: "Smoothie Shack" },
   };
   const api = new Function(...Object.keys(deps), `
     let activeKind=null, pending=null, preparedTarget=null, itemSelection=null,
@@ -324,6 +325,25 @@ test("recipe cost: blocks owned dish costing > 1 FLOWER, allows <= 1 FLOWER, and
   ], s.game, cfg, now);
   assert.equal(ticketCand.item, "Mashed Potato");
   assert.equal(ticketCand.kind, "firepit");
+  assert.equal(ticketCand.collectOnly, false);
+
+  // Ready dish already finished in a disabled kitchen -> returns collectOnly:true so tickDelivery collects it!
+  s.game.buildings["Fire Pit"][0].crafting.push({ name: "Mashed Potato", readyAt: now - 1000 });
+  const collectCand = s.api.deliveryFindCookCandidate([
+    { id: "ac_t2", from: "bert", readyAt: now - 1, items: { "Mashed Potato": 1 }, reward: {} },
+  ], s.game, cfg, now);
+  assert.equal(collectCand.item, "Mashed Potato");
+  assert.equal(collectCand.kind, "firepit");
+  assert.equal(collectCand.collectOnly, true);
+
+  // Ready aged fish in Aging Shed -> also returns collectOnly:true!
+  s.game.agingShed.racks.aging[0].readyAt = now - 1000;
+  const collectAge = s.api.deliveryFindCookCandidate([
+    { id: "ac_a1", from: "grimbly", readyAt: now - 1, items: { "Aged Anchovy": 1 }, reward: { sfl: 1.0 } },
+  ], s.game, cfg, now);
+  assert.equal(collectAge.item, "Aged Anchovy");
+  assert.equal(collectAge.kind, "aging");
+  assert.equal(collectAge.collectOnly, true);
 });
 
 test("priority order: sorts Flower -> Coin -> Ticket, highest profit first within Flower/Coin, cheapest per ticket within Ticket", () => {

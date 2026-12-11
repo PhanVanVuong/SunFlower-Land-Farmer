@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.27
+// @version      1.5.28
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -294,15 +294,15 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       #run-state{display:block;font-size:10px;font-weight:500;margin-top:2px}#run-state::before{content:'●';margin-right:5px;font-size:8px}
       button,input,select{font:inherit}button{cursor:pointer;border:1px solid var(--line);background:#22332e;color:var(--text);border-radius:8px;padding:7px 10px;margin:0;min-height:30px}button:hover{background:#30493c;border-color:#7c9c6e}button:disabled{opacity:.4;cursor:default}
       #minimize-btn{flex:none;width:28px;height:28px;min-height:28px;padding:0;font-size:18px;background:transparent}
-      #panel-controls{flex-shrink:0;padding-bottom:8px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}.actions button{font-weight:700;min-height:34px}#start{background:var(--accent);border-color:var(--accent);color:#182813}#stop{color:#ffc4b7;background:#352726;border-color:#66433b}
-      .panel-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#0b1515;padding:3px;border-radius:9px;margin-top:10px;gap:3px}.panel-nav button{min-width:0;font-size:11px;padding:6px 2px;border:0;background:transparent;color:var(--muted);min-height:30px}.panel-nav button[aria-pressed=true]{background:#2b3f32;color:#daf4bc;box-shadow:0 1px 3px #0004}
+      #panel-controls{flex-shrink:0;padding-bottom:6px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}.actions button{font-weight:700;min-height:32px}#start{background:var(--accent);border-color:var(--accent);color:#182813}#stop{color:#ffc4b7;background:#352726;border-color:#66433b}
+      .panel-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#0b1515;padding:3px;border-radius:9px;margin-top:7px;gap:3px}.panel-nav button{position:relative;min-width:0;font-size:10.5px;padding:5px 2px;border:0;background:transparent;color:var(--muted);min-height:28px}.panel-nav button[aria-pressed=true]{background:#2b3f32;color:#daf4bc;box-shadow:0 1px 3px #0004}.panel-nav button.has-active::after{content:"";position:absolute;top:3px;right:4px;width:5px;height:5px;border-radius:50%;background:#4ade80;box-shadow:0 0 4px #4ade8099}
       #panel-content{min-height:0;flex:1 1 auto;overflow:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#4c6252 transparent;overscroll-behavior:contain;padding-right:3px}.toolbar{padding:0}
-      .panel-card{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:0 0 7px;padding:0 10px}.panel-card>summary{display:flex;align-items:center;gap:8px;min-height:39px;list-style:none;font-weight:650;color:#dce9db;cursor:pointer;user-select:none}.panel-card>summary::-webkit-details-marker{display:none}.panel-card>summary::after{content:'›';margin-left:auto;color:#8ba08b;font-size:19px;line-height:1}.panel-card[open]>summary{color:var(--accent);border-bottom:1px solid var(--line);margin-bottom:9px}.panel-card[open]>summary::after{transform:rotate(90deg)}.panel-card[open]{padding-bottom:10px}
+      .panel-card{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:0 0 5px;padding:0 9px}.panel-card>summary{display:flex;align-items:center;gap:7px;min-height:34px;list-style:none;font-weight:650;color:#dce9db;cursor:pointer;user-select:none}.panel-card>summary::-webkit-details-marker{display:none}.panel-card>summary::after{content:'›';margin-left:auto;color:#8ba08b;font-size:18px;line-height:1}.panel-card[open]>summary{color:var(--accent);border-bottom:1px solid var(--line);margin-bottom:7px}.panel-card[open]>summary::after{transform:rotate(90deg)}.panel-card[open]{padding-bottom:8px}
       label{display:block;color:#d0ded2;margin:7px 0;font-size:11px}label:has(>input[type=checkbox]){display:flex;align-items:center;gap:8px;cursor:pointer;line-height:1.45;min-height:25px}
       input[type=checkbox]{flex:none;appearance:none;width:16px;height:16px;border:1px solid #6d8174;border-radius:5px;background:#0c1916;margin:0;display:grid;place-items:center;cursor:pointer}input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}input[type=checkbox]:checked::after{content:'✓';color:#18301a;font-size:12px;font-weight:900}
       select,input[type=number],input[type=text]{width:100%;min-height:32px;border:1px solid #40554a;border-radius:7px;background:#0f1d1a;color:var(--text);padding:6px 8px;margin-top:4px;outline:none}input:hover,select:hover{border-color:#718d72}
       :focus-visible{outline:2px solid var(--accent);outline-offset:2px}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.fields label{min-width:0}.fields input{width:100%}small{display:block;color:var(--muted);font-size:10px;line-height:1.55;margin:5px 0}p{margin:7px 0 0;overflow-wrap:anywhere}
-      #status{flex-shrink:0;border:1px solid #3c5142;border-left:3px solid var(--accent);background:#15251d;border-radius:8px;margin:7px 0 0;padding:8px 10px;font-size:11px;line-height:1.5;max-height:73px;overflow:auto;scrollbar-width:thin}#status::before{content:'HOẠT ĐỘNG';display:block;letter-spacing:1px;font-size:9px;font-weight:700;color:#a9ca8f;margin-bottom:3px}
+      #status{flex-shrink:0;border:1px solid #3c5142;border-left:3px solid var(--accent);background:#15251d;border-radius:8px;margin:5px 0 0;padding:6px 8px;font-size:10.5px;line-height:1.4;max-height:58px;overflow:auto;scrollbar-width:thin}#status::before{content:'HOẠT ĐỘNG';display:block;letter-spacing:1px;font-size:8.5px;font-weight:700;color:#a9ca8f;margin-bottom:2px}
       :host([data-collapsed]) #panel-controls,:host([data-collapsed]) #status{display:none}:host([data-collapsed]) #drag-handle{padding-bottom:0}
       .toggles label{padding:6px 8px!important;border:1px solid var(--line);border-radius:7px;background:#10201b}.toggles label:has(input:checked){border-color:#64835a;background:#253b28}.toggles button{min-height:28px;border-radius:6px}
       #power-skills-list{display:grid;grid-template-columns:1fr 1fr;gap:6px}#power-skills-list label{padding:5px;border:1px solid var(--line);border-radius:7px}.item-picker{border:1px solid #40554a;background:#0f1d1a;border-radius:8px;margin:5px 0}.item-picker>summary{padding:7px 9px;font-size:11px;cursor:pointer;list-style:none}.item-current{display:inline-flex;gap:8px;align-items:center;vertical-align:middle}.item-options{display:flex;flex-direction:column;gap:4px;padding:5px;max-height:min(220px,32vh);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}.item-options button{display:flex;gap:8px;align-items:center;text-align:left;font-size:11px;background:#13241c}.item-options button[aria-pressed=true]{border-color:var(--accent);background:#2d4528;color:#e8ffd4}.item-picker img,.item-no-icon{width:24px;height:24px;object-fit:contain;image-rendering:pixelated;flex:none}.item-no-icon{display:inline-grid;place-items:center;color:var(--muted)}
@@ -312,7 +312,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       .hen-block{background:#101e1a;border:1px solid #2e4337;border-radius:9px;padding:9px;margin-top:8px}#hen-settings .hen-option{display:flex;gap:8px;align-items:center;margin:0;min-height:34px}.hen-option-icon{display:grid;place-items:center;width:29px;height:29px;flex:none;background:#23362a;border-radius:8px;font-size:18px;color:var(--accent)}.hen-option-copy{flex:1;min-width:0}.hen-option-copy b{font-size:12px;font-weight:600}.hen-option-copy small{font-size:10px;margin:2px 0 0;color:#9caf9e}
       #hen-settings .hen-option>input{appearance:none;width:30px;height:18px;border-radius:12px;background:#2d3d35;position:relative;border:1px solid #52675a;display:block}#hen-settings .hen-option>input::after{content:'';position:absolute;width:12px;height:12px;left:2px;top:2px;border-radius:50%;background:#aec0b1}#hen-settings .hen-option>input:checked{background:var(--accent);border-color:var(--accent)}#hen-settings .hen-option>input:checked::after{left:14px;background:#21351d}
       .hen-food-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px}#hen-settings .hen-food{position:relative;display:flex;align-items:center;gap:6px;padding:9px 5px;border:1px solid #34483b;border-radius:8px;margin:0;min-width:0;background:#15231c;min-height:60px}#hen-settings .hen-food:has(input:checked){border-color:#638350;background:#253922}.hen-food>input{position:absolute;right:4px;top:4px;width:12px;height:12px;border-radius:4px}.hen-food>input:checked::after{font-size:10px}.hen-food-icon{font-size:20px;flex:none}.hen-food b{font-size:10px;font-weight:600;white-space:nowrap}.hen-food small{font-size:9px;margin:1px 0 0}.hen-note{font-size:9px;color:#a4b7a3;line-height:1.5;margin:8px 0 0}#hen-settings .hen-block:has(#hen-feed:not(:checked)) .hen-food-grid{opacity:.5}
-      .option-card{display:flex!important;align-items:center;gap:8px!important;background:#101e1a;border:1px solid #2e4337;border-radius:9px;padding:9px;margin:8px 0!important;min-height:54px!important}.option-icon{display:grid;place-items:center;width:29px;height:29px;flex:none;background:#23362a;border-radius:8px;font-size:17px;color:var(--accent)}.option-copy{flex:1;min-width:0}.option-copy b{display:block;font-size:11px;font-weight:600}.option-copy small{font-size:10px;margin:2px 0 0;color:#9caf9e}
+      .option-card{display:flex!important;align-items:center;gap:8px!important;background:#101e1a;border:1px solid #2e4337;border-radius:8px;padding:6px 8px;margin:5px 0!important;min-height:44px!important}.option-icon{display:grid;place-items:center;width:26px;height:26px;flex:none;background:#23362a;border-radius:7px;font-size:15px;color:var(--accent)}.option-copy{flex:1;min-width:0}.option-copy b{display:block;font-size:11px;font-weight:600}.option-copy small{font-size:9.5px;margin:1px 0 0;color:#9caf9e}
       .option-card>input[type=checkbox]{appearance:none;width:30px;height:18px;border-radius:12px;background:#2d3d35;position:relative;border:1px solid #52675a;display:block}.option-card>input[type=checkbox]::after{content:'';position:absolute;width:12px;height:12px;left:2px;top:2px;border-radius:50%;background:#aec0b1}.option-card>input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}.option-card>input[type=checkbox]:checked::after{left:14px;background:#21351d}
       .fields{gap:7px}.fields>label,.field-card{background:#101e1a;border:1px solid #2e4337;border-radius:9px;padding:9px;margin:4px 0;color:#b7c9b8;font-size:10px}.fields input{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;min-height:36px;margin-top:7px}.fields input:focus{border-color:var(--accent)}
       .seed-block{background:#101e1a;border:1px solid #2e4337;border-radius:9px;padding:9px;margin:8px 0}.block-caption{display:block;font-size:9px;font-weight:700;letter-spacing:1px;color:#b4cd9c;margin-bottom:7px}.seed-block .seed-priority-row{gap:5px;position:relative}.seed-block .seed-priority-cell .item-picker{position:static;margin:0}.seed-block .seed-priority-cell .item-picker>summary{height:62px;padding:4px 3px}.seed-block .seed-priority-cell .seed-short-name{font-size:9px;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.seed-block .seed-priority-cell>label{color:#b4cd9c;font-size:10px}.seed-block .seed-priority-cell .item-options{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:30;background:#0d1916;border:1px solid #527348;border-radius:10px;box-shadow:0 12px 28px #000b;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:6px;max-height:240px;overflow-y:auto}.seed-block .seed-priority-cell .item-options button{min-width:0;min-height:56px;padding:5px 3px;border-radius:7px;border-color:#2b3f33;background:#14241d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:9px;line-height:1.15;text-align:center;overflow-wrap:anywhere}.seed-block .seed-priority-cell .item-options button:hover{border-color:#7c9c6e;background:#1e3529}.seed-block .seed-priority-cell .item-options button img{width:24px;height:24px}
@@ -346,7 +346,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       .flower-choices .item-options{position:absolute;left:0;right:0;z-index:30;background:#0d1916;border:1px solid #527348;border-radius:10px;box-shadow:0 12px 28px #000b;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:6px;max-height:240px;overflow-y:auto}
       .flower-choices .item-options button{flex-direction:column;justify-content:center;text-align:center;min-width:0;font-size:9px;line-height:1.15;min-height:58px;padding:5px 3px;gap:3px;border-radius:7px;border-color:#2b3f33;background:#14241d;overflow-wrap:anywhere}
       .flower-choices .item-options button:hover{border-color:#7c9c6e;background:#1e3529}
-      .feature-switch{display:flex!important;align-items:center;justify-content:space-between;gap:10px;background:#101e1a;border:1px solid #4a2a2a;border-radius:9px;padding:8px 10px;margin:6px 0 8px!important;cursor:pointer;font-size:11px;font-weight:600;color:#fca5a5;transition:border-color .15s,background .15s,color .15s}
+      .feature-switch{display:flex!important;align-items:center;justify-content:space-between;gap:8px;background:#101e1a;border:1px solid #4a2a2a;border-radius:8px;padding:6px 9px;margin:4px 0 6px!important;cursor:pointer;font-size:11px;font-weight:600;color:#fca5a5;transition:border-color .15s,background .15s,color .15s}
       .feature-switch:has(input:checked){border-color:#2d6a3e;background:#142b1d;color:#bbf7d0}
       .feature-switch>input[type=checkbox]{appearance:none;width:36px;height:20px;border-radius:12px;background:#991b1b;border:1px solid #ef4444;position:relative;flex:none;cursor:pointer;margin:0;transition:background .15s,border-color .15s}
       .feature-switch>input[type=checkbox]::after{content:'';position:absolute;width:14px;height:14px;left:2px;top:2px;border-radius:50%;background:#fee2e2;transition:left .15s,background .15s}
@@ -644,15 +644,17 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           </div>
           <div class="hen-block"><label class="hen-option"><span class="hen-option-icon" aria-hidden="true">🥚</span><span class="hen-option-copy"><b>Thu sản phẩm</b><small>Tự thu khi gà sẵn sàng</small></span><input id="hen-collect" type="checkbox" checked></label></div>
           <div class="hen-block"><label class="hen-option"><span class="hen-option-icon" aria-hidden="true">💊</span><span class="hen-option-copy"><b>Chữa gà ốm</b><small>Dùng Barn Delight khi có trong kho</small></span><input id="hen-cure" type="checkbox"></label></div>
-          <div class="hen-block">
-            <label class="hen-option"><span class="hen-option-icon" aria-hidden="true">🎫</span><span class="hen-option-copy"><b>Đổi gà ốm lấy Vé sự kiện</b><small>Duende Cap / Chapter Bounties (ưu tiên trước)</small></span><input id="hen-bounty-ticket" type="checkbox"></label>
-            <label class="hen-option" style="margin-top:6px"><span class="hen-option-icon" aria-hidden="true">🪙</span><span class="hen-option-copy"><b>Đổi gà ốm lấy Coins</b><small>Coins Bounties</small></span><input id="hen-bounty-coins" type="checkbox"></label>
-            <label class="hen-option" style="margin-top:6px"><span class="hen-option-icon" aria-hidden="true">🐣</span><span class="hen-option-copy"><b>Tự mua gà mới khi trống chuồng</b><small>Mua gà mới (50 Coins) sau khi bán / còn slot</small></span><input id="hen-auto-buy" type="checkbox"></label>
-            <div class="fields" style="margin-top:6px">
-              <label style="grid-column:1/-1">Độ chênh cấp tối đa khi bán gà ốm (0 = khớp đúng cấp)<input id="hen-bounty-max-diff" type="number" min="0" max="15" step="1" value="2"></label>
+          <details class="delivery-npc-details" style="margin-top:6px"><summary><span>🎫 Bounties gà ốm &amp; Tự mua gà</span><span style="font-size:10px;color:var(--muted)">Mở / Thu gọn</span></summary>
+            <div style="padding:4px 0 8px">
+              <label class="hen-option"><span class="hen-option-icon" aria-hidden="true">🎫</span><span class="hen-option-copy"><b>Đổi gà ốm lấy Vé sự kiện</b><small>Duende Cap / Chapter Bounties (ưu tiên trước)</small></span><input id="hen-bounty-ticket" type="checkbox"></label>
+              <label class="hen-option" style="margin-top:6px"><span class="hen-option-icon" aria-hidden="true">🪙</span><span class="hen-option-copy"><b>Đổi gà ốm lấy Coins</b><small>Coins Bounties</small></span><input id="hen-bounty-coins" type="checkbox"></label>
+              <label class="hen-option" style="margin-top:6px"><span class="hen-option-icon" aria-hidden="true">🐣</span><span class="hen-option-copy"><b>Tự mua gà mới khi trống chuồng</b><small>Mua gà mới (50 Coins) sau khi bán / còn slot</small></span><input id="hen-auto-buy" type="checkbox"></label>
+              <div class="fields" style="margin-top:6px">
+                <label style="grid-column:1/-1">Độ chênh cấp tối đa khi bán gà ốm (0 = khớp đúng cấp)<input id="hen-bounty-max-diff" type="number" min="0" max="15" step="1" value="2"></label>
+              </div>
+              <p id="hen-bounty-status" class="hen-note">Bounty gà: chưa đọc được danh sách.</p>
             </div>
-            <p id="hen-bounty-status" class="hen-note">Bounty gà: chưa đọc được danh sách.</p>
-          </div>
+          </details>
           <div class="fields">
             <label style="grid-column:1/-1">Chăm sóc gà (ms)<input id="hen-interval" type="number" min="100" max="60000" step="50" value="100"><small>Animal Tools · Cho ăn · Thu trứng</small></label>
           </div>
@@ -815,6 +817,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           <small>50% thu nhỏ nhất · 100% bình thường. Tự lưu mức đã chọn.</small>
         </details>
         <details id="general-settings" class="section-group panel-card" data-tab="settings"><summary>⚙️ Tự động hóa & hướng dẫn</summary>
+          <label><input id="auto-recover" type="checkbox" checked> 🛡️ Tự phục hồi &amp; chống treo 24/7 (cooldown 60s + tự reload an toàn)</label>
           <label><input id="auto-continue-disaster" type="checkbox" checked> Tiếp tục sự kiện / chuyển mùa</label>
           <label><input id="auto-close-dialog" type="checkbox" checked> Tự đóng hộp thoại (bấm ngoài / X)</label>
           <label><input id="auto-solve-captcha" type="checkbox"> Tự động giải CAPTCHA (Rotate, Drag Crop &amp; Jigsaw)</label>
@@ -1165,6 +1168,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       seasonalPresets: JSON.parse(JSON.stringify(seasonalPresets)) };
     try { localStorage.setItem(settingsKey, JSON.stringify(savedSettings)); }
     catch { console.warn("[AutoBot] Không lưu được thiết lập: bộ nhớ trình duyệt không khả dụng."); }
+    if (typeof syncPanelTabDots === "function") syncPanelTabDots();
   }
 
   const minimizeBtn = uiEl("minimize-btn");
@@ -1942,7 +1946,24 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     button.addEventListener("click", () => { showPanelTab(tab); saveSettings(); });
     panelNav.append(button);
   }
+  function syncPanelTabDots() {
+    if (!panelNav) return;
+    const activeTabs = {
+      farm: Boolean(enabled.crop || enabled.fruit || uiEl("auto-plant-flower")?.checked || uiEl("auto-harvest-flower")?.checked || uiEl("buy-seed-crop")?.checked || uiEl("buy-seed-fruit")?.checked || uiEl("buy-seed-flower")?.checked),
+      mining: Boolean(enabled.wood || enabled.stone || uiEl("auto-salt-node")?.checked || uiEl("auto-buy-axe")?.checked || uiEl("auto-buy-pickaxe")?.checked || uiEl("auto-buy-salt-rake")?.checked),
+      care: Boolean(enabled.hen || enabled.pet || enabled.honey || enabled.compost || enabled.salt),
+      cooking: Boolean(enabled.firepit || enabled.kitchen || enabled.bakery || enabled.deli || enabled.smoothie || enabled.fishmarket),
+      craft: Boolean(enabled.crafting),
+      delivery: Boolean(enabled.delivery),
+      social: Boolean(uiEl("social-help")?.checked || uiEl("social-cheer")?.checked),
+      settings: Boolean(uiEl("power")?.checked),
+    };
+    for (const btn of panelNav.querySelectorAll("button[data-tab]")) {
+      btn.classList.toggle("has-active", Boolean(activeTabs[btn.dataset.tab]));
+    }
+  }
   showPanelTab(panelTabs.some(([tab]) => tab === savedSettings.uiTab) ? savedSettings.uiTab : "farm");
+  syncPanelTabDots();
   function syncPetFoodSummary() {
     const boxes = [...ui.querySelectorAll("[data-pet-food]")];
     const checkedCount = boxes.filter(b => b.checked).length;
@@ -5034,6 +5055,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const isDeliverySalt = typeof deliverySaltRequest !== "undefined" && Boolean(deliverySaltRequest);
     if (isDeliverySalt) {
       const req = deliverySaltRequest;
+      if (req.collectOnly) return null;
       const mult = ager ? ager + 1 : 1;
       if (req.rack === "aging" && agingJobs.length < agingCap &&
         Number(game.inventory?.[req.recipe] || 0) >= mult && Number(game.inventory?.Salt || 0) >= 1 * mult)
@@ -5156,6 +5178,14 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         if (typeof deliverySaltRequest !== "undefined" && deliverySaltRequest) deliverySaltRequest = null;
         saltTask = null;
         nextSaltCheck = Date.now() + 30000;
+        return false;
+      }
+      if (typeof uiEl === "function" && uiEl("auto-recover")?.checked) {
+        log("Aging Shed: quá thời gian xác nhận; tự phục hồi sau 60s.", "warn");
+        if (task.deliveryItem && typeof deliveryCookBlocked !== "undefined") deliveryCookBlocked.set(task.deliveryItem, Date.now() + 60000);
+        if (typeof deliverySaltRequest !== "undefined" && deliverySaltRequest) deliverySaltRequest = null;
+        saltTask = null;
+        nextSaltCheck = Date.now() + 60000;
         return false;
       }
       stop("Aging Shed: chưa xác nhận thao tác; hãy kiểm tra cửa sổ Spice."); return true;
@@ -6721,6 +6751,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         label.textContent = `Đã xong ${plan.done}/${plan.target} lượt ${plan.food}. Đổi món hoặc số lượng để nấu thêm.`; return false;
       }
       cookingTask = { kind, buildingId: building.id, farmId: c.farmId, url: location.href, plan, key,
+        collectOnly: Boolean(isDeliveryCook && deliveryCookRequest?.collectOnly),
         stage: plan.pending ? "verify" : "open", at: Date.now() };
     }
     const task = cookingTask, name = COOKING_BUILDINGS[task.kind], plan = task.plan;
@@ -6751,6 +6782,18 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           else { const close = workbenchCloseButton(dialog); if (close) workbenchClick(close); }
         }
         cookingNextCheck.set(task.kind, Date.now() + 30000);
+        cookingTask = null;
+        return false;
+      }
+      if (typeof uiEl === "function" && uiEl("auto-recover")?.checked) {
+        log(`${name}: quá thời gian xác nhận; tự phục hồi sau 60s.`, "warn");
+        if (plan.pending) { delete plan.pending; writeCookingPlan(task.key, plan); }
+        if (dialog) {
+          if (recipes && typeof recipes.onClose === "function") recipes.onClose();
+          else { const close = workbenchCloseButton(dialog); if (close) workbenchClick(close); }
+        }
+        if (plan.slotRank === 0 && typeof deliveryCookRequest !== "undefined" && deliveryCookRequest?.kind === task.kind) deliveryCookRequest = null;
+        cookingNextCheck.set(task.kind, Date.now() + 60000);
         cookingTask = null;
         return false;
       }
@@ -6826,7 +6869,19 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const keepDeliveryCook = plan.slotRank === 0 && typeof deliveryCookRequest !== "undefined" && deliveryCookRequest?.kind === task.kind && enabled.delivery && uiEl("delivery-auto-cook")?.checked;
     if (!keepPetCook && !keepDeliveryCook && (!enabled[task.kind] || plan.food !== activeSlotFood || activeSlotAmt <= 0)) { advance("close"); return true; }
     if (task.stage === "open") {
-      if (!dialog && cookingQueueFull(game, building, nodes, Date.now(), task.kind)) {
+      const hasReadyDish = buildingJobs(building).some(job => Number.isFinite(job.readyAt) && job.readyAt <= Date.now()) ||
+        nodes.some(node => node.memoizedProps?.buildingId === task.buildingId && node.memoizedProps.readyRecipes?.length > 0);
+      if (task.collectOnly && !hasReadyDish) {
+        if (dialog) { advance("close"); return true; }
+        if (c.actions?.length && !saving) saving = { started: Date.now(), clicked: false };
+        label.textContent = `Delivery: đã thu ${plan.food} từ ${name}.`;
+        if (typeof deliveryCookRequest !== "undefined" && deliveryCookRequest?.kind === task.kind) deliveryCookRequest = null;
+        if (typeof nextDeliveryCheck === "number") nextDeliveryCheck = 0;
+        cookingNextCheck.set(task.kind, Date.now() + 2000);
+        cookingTask = null;
+        return true;
+      }
+      if (!dialog && !hasReadyDish && cookingQueueFull(game, building, nodes, Date.now(), task.kind)) {
         label.textContent = `${name} đã đầy hàng chờ; chưa mở bếp.`;
         cookingNextCheck.set(task.kind, Date.now() + 30000);
         if (plan.slotRank === 0 && petCookRequest?.kind === task.kind) petCookRequest = null;
@@ -6838,9 +6893,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       const checkFood = nextSlot?.food || plan.food;
       const cachedRecipes = cookingRecipeCache.get(`${task.kind}:${task.buildingId}`);
       const cachedRecipe = cachedRecipes?.find(r => r.name === plan.food);
-      const hasReadyDish = buildingJobs(building).some(job => Number.isFinite(job.readyAt) && job.readyAt <= Date.now()) ||
-        nodes.some(node => node.memoizedProps?.buildingId === task.buildingId && node.memoizedProps.readyRecipes?.length > 0);
-      if (!dialog && checkFood && cachedRecipe && !hasReadyDish && !hasCookingIngredients(game, cachedRecipe, 1)) {
+      if (!dialog && !task.collectOnly && checkFood && cachedRecipe && !hasReadyDish && !hasCookingIngredients(game, cachedRecipe, 1)) {
         label.textContent = `${name}: thiếu nguyên liệu nấu ${checkFood}; chưa mở bếp.`;
         cookingNextCheck.set(task.kind, Date.now() + 20000);
         if (plan.slotRank === 0 && petCookRequest?.kind === task.kind) {
@@ -6854,7 +6907,11 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         cookingTask = null;
         return false;
       }
-      if (dialog && recipes) { task.dialog = dialog; advance("select"); return true; }
+      if (dialog && recipes) {
+        task.dialog = dialog;
+        advance(task.collectOnly ? "close" : "select");
+        return true;
+      }
       if (dialog) { cookingNextCheck.set(task.kind, Date.now() + 5000); cookingTask = null; return false; }
       const host = nodes.find(f => {
         if (!(f.stateNode instanceof HTMLElement) || typeof f.memoizedProps?.onClick !== "function") return false;
@@ -8474,6 +8531,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   function deliveryFindCookCandidate(orders, game, cfg, now = Date.now()) {
     if (!cfg.autoCook) return null;
     if (cfg.profitOnly && (!cfg.prices || !Object.keys(cfg.prices).length)) return null;
+    let queueFallback = null;
     for (const { order, cat, econ } of deliverySortOrders(orders, game, cfg, now)) {
       if (!order || !order.id || order.completedAt || Number(order.readyAt || 0) > now) continue;
       const npc = String(order.from || "").toLowerCase();
@@ -8499,26 +8557,33 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         if (owned >= amount) continue;
         const info = deliveryRecipeInfo(name);
         if (!info || info.kind === "fermentation" || (deliveryCookBlocked.get(name) || 0) > now) continue;
-        // Count already queued copies in building / aging shed
-        let queued = 0;
+        // Count queued & ready copies in building / aging shed
+        let queued = 0, readyCount = 0;
         if (info.kind === "aging" || info.kind === "spice") {
           const rack = info.kind === "aging" ? "aging" : "spice";
           const rackJobs = game.agingShed?.racks?.[rack] || [];
-          queued = rackJobs.filter(j => (rack === "aging" ? j.fish : j.recipe) === info.recipe).length;
+          const matching = rackJobs.filter(j => (rack === "aging" ? j.fish : j.recipe) === info.recipe);
+          queued = matching.length;
+          readyCount = matching.filter(j => Number.isFinite(Number(j.readyAt)) && Number(j.readyAt) <= now).length;
         } else if (typeof COOKING_BUILDINGS !== "undefined" && COOKING_BUILDINGS[info.kind]) {
-          queued = (game.buildings?.[COOKING_BUILDINGS[info.kind]] || []).reduce((sum, b) => {
+          for (const b of (game.buildings?.[COOKING_BUILDINGS[info.kind]] || [])) {
             const jobs = typeof buildingJobs === "function" ? buildingJobs(b) : (Array.isArray(b?.crafting) ? b.crafting : []);
-            return sum + jobs.filter(j => j.name === info.recipe).length;
-          }, 0);
+            const matching = jobs.filter(j => j.name === info.recipe);
+            queued += matching.length;
+            readyCount += matching.filter(j => Number.isFinite(Number(j.readyAt)) && Number(j.readyAt) <= now).length;
+          }
         }
+        // Prioritize collecting already-finished dishes/aged fish so disabled kitchens still harvest!
+        if (readyCount > 0) return { order, item: name, kind: info.kind, recipe: info.recipe, collectOnly: true };
         if (owned + queued >= amount) continue;
+        if (queueFallback) continue;
         // Verify ingredients are available in inventory
         const hasIngredients = Object.entries(info.ingredients).every(([ing, qty]) => Number(game.inventory?.[ing] || 0) >= qty);
         if (!hasIngredients) continue;
-        return { order, item: name, kind: info.kind, recipe: info.recipe };
+        queueFallback = { order, item: name, kind: info.kind, recipe: info.recipe, collectOnly: false };
       }
     }
-    return null;
+    return queueFallback;
   }
   function renderDeliveryOrders(game, now = Date.now()) {
     const listEl = uiEl("delivery-orders-list");
@@ -8701,6 +8766,11 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       const task = deliveryTask;
       if (Date.now() - task.at > 15000) {
         deliveryTask = null;
+        if (typeof uiEl === "function" && uiEl("auto-recover")?.checked) {
+          log(`Delivery: quá thời gian xác nhận (${task.npc}); tự phục hồi sau 60s.`, "warn");
+          nextDeliveryCheck = Date.now() + 60000;
+          return false;
+        }
         stop(`Delivery: chưa xác nhận ${task.mode === "skip" ? "bỏ qua" : "giao"} đơn cho ${task.npc}; đã dừng để tránh gửi lặp.`);
         return true;
       }
@@ -8738,20 +8808,26 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const cookCand = deliveryFindCookCandidate(orders, game, cfg, now);
     if (cookCand) {
       if ((cookCand.kind === "aging" || cookCand.kind === "spice") && typeof tickSalt === "function") {
-        deliverySaltRequest = { rack: cookCand.kind, recipe: cookCand.recipe, item: cookCand.item };
+        deliverySaltRequest = { rack: cookCand.kind, recipe: cookCand.recipe, item: cookCand.item, collectOnly: Boolean(cookCand.collectOnly) };
+        if (cookCand.collectOnly && typeof nextSaltCheck === "number") nextSaltCheck = 0;
         if (tickSalt(game, nodes)) {
-          if (label) label.textContent = `Delivery: thiếu ${cookCand.item}; đang gửi Aging Shed...`;
+          if (label) label.textContent = cookCand.collectOnly
+            ? `Delivery: đang thu ${cookCand.item} từ Aging Shed...`
+            : `Delivery: thiếu ${cookCand.item}; đang gửi Aging Shed...`;
           return true;
         }
         deliverySaltRequest = null;
       } else if (typeof tickCooking === "function" && typeof COOKING_BUILDINGS !== "undefined" && COOKING_BUILDINGS[cookCand.kind]) {
         const building = (game.buildings?.[COOKING_BUILDINGS[cookCand.kind]] || []).find(b => b.coordinates && (b.readyAt || 0) <= now);
-        const canQueue = building && (typeof cookingHasReady !== "function" || cookingHasReady(building, nodes) ||
+        const canQueue = building && (cookCand.collectOnly || typeof cookingHasReady !== "function" || cookingHasReady(building, nodes) ||
           typeof cookingQueueFull !== "function" || !cookingQueueFull(game, building, nodes, now, cookCand.kind));
+        if (cookCand.collectOnly && typeof cookingNextCheck !== "undefined") cookingNextCheck.set(cookCand.kind, 0);
         if (canQueue && (typeof cookingNextCheck === "undefined" || now >= (cookingNextCheck.get(cookCand.kind) || 0))) {
-          deliveryCookRequest = { kind: cookCand.kind, food: cookCand.recipe, item: cookCand.item };
+          deliveryCookRequest = { kind: cookCand.kind, food: cookCand.recipe, item: cookCand.item, collectOnly: Boolean(cookCand.collectOnly) };
           if (tickCooking(game, cookCand.kind, nodes)) {
-            if (label) label.textContent = `Delivery: thiếu ${cookCand.item}; đang gửi ${COOKING_BUILDINGS[cookCand.kind]}...`;
+            if (label) label.textContent = cookCand.collectOnly
+              ? `Delivery: đang thu ${cookCand.item} từ ${COOKING_BUILDINGS[cookCand.kind]}...`
+              : `Delivery: thiếu ${cookCand.item}; đang gửi ${COOKING_BUILDINGS[cookCand.kind]}...`;
             return true;
           }
           deliveryCookRequest = null;
@@ -8977,7 +9053,11 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       const task = craftingTask;
       if (Date.now() - task.at > 15000) {
         craftingTask = null;
-    deliveryTask = null;
+        if (typeof uiEl === "function" && uiEl("auto-recover")?.checked) {
+          log(`Crafting Box: quá thời gian xác nhận (${task.action}); tự phục hồi sau 60s.`, "warn");
+          nextCraftingCheck = Date.now() + 60000;
+          return false;
+        }
         stop(`Crafting Box: chưa xác nhận bước ${task.action}; đã dừng để tránh chế tạo lặp.`);
         return true;
       }
@@ -9054,6 +9134,20 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     _tickId++;
     let nextDelay = MIN_DELAY + Math.floor(Math.random() * (MAX_DELAY - MIN_DELAY + 1));
     try {
+      const tickNow = Date.now();
+      if (!tick._lastPruneAt) tick._lastPruneAt = tickNow;
+      if (!tick._lastHealthyAt) tick._lastHealthyAt = tickNow;
+      if (!tick._lastSaveAt) tick._lastSaveAt = tickNow;
+      if (tickNow - tick._lastPruneAt > 300000) {
+        tick._lastPruneAt = tickNow;
+        for (const m of [
+          typeof deliveryCookBlocked !== "undefined" ? deliveryCookBlocked : null,
+          typeof petCookBlocked !== "undefined" ? petCookBlocked : null,
+          typeof cookingNextCheck !== "undefined" ? cookingNextCheck : null,
+        ]) {
+          if (m instanceof Map) for (const [k, exp] of m) if (Number(exp) <= tickNow) m.delete(k);
+        }
+      }
       let _tickNodes = null;
       const getTickNodes = () => _tickNodes ??= fibers(reactRoot());
       if (uiEl("auto-solve-captcha")?.checked) {
@@ -9086,6 +9180,25 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       if (applyMapView()) { nextDelay = 200; return; }
       const tickNodes = getTickNodes();
       const { candidates, tables, game, context, recoveringTrees, saveState, waiting } = scan(tickNodes);
+      tick._errCount = 0;
+      const autoRecover = typeof uiEl === "function" && Boolean(uiEl("auto-recover")?.checked);
+      if (game) {
+        tick._lastHealthyAt = Date.now();
+        if (autoRecover && !saving && saveState?.unsaved > 0 && Date.now() - tick._lastSaveAt > 300000) {
+          tick._lastSaveAt = Date.now();
+          saving = { started: Date.now(), clicked: false };
+        }
+      } else if (autoRecover && typeof errorDialogSnapshot === "function" && !errorDialogSnapshot().blocked && Date.now() - tick._lastHealthyAt > 180000) {
+        const now = Date.now();
+        const guard = typeof readErrorRefreshHistory === "function" ? readErrorRefreshHistory(now) : { ok: false };
+        if (guard.ok && typeof recordErrorRefresh === "function" && recordErrorRefresh(guard.history, now)) {
+          if (typeof rememberRunning === "function") rememberRunning(true);
+          log("Watchdog 24/7: không đọc được trạng thái game quá 3 phút; tự tải lại trang.", "warn");
+          location.reload();
+          return;
+        }
+        tick._lastHealthyAt = now;
+      }
       if (typeof renderDeliveryOrders === "function" && game?.delivery?.orders) renderDeliveryOrders(game, Date.now());
       if ((typeof gameBridge !== "function" || !gameBridge(tickNodes)) && tickPetWake(game, tickNodes, saveState)) { nextDelay = 400; return; }
       if (tickAxeRestock(game, tickNodes)) { nextDelay = 500; return; }
@@ -9332,8 +9445,15 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           : "Chưa tìm thấy tài nguyên sẵn sàng trên bản đồ đang mở. Cây có thể đang hồi phục; nếu cây đã sẵn sàng, adapter có thể chưa tương thích.";
       }
     } catch (error) {
-      stop(`Dừng an toàn: ${error.message}`);
       console.error("[AutoBot]", error);
+      tick._errCount = (tick._errCount || 0) + 1;
+      if (typeof uiEl === "function" && uiEl("auto-recover")?.checked && tick._errCount < 5) {
+        log(`Tự phục hồi sau lỗi (${tick._errCount}/4): ${error.message}`, "warn");
+        pending = null; preparedTarget = null; itemSelection = null;
+        nextDelay = 5000;
+      } else {
+        stop(`Dừng an toàn: ${error.message}`);
+      }
     } finally {
       if (running) timer = window.setTimeout(tick, nextDelay);
     }
