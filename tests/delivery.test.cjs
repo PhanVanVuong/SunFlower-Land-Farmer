@@ -400,3 +400,23 @@ test("auto-skip: skips eligible orders >= 24h for loss/guardrails/disabled NPC, 
   assert.equal(s.api.task(), null);
   assert.ok(s.api.saved());
 });
+
+test("assets audit: cookingIcon, SALT_FISH_ICONS, fermentationIcon, and flower pickers resolve verified SFL URLs", () => {
+  const iconSlice = source.slice(
+    source.indexOf("  const SALT_FISH_NAMES ="),
+    source.indexOf("  const FLOWER_COMMON_SEEDS =")
+  );
+  const icons = new Function(`${iconSlice}; return { SALT_FISH_NAMES, SALT_FISH_ICONS, FERMENTATION_STATIC_RECIPES, fermentationIcon, COOKING_FOODS, PET_ALL_FOODS, cookingIcon };`)();
+  const allFoods = [...new Set([...Object.values(icons.COOKING_FOODS).flat(), ...icons.PET_ALL_FOODS])];
+  for (const f of allFoods) assert.ok(icons.cookingIcon(f).startsWith("https://"), `missing cookingIcon for ${f}`);
+  assert.match(icons.cookingIcon("Saltbite"), /food\/salt_snack\.png$/);
+  assert.match(icons.cookingIcon("Cornbread"), /food\/corn_bread\.png$/);
+  assert.match(icons.cookingIcon("Kale & Mushroom Pie"), /food\/mushroom_kale_pie\.png$/);
+  assert.match(icons.cookingIcon("Truffle Cake"), /food\/truffle_cake\.webp$/);
+  assert.equal(icons.SALT_FISH_ICONS.Napoleanfish, "napoleonfish");
+  assert.equal(icons.SALT_FISH_ICONS.Parrotfish, "parrot_fish");
+  for (const r of Object.keys(icons.FERMENTATION_STATIC_RECIPES)) {
+    assert.ok(icons.fermentationIcon(r).startsWith("https://"), `missing fermentationIcon for ${r}`);
+  }
+  assert.equal(source.includes("sfl.world/img/flowers"), false);
+});

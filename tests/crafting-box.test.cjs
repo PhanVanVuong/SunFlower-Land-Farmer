@@ -268,7 +268,9 @@ test("craftingIcon resolves verified CDN and repo URLs for materials, dolls, bed
   assert.match(api.icon("Cluck Doll")[0], /sfts\/dolls\/cluky_doll\.webp$/);
   assert.match(api.icon("Pig Doll")[0], /sfts\/pig_doll\.webp$/);
   assert.match(api.icon("Floral Bed")[0], /bumpkins\/flower_bed\.webp$/);
-  assert.match(api.icon("Basic Bed")[0], /decorations\/bed\.webp$/);
+  assert.match(api.icon("Basic Bed")[0], /decorations\/bed\.png$/);
+  assert.match(api.icon("Ocean's Treasure")[0], /crafting\/oceans_treasure_2\.webp$/);
+  assert.match(api.icon("Bear Trap")[0], /sfts\/bears\/bear_trap\.png$/);
   assert.match(api.icon("Jacuzzi Bear")[0], /sfts\/bears\/spa_bear\.webp$/);
   assert.match(api.icon("Basic Bear")[0], /sfts\/bears\/basic_bear\.png$/);
 });

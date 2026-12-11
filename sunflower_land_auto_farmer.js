@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.25
+// @version      1.5.26
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -39,6 +39,8 @@
     Angelfish: "angel_fish",
     Butterflyfish: "butterfly_fish",
     Cobia: "copia",
+    Napoleanfish: "napoleonfish",
+    Parrotfish: "parrot_fish",
     "Sea Horse": "seahorse",
     Weakfish: "weak_fish",
   };
@@ -124,19 +126,22 @@
   }
   const PET_FOOD_CAKES = new Set(["Sunflower Cake", "Pumpkin Cake", "Potato Cake", "Orange Cake", "Carrot Cake", "Cabbage Cake", "Wheat Cake", "Cauliflower Cake", "Radish Cake", "Beetroot Cake", "Parsnip Cake", "Eggplant Cake", "Honey Cake"]);
   const FOOD_PROCESSED = new Set(["Furikake Sprinkle", "Surimi Rice Bowl", "Creamy Crab Bite", "Crimstone Infused Fish Oil", ...COOKING_FOODS.fishmarket]);
-  const FOOD_WEBP = new Set(["Antipasto", "Blue Cheese", "Cheese", "Ember-Roasted Truffle Potatoes", "Honey Cheddar", "Pizza Margherita", "Rhubarb Tart", "Rice Bun", "Furikake Sprinkle", "Fish Flake", "Fish Stick", "Crab Stick", "Fish Oil", "Fried Calamari", "Fish Burger", "Fish Omelette", "Ocean's Olive", "Seafood Basket", "Sushi Roll", "Caprese Salad", "Creamy Truffle Risotto", "Surimi Rice Bowl", "Creamy Crab Bite", "Crimstone Infused Fish Oil", "Steamed Red Rice", "Fish n Chips", "Spaghetti al Limone", "Grape Juice", "The Lot", "Carrot Juice", "Quick Juice", "Slow Juice", "Sour Shake", "Lemon Cheesecake"]);
+  const FOOD_WEBP = new Set(["Antipasto", "Blue Cheese", "Cheese", "Ember-Roasted Truffle Potatoes", "Honey Cheddar", "Pizza Margherita", "Rhubarb Tart", "Rice Bun", "Furikake Sprinkle", "Fish Flake", "Fish Stick", "Crab Stick", "Fish Oil", "Fried Calamari", "Fish Burger", "Fish Omelette", "Ocean's Olive", "Seafood Basket", "Sushi Roll", "Caprese Salad", "Creamy Truffle Risotto", "Surimi Rice Bowl", "Creamy Crab Bite", "Crimstone Infused Fish Oil", "Steamed Red Rice", "Fish n Chips", "Spaghetti al Limone", "Grape Juice", "The Lot", "Carrot Juice", "Quick Juice", "Slow Juice", "Sour Shake", "Lemon Cheesecake", "Truffle Cake"]);
   const FOOD_SPECIAL = {
+    Cornbread: "corn_bread",
+    "Kale & Mushroom Pie": "mushroom_kale_pie",
     "Pizza Margherita": "pizza_marguerita",
     "Honey Cheddar": "honey_chedder",
     "Goblin's Treat": "goblins_treat",
     "Ocean's Olive": "oceans_olive",
     "Mushroom Jacket Potatoes": "mushroom_jacket_potato",
+    Saltbite: "salt_snack",
     "Steamed Red Rice": "red_rice",
     "Fish n Chips": "fish_and_chips",
     "Spaghetti al Limone": "spaghetti_al_limone2",
   };
   function cookingIcon(food) {
-    if ((!Object.values(COOKING_FOODS).some(items => items.includes(food)) && !PET_ALL_FOODS.includes(food)) || food === "Saltbite" || food === "Cornbread") return "";
+    if (!Object.values(COOKING_FOODS).some(items => items.includes(food)) && !PET_ALL_FOODS.includes(food)) return "";
     const file = FOOD_SPECIAL[food] || food.toLowerCase().replace(/'/g, "").replace(/[ -]/g, "_");
     const folder = FOOD_PROCESSED.has(food) ? "processedFoods" : PET_FOOD_CAKES.has(food) ? "food/cakes" : "food";
     return `https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets/${folder}/${file}.${FOOD_WEBP.has(food) ? "webp" : "png"}`;
@@ -1320,6 +1325,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   ITEM_ICONS["Celestine Seed"] = `${FRUIT_ICON_BASE}/celestine/celestine_seed.webp`;
   ITEM_ICONS["Lunara Seed"] = `${FRUIT_ICON_BASE}/lunara/lunara_seed.webp`;
   ITEM_ICONS["Duskberry Seed"] = `${FRUIT_ICON_BASE}/duskberry/duskberry_seed.webp`;
+  ITEM_ICONS["Sproutroot Surprise"] = "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets/icons/sproutroot_surprise.webp";
   const priorityRenderers = new Map();
   let seedInventory = null;
   const seedCountFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
@@ -1387,10 +1393,18 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         const icon = document.createElement(value === "none" ? "span" : "img");
         if (value === "none") icon.textContent = "—";
         else {
-          icon.src = `https://sfl.world/img/flowers/${encodeURIComponent(value)}.png`;
+          const raw = "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets";
+          const slug = value.toLowerCase().replace(/'/g, "").replace(/[ -]+/g, "_");
+          const urls = [`${raw}/flowers/${slug}.webp`, `${raw}/flowers/${slug}.png`];
+          let idx = 0;
+          icon.src = urls[0];
           icon.alt = "";
           icon.loading = "lazy";
-          icon.addEventListener("error", () => { icon.hidden = true; }, { once: true });
+          icon.addEventListener("error", () => {
+            idx++;
+            if (idx < urls.length) { icon.src = urls[idx]; return; }
+            icon.hidden = true;
+          });
         }
         const name = document.createElement("span"); name.textContent = label;
         return [icon, name];
@@ -1451,8 +1465,9 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         return [icon, name];
       }
       const cropName = value.replace(/ Seed$/, "");
-      const cropIcon = priorityGroup?.dataset.kind === "crop" && priorityGroup.dataset.iconBase && value !== "none"
-        ? `${priorityGroup.dataset.iconBase}/${cropName === "Broccoli" ? "brocolli" : cropName.toLowerCase()}/seed.png` : "";
+      const cropBase = priorityGroup?.dataset.iconBase || "https://sunflower-land.com/game-assets/crops";
+      const cropIcon = priorityGroup?.dataset.kind === "crop" && value !== "none"
+        ? `${cropBase}/${cropName === "Broccoli" ? "brocolli" : cropName.toLowerCase()}/seed.png` : "";
       let flowerIcon = "";
       if (flowerPicker && value && value !== "none") {
         const raw = "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets";
@@ -1460,8 +1475,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         const crops = ["Sunflower", "Beetroot", "Cauliflower", "Parsnip", "Eggplant", "Radish", "Kale", "Rhubarb", "Pepper", "Onion", "Artichoke", "Barley"];
         if (["Apple", "Blueberry", "Banana"].includes(value)) flowerIcon = `${raw}/resources/${file}.png`;
         else if (crops.includes(value)) {
-          const base = ui.querySelector('.seed-priority-row[data-kind="crop"]')?.dataset.iconBase;
-          if (base) flowerIcon = `${base}/${file}/crop.png`;
+          const base = ui.querySelector('.seed-priority-row[data-kind="crop"]')?.dataset.iconBase || "https://sunflower-land.com/game-assets/crops";
+          flowerIcon = `${base}/${file === "broccoli" ? "brocolli" : file}/crop.png`;
         } else flowerIcon = `${raw}/flowers/${file}.webp`;
       }
       const src = flowerIcon || ITEM_ICONS[value] || (select.dataset.food ? cookingIcon(value) : cropIcon);
@@ -1992,7 +2007,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (season === cropSeason && cropIconBase && signature === cropSeedSignature) return;
     const image = [...document.querySelectorAll("img")].find(img => /\/crops\/[^/]+\/(?:seed|seedling|halfway|almost|ready|crop)\.png(?:\?|$)/.test(img.src));
     const base = image?.src.match(/^(.*?)\/crops\//)?.[1]?.replace(/\/volcano$/, "");
-    const iconBase = base ? `${base}/crops` : (cropIconBase || "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets/crops");
+    const iconBase = base ? `${base}/crops` : (cropIconBase || "https://sunflower-land.com/game-assets/crops");
     if (season === cropSeason && iconBase === cropIconBase && signature === cropSeedSignature) return;
     cropSeason = season;
     cropSeedSignature = signature;
@@ -8816,18 +8831,19 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const rawAssets = "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets";
     const materialSlugs = {
       Cushion: "cushion", Timber: "timber", "Bee Box": "bee_box", Crimsteel: "crimsteel",
-      "Merino Cushion": "merino_cushion", "Ocean's Treasure": "oceans_treasure",
+      "Merino Cushion": "merino_cushion", "Ocean's Treasure": "oceans_treasure_2",
       "Royal Bedding": "royal_bedding", "Royal Ornament": "royal_ornament",
       "Kelp Fibre": "kelp_fibre", "Hardened Leather": "hardened_leather",
       "Synthetic Fabric": "synthetic_fabric",
     };
     const specialIcons = {
-      "Basic Bed": `${gameAssets}/decorations/bed.webp`,
+      "Basic Bed": `${gameAssets}/decorations/bed.png`,
       "Floral Bed": `${rawAssets}/bumpkins/flower_bed.webp`,
       "Sizzle Doll": `${rawAssets}/sfts/dolls/sizzler_doll.webp`,
       "Cluck Doll": `${rawAssets}/sfts/dolls/cluky_doll.webp`,
       "Pig Doll": `${rawAssets}/sfts/pig_doll.webp`,
       "Basic Bear": `${rawAssets}/sfts/bears/basic_bear.png`,
+      "Bear Trap": `${rawAssets}/sfts/bears/bear_trap.png`,
       "Jacuzzi Bear": `${rawAssets}/sfts/bears/spa_bear.webp`,
       "Pig Plush": `${rawAssets}/sfts/pig_plush.webp`,
     };
