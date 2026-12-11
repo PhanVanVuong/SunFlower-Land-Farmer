@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.26
+// @version      1.5.27
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -436,6 +436,11 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       .season-preset-bar button.active{background:#233d24;color:#eef5e9;border-color:#74a85d;font-weight:700}
       .season-preset-bar button.live::after{content:"";position:absolute;top:2px;right:3px;width:5px;height:5px;border-radius:50%;background:#b4e181}
       .slot-fert-select{width:100%;min-width:0;margin-top:3px;padding:2px 2px;font-size:9px;border-radius:5px;background:#0d1916;color:#d6e4d5;border:1px solid #2e4337;text-align:center}
+      .seed-block .seed-priority-cell .slot-fert-picker{margin-top:3px}
+      .seed-block .seed-priority-cell .slot-fert-picker>summary{height:26px;padding:2px 3px;border:1px solid #2e4337;border-radius:5px;background:#0d1916}
+      .seed-block .seed-priority-cell .slot-fert-picker .item-current{flex-direction:row;align-items:center;justify-content:center;gap:3px;font-size:9px;line-height:1}
+      .seed-block .seed-priority-cell .slot-fert-picker .item-current img,.seed-block .seed-priority-cell .slot-fert-picker .item-current .item-no-icon{width:14px;height:14px;font-size:10px}
+      .seed-block .seed-priority-cell .slot-fert-picker .item-current>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
       .seed-priority-cell{min-width:0}.seed-priority-cell>label{text-align:center;margin:0 0 3px}
       .seed-priority-cell .item-picker{position:static;margin:0}
       .seed-priority-cell .item-picker>summary{display:flex;justify-content:center;align-items:center;box-sizing:border-box;height:59px;padding:5px 3px;list-style:none;border-radius:6px;background:#102019}
@@ -1356,12 +1361,14 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const fermRecipe = id.startsWith("ferm-recipe-");
     const craftingRecipe = id.startsWith("crafting-recipe-");
     const flowerPicker = id === "flower-seed" || id === "flower-crossbreed";
-    const fertilizerPicker = id === "crop-fertilizer" || id === "fruit-fertilizer";
-    const priorityGroup = select.closest(".seed-priority-row");
+    const slotFert = /^(crop|fruit)-fert-\d+$/.test(id);
+    const fertilizerPicker = id === "crop-fertilizer" || id === "fruit-fertilizer" || slotFert;
+    const priorityGroup = slotFert ? null : select.closest(".seed-priority-row");
     select.hidden = true;
     const picker = document.createElement("details");
     picker.className = "item-picker";
     if (fertilizerPicker) picker.classList.add("fertilizer-picker");
+    if (slotFert) picker.classList.add("slot-fert-picker");
     picker.id = `${id}-picker`;
     const summary = document.createElement("summary");
     summary.setAttribute("aria-label", title);
@@ -1373,7 +1380,9 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     list.setAttribute("role", "group");
     list.setAttribute("aria-label", title);
     picker.append(summary, list);
-    if (flowerTarget || saltFish || fermRecipe || craftingRecipe || select.dataset.food) {
+    if (slotFert) {
+      select.after(picker);
+    } else if (flowerTarget || saltFish || fermRecipe || craftingRecipe || select.dataset.food) {
       const cell = document.createElement("div");
       cell.style.minWidth = "0";
       select.before(cell); cell.append(select, picker);
@@ -1503,7 +1512,17 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       if (select.disabled) picker.open = false;
       const selected = select.selectedOptions[0];
       current.replaceChildren(...content(select.value, selected?.textContent || title));
-      if ((flowerPicker || fertilizerPicker) && select.value && select.value !== "none") current.append(seedCountBadge(select.value));
+      if (slotFert) {
+        const textNode = current.lastChild;
+        if (textNode && textNode.nodeType === 3) {
+          const sp = document.createElement("span");
+          sp.textContent = select.value === "none" ? "Phân" : textNode.textContent;
+          textNode.replaceWith(sp);
+        }
+        summary.title = select.value === "none" ? title : select.value;
+      } else if ((flowerPicker || fertilizerPicker) && select.value && select.value !== "none") {
+        current.append(seedCountBadge(select.value));
+      }
       if (priorityGroup) {
         const name = document.createElement("span");
         name.className = "seed-short-name";
@@ -1523,9 +1542,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         (!used.has(option.value) && (!allowed || allowed.includes(option.value)))).map(option => {
         const button = document.createElement("button");
         button.type = "button";
-        button.title = option.textContent;
+        const optLabel = slotFert ? (option.value === "none" ? "Không bón" : option.value) : option.textContent;
+        button.title = optLabel;
         button.setAttribute("aria-pressed", String(option.value === select.value));
-        button.append(...content(option.value, option.textContent));
+        button.append(...content(option.value, optLabel));
         if ((priorityGroup || flowerPicker || fertilizerPicker) && option.value && option.value !== "none") button.append(seedCountBadge(option.value));
         button.addEventListener("click", () => {
           select.value = option.value;
@@ -1549,6 +1569,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     } else {
       select.addEventListener("change", render);
       picker.addEventListener("toggle", () => {
+        if (slotFert && picker.open) {
+          const row = select.closest(".seed-priority-row");
+          if (row) for (const other of row.querySelectorAll("details")) if (other !== picker) other.open = false;
+        }
         if (flowerTarget && picker.open) for (const other of ui.querySelectorAll(".flower-target-picker"))
           if (other !== picker) other.open = false;
         if (flowerPicker && picker.open) {
@@ -1567,6 +1591,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     for (let rank = 1; rank <= 4; rank++) {
       createItemPicker(rank === 2 ? `${kind}-backup-seed` : `${kind}-priority-${rank}`,
         `Hạt ${kind} ưu tiên ${rank}`);
+      createItemPicker(`${kind}-fert-${rank}`, `Phân bón ${kind} Ô ${rank}`);
     }
   }
   createItemPicker("crop-fertilizer", "Phân bón Crop");
@@ -1715,7 +1740,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         sel.value = [...sel.options].some(o => o.value === preset.seeds[rank - 1]) ? preset.seeds[rank - 1] : "none";
         priorityRenderers.get(sel)?.();
       }
-      if (fert) fert.value = [...fert.options].some(o => o.value === preset.ferts[rank - 1]) ? preset.ferts[rank - 1] : "none";
+      if (fert) {
+        fert.value = [...fert.options].some(o => o.value === preset.ferts[rank - 1]) ? preset.ferts[rank - 1] : "none";
+        priorityRenderers.get(fert)?.();
+      }
     }
     const bar = ui.getElementById(`${kind}-season-bar`);
     if (bar) {
