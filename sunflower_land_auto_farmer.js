@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.28
+// @version      1.5.29
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -22,6 +22,50 @@
   const RUN_STATE_KEY = "sfl-auto-farmer-running";
   function rememberRunning(value) {
     try { localStorage.setItem(RUN_STATE_KEY, value ? "1" : "0"); } catch {}
+  }
+  function formatLogTime(ts) {
+    const d = new Date(ts);
+    const pad = n => String(n).padStart(2, "0");
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  }
+  function pushStatusLog(entries, text, now = Date.now(), max = 15) {
+    const clean = String(text || "").trim();
+    if (!clean || entries[0]?.text === clean) return false;
+    entries.unshift({ time: formatLogTime(now), text: clean });
+    if (entries.length > max) entries.length = max;
+    return true;
+  }
+  const SETTINGS_BACKUP_KEYS = [
+    "controls", "kindOrder", "stoneExpanded", "priorityExpanded", "groups",
+    "groupOpen", "uiTab", "minimized", "panelWide", "powerSkills",
+    "deliveryDisabledNpcs", "seasonalPresets",
+  ];
+  function parseSettingsBackup(raw) {
+    let data;
+    try { data = JSON.parse(String(raw || "").trim()); }
+    catch { throw new Error("JSON không hợp lệ — hãy kiểm tra lại chuỗi sao lưu."); }
+    if (!data || typeof data !== "object" || Array.isArray(data))
+      throw new Error("Dữ liệu cấu hình phải là đối tượng JSON.");
+    const isPlainObj = v => Boolean(v && typeof v === "object" && !Array.isArray(v));
+    if (data.controls !== undefined && !isPlainObj(data.controls))
+      throw new Error("Trường controls không đúng định dạng.");
+    if (data.kindOrder !== undefined && (!Array.isArray(data.kindOrder) || !data.kindOrder.every(x => typeof x === "string")))
+      throw new Error("Trường kindOrder không đúng định dạng.");
+    if (data.deliveryDisabledNpcs !== undefined && (!Array.isArray(data.deliveryDisabledNpcs) || !data.deliveryDisabledNpcs.every(x => typeof x === "string")))
+      throw new Error("Trường deliveryDisabledNpcs không đúng định dạng.");
+    if (data.seasonalPresets !== undefined && !isPlainObj(data.seasonalPresets))
+      throw new Error("Trường seasonalPresets không đúng định dạng.");
+    if (data.powerSkills !== undefined && !isPlainObj(data.powerSkills))
+      throw new Error("Trường powerSkills không đúng định dạng.");
+    const cleaned = {};
+    for (const key of SETTINGS_BACKUP_KEYS) {
+      if (Object.prototype.hasOwnProperty.call(data, key) && data[key] !== undefined)
+        cleaned[key] = data[key];
+    }
+    const coreKeys = ["controls", "kindOrder", "seasonalPresets", "powerSkills", "deliveryDisabledNpcs"];
+    if (!coreKeys.some(k => Object.prototype.hasOwnProperty.call(cleaned, k)))
+      throw new Error("Không tìm thấy dữ liệu cài đặt Auto Farmer hợp lệ trong JSON.");
+    return cleaned;
   }
   const SUPPORTED_POWER_SKILLS = Object.freeze(["Instant Growth", "Tree Blitz"]);
   const COOKING_BUILDINGS = { firepit: "Fire Pit", kitchen: "Kitchen", bakery: "Bakery", deli: "Deli", smoothie: "Smoothie Shack", fishmarket: "Fish Market" };
@@ -286,28 +330,39 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   const ui = host.attachShadow({ mode: "open" });
   ui.innerHTML = `
     <style>
-      :host{all:initial;--bg:#101b1b;--card:#172625;--line:#30413d;--muted:#a4b7af;--accent:#b4e181;--text:#eef5e9;color-scheme:dark}
+      :host{all:initial;--bg:#101b1b;--card:#172625;--line:#344a44;--muted:#a4b7af;--accent:#b4e181;--text:#eef5e9;color-scheme:dark}
       *{box-sizing:border-box} [hidden]{display:none!important}
       section{font:12px/1.5 "Segoe UI",system-ui,sans-serif;color:var(--text);background:var(--bg);border:1px solid #526457;border-radius:16px;width:320px;max-width:calc(100vw - 24px);padding:12px;box-shadow:0 18px 48px #0006;display:flex;flex-direction:column;overflow:hidden;max-height:calc(100vh - var(--panel-top,80px) - 12px)}
-      #drag-handle{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;padding:0 0 12px;cursor:grab;touch-action:none;user-select:none}
-      #drag-handle.dragging{cursor:grabbing}.brand{display:flex;align-items:center;gap:9px}.brand-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:#293d26;font-size:22px}.brand-title{font-size:14px;font-weight:700;letter-spacing:.2px}.brand-caption{display:block;font-size:10px;color:var(--muted);letter-spacing:1.1px;text-transform:uppercase}
+      :host([data-wide]) section{width:400px}
+      #drag-handle{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;padding:0 0 8px;cursor:grab;touch-action:none;user-select:none}
+      #drag-handle.dragging{cursor:grabbing}.brand{display:flex;align-items:center;gap:9px}.brand-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:#293d26;font-size:22px}.brand-row{display:flex;align-items:center;gap:5px}.brand-title{font-size:14px;font-weight:700;letter-spacing:.2px}.brand-ver{font-size:9px;font-weight:700;padding:1px 5px;border-radius:5px;background:#1d3326;border:1px solid #3c5c43;color:#a8d982;letter-spacing:.3px}.brand-caption{display:block;font-size:10px;color:var(--muted);letter-spacing:1.1px;text-transform:uppercase}
       #run-state{display:block;font-size:10px;font-weight:500;margin-top:2px}#run-state::before{content:'●';margin-right:5px;font-size:8px}
       button,input,select{font:inherit}button{cursor:pointer;border:1px solid var(--line);background:#22332e;color:var(--text);border-radius:8px;padding:7px 10px;margin:0;min-height:30px}button:hover{background:#30493c;border-color:#7c9c6e}button:disabled{opacity:.4;cursor:default}
-      #minimize-btn{flex:none;width:28px;height:28px;min-height:28px;padding:0;font-size:18px;background:transparent}
+      .header-actions{display:flex;align-items:center;gap:4px;flex:none}#width-btn,#minimize-btn{flex:none;width:26px;height:26px;min-height:26px;padding:0;background:transparent;color:var(--muted)}#width-btn{font-size:13px}#minimize-btn{font-size:18px;color:var(--text)}
       #panel-controls{flex-shrink:0;padding-bottom:6px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}.actions button{font-weight:700;min-height:32px}#start{background:var(--accent);border-color:var(--accent);color:#182813}#stop{color:#ffc4b7;background:#352726;border-color:#66433b}
       .panel-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#0b1515;padding:3px;border-radius:9px;margin-top:7px;gap:3px}.panel-nav button{position:relative;min-width:0;font-size:10.5px;padding:5px 2px;border:0;background:transparent;color:var(--muted);min-height:28px}.panel-nav button[aria-pressed=true]{background:#2b3f32;color:#daf4bc;box-shadow:0 1px 3px #0004}.panel-nav button.has-active::after{content:"";position:absolute;top:3px;right:4px;width:5px;height:5px;border-radius:50%;background:#4ade80;box-shadow:0 0 4px #4ade8099}
       #panel-content{min-height:0;flex:1 1 auto;overflow:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#4c6252 transparent;overscroll-behavior:contain;padding-right:3px}.toolbar{padding:0}
-      .panel-card{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:0 0 5px;padding:0 9px}.panel-card>summary{display:flex;align-items:center;gap:7px;min-height:34px;list-style:none;font-weight:650;color:#dce9db;cursor:pointer;user-select:none}.panel-card>summary::-webkit-details-marker{display:none}.panel-card>summary::after{content:'›';margin-left:auto;color:#8ba08b;font-size:18px;line-height:1}.panel-card[open]>summary{color:var(--accent);border-bottom:1px solid var(--line);margin-bottom:7px}.panel-card[open]>summary::after{transform:rotate(90deg)}.panel-card[open]{padding-bottom:8px}
+      .panel-card{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:0 0 5px;padding:0 9px;transition:border-color .15s}.panel-card.card-on{border-color:#3d6346}.panel-card>summary{display:flex;align-items:center;gap:6px;min-height:33px;list-style:none;font-weight:650;color:#dce9db;cursor:pointer;user-select:none}.panel-card>summary::-webkit-details-marker{display:none}.panel-card>summary::after{content:'›';margin-left:4px;color:#8ba08b;font-size:17px;line-height:1;flex:none}.panel-card>summary:not(:has(.card-pill))::after{margin-left:auto}.panel-card[open]>summary{color:var(--accent);border-bottom:1px solid var(--line);margin-bottom:7px}.panel-card[open]>summary::after{transform:rotate(90deg)}.panel-card[open]{padding-bottom:8px}
+      .card-pill{margin-left:auto;flex:none;min-height:19px;height:19px;padding:0 7px;border-radius:999px;font-size:9px;font-weight:700;letter-spacing:.4px;border:1px solid #593333;background:#2b1919;color:#f8b4b4;line-height:1}.card-pill:hover{border-color:#ef4444;background:#3d2020}.card-pill.on{border-color:#348249;background:#163822;color:#86efac}.card-pill.on:hover{border-color:#4ade80;background:#1d4a2d}
       label{display:block;color:#d0ded2;margin:7px 0;font-size:11px}label:has(>input[type=checkbox]){display:flex;align-items:center;gap:8px;cursor:pointer;line-height:1.45;min-height:25px}
       input[type=checkbox]{flex:none;appearance:none;width:16px;height:16px;border:1px solid #6d8174;border-radius:5px;background:#0c1916;margin:0;display:grid;place-items:center;cursor:pointer}input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}input[type=checkbox]:checked::after{content:'✓';color:#18301a;font-size:12px;font-weight:900}
       select,input[type=number],input[type=text]{width:100%;min-height:32px;border:1px solid #40554a;border-radius:7px;background:#0f1d1a;color:var(--text);padding:6px 8px;margin-top:4px;outline:none}input:hover,select:hover{border-color:#718d72}
       :focus-visible{outline:2px solid var(--accent);outline-offset:2px}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.fields label{min-width:0}.fields input{width:100%}small{display:block;color:var(--muted);font-size:10px;line-height:1.55;margin:5px 0}p{margin:7px 0 0;overflow-wrap:anywhere}
-      #status{flex-shrink:0;border:1px solid #3c5142;border-left:3px solid var(--accent);background:#15251d;border-radius:8px;margin:5px 0 0;padding:6px 8px;font-size:10.5px;line-height:1.4;max-height:58px;overflow:auto;scrollbar-width:thin}#status::before{content:'HOẠT ĐỘNG';display:block;letter-spacing:1px;font-size:8.5px;font-weight:700;color:#a9ca8f;margin-bottom:2px}
-      :host([data-collapsed]) #panel-controls,:host([data-collapsed]) #status{display:none}:host([data-collapsed]) #drag-handle{padding-bottom:0}
+      #status-wrap{flex-shrink:0;border:1px solid #3c5142;border-left:3px solid var(--accent);background:#15251d;border-radius:8px;margin:5px 0 0;padding:5px 8px}
+      #status-head{display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:pointer;user-select:none}.status-label{letter-spacing:1px;font-size:8.5px;font-weight:700;color:#a9ca8f}#status-log-meta{font-size:9px;color:var(--muted)}
+      #status{margin:2px 0 0;padding:0;border:0;background:transparent;font-size:10.5px;line-height:1.35;max-height:36px;overflow:auto;scrollbar-width:thin;cursor:pointer}
+      #status-log-panel{margin-top:6px;padding-top:5px;border-top:1px solid #2b4034}
+      .status-log-tools{display:flex;align-items:center;gap:4px;margin-bottom:4px;font-size:9px;color:var(--muted)}.status-log-tools span{margin-right:auto}.status-log-tools button{min-height:20px;padding:1px 6px;font-size:9px}
+      #status-log-list{max-height:130px;overflow-y:auto;scrollbar-width:thin;display:flex;flex-direction:column;gap:2px;font-size:9.5px;line-height:1.35}
+      .status-log-row{display:flex;gap:5px;color:#cfe0d0}.status-log-time{color:#8fb28b;font-variant-numeric:tabular-nums;flex:none}
+      :host([data-collapsed]) #panel-controls,:host([data-collapsed]) #status-wrap{display:none}:host([data-collapsed]) #drag-handle{padding-bottom:0}
+      .cfg-btn-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:5px 0}.cfg-btn-grid button{min-height:28px;padding:4px 6px;font-size:10.5px}
+      #cfg-json-box{width:100%;min-height:72px;resize:vertical;border:1px solid #40554a;border-radius:7px;background:#0f1d1a;color:var(--text);padding:6px 8px;margin-top:5px;font:10px/1.35 ui-monospace,Consolas,monospace;outline:none}
+      #cfg-reset{width:100%;margin-top:6px;min-height:28px;font-size:10.5px;color:#fca5a5;background:#2a1919;border-color:#5a3333}#cfg-reset.confirming{background:#7f1d1d;border-color:#ef4444;color:#fff;font-weight:700}
       .toggles label{padding:6px 8px!important;border:1px solid var(--line);border-radius:7px;background:#10201b}.toggles label:has(input:checked){border-color:#64835a;background:#253b28}.toggles button{min-height:28px;border-radius:6px}
       #power-skills-list{display:grid;grid-template-columns:1fr 1fr;gap:6px}#power-skills-list label{padding:5px;border:1px solid var(--line);border-radius:7px}.item-picker{border:1px solid #40554a;background:#0f1d1a;border-radius:8px;margin:5px 0}.item-picker>summary{padding:7px 9px;font-size:11px;cursor:pointer;list-style:none}.item-current{display:inline-flex;gap:8px;align-items:center;vertical-align:middle}.item-options{display:flex;flex-direction:column;gap:4px;padding:5px;max-height:min(220px,32vh);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}.item-options button{display:flex;gap:8px;align-items:center;text-align:left;font-size:11px;background:#13241c}.item-options button[aria-pressed=true]{border-color:var(--accent);background:#2d4528;color:#e8ffd4}.item-picker img,.item-no-icon{width:24px;height:24px;object-fit:contain;image-rendering:pixelated;flex:none}.item-no-icon{display:inline-grid;place-items:center;color:var(--muted)}
       #apply-map-view{width:100%;margin-top:5px}#crop-seed-status,#fruit-seed-status{font-size:10px;color:#b5caa5}
-      @media(max-height:800px){section{padding:10px;width:308px;border-radius:13px}.panel-card>summary{min-height:35px}.brand-icon{width:30px;height:30px}#drag-handle{padding-bottom:8px}#status{max-height:62px}.panel-nav{margin-top:7px}}
+      @media(max-height:800px){section{padding:10px;width:308px;border-radius:13px}:host([data-wide]) section{width:388px}.panel-card>summary{min-height:33px}.brand-icon{width:30px;height:30px}#drag-handle{padding-bottom:6px}#status{max-height:36px}.panel-nav{margin-top:6px}}
       .hen-schedule{border:1px solid #4a6045;background:#233523;border-radius:9px;padding:9px 10px;margin-bottom:10px}.hen-eyebrow{font-size:9px;letter-spacing:1px;font-weight:700;color:var(--accent)}.hen-schedule #hen-timing-status{color:#e0ead4;font-size:11px;margin:4px 0 0}
       .hen-block{background:#101e1a;border:1px solid #2e4337;border-radius:9px;padding:9px;margin-top:8px}#hen-settings .hen-option{display:flex;gap:8px;align-items:center;margin:0;min-height:34px}.hen-option-icon{display:grid;place-items:center;width:29px;height:29px;flex:none;background:#23362a;border-radius:8px;font-size:18px;color:var(--accent)}.hen-option-copy{flex:1;min-width:0}.hen-option-copy b{font-size:12px;font-weight:600}.hen-option-copy small{font-size:10px;margin:2px 0 0;color:#9caf9e}
       #hen-settings .hen-option>input{appearance:none;width:30px;height:18px;border-radius:12px;background:#2d3d35;position:relative;border:1px solid #52675a;display:block}#hen-settings .hen-option>input::after{content:'';position:absolute;width:12px;height:12px;left:2px;top:2px;border-radius:50%;background:#aec0b1}#hen-settings .hen-option>input:checked{background:var(--accent);border-color:var(--accent)}#hen-settings .hen-option>input:checked::after{left:14px;background:#21351d}
@@ -441,6 +496,9 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       .seed-block .seed-priority-cell .slot-fert-picker .item-current{flex-direction:row;align-items:center;justify-content:center;gap:3px;font-size:9px;line-height:1}
       .seed-block .seed-priority-cell .slot-fert-picker .item-current img,.seed-block .seed-priority-cell .slot-fert-picker .item-current .item-no-icon{width:14px;height:14px;font-size:10px}
       .seed-block .seed-priority-cell .slot-fert-picker .item-current>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+      .seed-block .seed-priority-cell .slot-fert-picker .item-options{grid-template-columns:1fr;gap:3px;padding:5px}
+      .seed-block .seed-priority-cell .slot-fert-picker .item-options button{flex-direction:row;justify-content:flex-start;text-align:left;min-height:30px;padding:4px 8px;gap:7px;font-size:10.5px}
+      .seed-block .seed-priority-cell .slot-fert-picker .item-options button img{width:18px;height:18px}
       .seed-priority-cell{min-width:0}.seed-priority-cell>label{text-align:center;margin:0 0 3px}
       .seed-priority-cell .item-picker{position:static;margin:0}
       .seed-priority-cell .item-picker>summary{display:flex;justify-content:center;align-items:center;box-sizing:border-box;height:59px;padding:5px 3px;list-style:none;border-radius:6px;background:#102019}
@@ -456,7 +514,9 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       .item-options .seed-count,.fertilizer-picker .item-current .seed-count{margin-left:auto}.fertilizer-picker .item-current{width:100%}
       .seed-block .seed-priority-cell .item-picker>summary{height:80px}
       .seed-priority-cell .item-options{position:absolute;left:0;right:0;top:100%;z-index:20;background:#102019;max-height:200px;overflow-y:auto;border:1px solid #64748b;padding:6px}
-      #flower-plan,[id$="-plan-grid"]{position:relative}
+      #flower-plan,#ferm-plan,#fish-salt-plan,[id$="-plan-grid"]{position:relative}
+      #flower-plan input[type=number],#ferm-plan input[type=number],#fish-salt-plan input[type=number],[id$="-plan-grid"] input[type=number]{text-align:center;padding:4px 2px;min-height:28px;font-size:11px;margin-top:0;font-variant-numeric:tabular-nums;-moz-appearance:textfield}
+      #flower-plan input[type=number]::-webkit-outer-spin-button,#flower-plan input[type=number]::-webkit-inner-spin-button,#ferm-plan input[type=number]::-webkit-outer-spin-button,#ferm-plan input[type=number]::-webkit-inner-spin-button,#fish-salt-plan input[type=number]::-webkit-outer-spin-button,#fish-salt-plan input[type=number]::-webkit-inner-spin-button,[id$="-plan-grid"] input[type=number]::-webkit-outer-spin-button,[id$="-plan-grid"] input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
       .flower-target-picker,[id$="-plan-grid"] .item-picker{margin:0}
       .flower-target-picker>summary,[id$="-plan-grid"] .item-picker>summary{padding:4px 3px;height:62px;box-sizing:border-box}
       [id$="-plan-grid"] .item-picker>summary{font-size:9px;line-height:1.15;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden}
@@ -489,8 +549,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     </style>
     <section>
       <div id="drag-handle" title="Giữ và kéo để di chuyển bảng">
-        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><div><span class="brand-title">Auto Farmer</span><span class="brand-caption">Sunflower Land</span></div></div><span id="run-state">Đang tắt</span>
-        <button id="minimize-btn" title="Thu nhỏ / Mở rộng" aria-label="Thu nhỏ bảng" aria-expanded="true">−</button>
+        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><div><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.29"}</span></span><span class="brand-caption">Sunflower Land</span></div></div><span id="run-state">Đang tắt</span>
+        <div class="header-actions"><button id="width-btn" type="button" title="Đổi cỡ bảng: Gọn (320px) ↔ Rộng (400px)" aria-label="Mở rộng chiều ngang bảng">↔</button><button id="minimize-btn" type="button" title="Thu nhỏ / Mở rộng" aria-label="Thu nhỏ bảng" aria-expanded="true">−</button></div>
       </div>
       <div id="panel-controls">
         <div class="actions"><button id="start">▶ Bật</button><button id="stop">■ Tắt</button></div>
@@ -565,7 +625,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           <label class="field-card">Cách trồng:<select id="flower-mode"><option value="best">Best recipe · SFL World</option><option value="manual">Thông thường · Chọn hạt và nguyên liệu</option></select></label>
           <div id="flower-plan" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0">
             ${[1,2,3,4].map(rank => `<select id="flower-target-${rank}" aria-label="Hoa mục tiêu ${rank}" style="width:100%;min-width:0;font-size:10px"><option value="none">Hoa ${rank}</option>${Object.keys(FLOWER_RECIPES).map(name => `<option value="${name}">${name}</option>`).join("")}</select>`).join("")}
-            ${[1,2,3,4].map(rank => `<input id="flower-quantity-${rank}" aria-label="Số lượng hoa ${rank}" type="number" min="0" max="9999" step="1" placeholder="Số lượng" style="width:100%;min-width:0;box-sizing:border-box">`).join("")}
+            ${[1,2,3,4].map(rank => `<input id="flower-quantity-${rank}" aria-label="Số lượng hoa ${rank}" type="number" min="0" max="9999" step="1" placeholder="SL ${rank}" style="width:100%;min-width:0;box-sizing:border-box">`).join("")}
           </div>
           <small>Trồng theo thứ tự 1 → 4. Để trống hoặc 0: bỏ qua. Số lượng giảm sau mỗi lần trồng bước cuối được xác nhận; không tính hoa trung gian.</small>
           <small id="flower-recipe-status">Chọn hoa mục tiêu để tự đi theo công thức. Công thức không bảo đảm kết quả lai.</small>
@@ -714,7 +774,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           <div class="salt-plan-heading"><b>Cá ưu tiên</b><span>Ô 1 → 4</span></div>
           <div id="fish-salt-plan" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0">
             ${[1,2,3,4].map(rank => `<select id="salt-fish-${rank}" aria-label="Cá muối ${rank}" style="width:100%;min-width:0;font-size:10px"><option value="none">Cá ${rank}</option>${SALT_FISH_NAMES.map(name => `<option value="${name}">${name}</option>`).join("")}</select>`).join("")}
-            ${[1,2,3,4].map(rank => `<input id="salt-fish-amount-${rank}" aria-label="Số lượng cá ${rank}" type="number" min="0" max="9999" step="1" placeholder="Số lượng" style="width:100%;min-width:0;box-sizing:border-box">`).join("")}
+            ${[1,2,3,4].map(rank => `<input id="salt-fish-amount-${rank}" aria-label="Số lượng cá ${rank}" type="number" min="0" max="9999" step="1" placeholder="SL ${rank}" style="width:100%;min-width:0;box-sizing:border-box">`).join("")}
           </div>
           <small>Thu mẻ đã xong, ưu tiên lên men & muối cá theo ô 1 → 4; khi không có cá được chọn thì làm Refined Salt. Không thao tác khi mẻ đang chờ.</small>
         </details>
@@ -816,6 +876,24 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           <button id="apply-map-view" type="button">Áp dụng & căn giữa</button>
           <small>50% thu nhỏ nhất · 100% bình thường. Tự lưu mức đã chọn.</small>
         </details>
+        <details id="backup-settings" class="section-group panel-card" data-tab="settings"><summary>💾 Sao lưu &amp; Khôi phục cấu hình</summary>
+          <div class="cfg-btn-grid">
+            <button id="cfg-copy" type="button">📋 Copy JSON</button>
+            <button id="cfg-paste-toggle" type="button">📥 Dán JSON</button>
+            <button id="cfg-download" type="button">💾 Tải file .json</button>
+            <button id="cfg-upload-btn" type="button">📂 Chọn file .json</button>
+          </div>
+          <input id="cfg-import-file" type="file" accept=".json,application/json" data-ui-only="true" hidden>
+          <div id="cfg-paste-wrap" hidden>
+            <textarea id="cfg-json-box" data-ui-only="true" placeholder="Dán chuỗi JSON cấu hình vào đây rồi bấm Áp dụng..."></textarea>
+            <div class="cfg-btn-grid">
+              <button id="cfg-paste-apply" type="button">✓ Áp dụng JSON</button>
+              <button id="cfg-paste-cancel" type="button">Hủy</button>
+            </div>
+          </div>
+          <button id="cfg-reset" type="button">↺ Reset cấu hình mặc định</button>
+          <small id="cfg-backup-status">Xuất JSON để sao lưu hoặc đồng bộ sang trình duyệt/máy khác. Sau khi nhập hoặc reset, trang sẽ tự tải lại.</small>
+        </details>
         <details id="general-settings" class="section-group panel-card" data-tab="settings"><summary>⚙️ Tự động hóa & hướng dẫn</summary>
           <label><input id="auto-recover" type="checkbox" checked> 🛡️ Tự phục hồi &amp; chống treo 24/7 (cooldown 60s + tự reload an toàn)</label>
           <label><input id="auto-continue-disaster" type="checkbox" checked> Tiếp tục sự kiện / chuyển mùa</label>
@@ -827,7 +905,21 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           <small>Ctrl+Alt+F để khôi phục UI nếu bị ẩn hoặc lệch màn hình.</small>
         </details>
       </div>
-      <p id="status" role="status">Đang tắt.</p>
+      <div id="status-wrap">
+        <div id="status-head" role="button" tabindex="0" aria-expanded="false" title="Bấm để mở/thu gọn lịch sử 15 dòng gần nhất">
+          <span class="status-label">HOẠT ĐỘNG</span>
+          <span id="status-log-meta">Lịch sử ▾</span>
+        </div>
+        <p id="status" role="status">Đang tắt.</p>
+        <div id="status-log-panel" hidden>
+          <div class="status-log-tools">
+            <span id="status-log-count">0 dòng</span>
+            <button id="status-log-copy" type="button">📋 Copy</button>
+            <button id="status-log-clear" type="button">Xóa</button>
+          </div>
+          <div id="status-log-list"></div>
+        </div>
+      </div>
     </section>`;
   document.body.append(host);
   function mountPanel() {
@@ -1046,7 +1138,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     seedStatus.textContent = "Đang đọc số hạt trong kho…";
     group.after(seedStatus);
   }
-  const settingsControls = [...ui.querySelectorAll("input,textarea,select:not([data-ui-only])")];
+  const settingsControls = [...ui.querySelectorAll("input:not([data-ui-only]),textarea:not([data-ui-only]),select:not([data-ui-only])")];
   const powerSkillSelections = Object.fromEntries(SUPPORTED_POWER_SKILLS.map(name =>
     [name, savedSettings.powerSkills?.[name] !== false]));
   const DELIVERY_TICKET_NPCS = ["pumpkin' pete", "bert", "finley", "raven", "miranda", "finn", "pharaoh", "cornwell", "timmy", "tywin", "jester"];
@@ -1163,17 +1255,20 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     savedSettings = { ...savedSettings, controls, kindOrder: [...kinds], stoneExpanded: stoneSection.open, priorityExpanded: prioritySection.open, groups: settingsGroups.map(group => group.open),
       groupOpen: Object.fromEntries([...ui.querySelectorAll("details.panel-card[id]")].map(group => [group.id, group.open])),
       uiTab: ui.querySelector(".panel-nav button[aria-pressed=true]")?.dataset.tab || savedSettings.uiTab || "farm",
-      minimized: isMinimized, powerSkills: { ...powerSkillSelections },
+      minimized: isMinimized, panelWide: isWide, powerSkills: { ...powerSkillSelections },
       deliveryDisabledNpcs: [...deliveryDisabledNpcs],
       seasonalPresets: JSON.parse(JSON.stringify(seasonalPresets)) };
     try { localStorage.setItem(settingsKey, JSON.stringify(savedSettings)); }
     catch { console.warn("[AutoBot] Không lưu được thiết lập: bộ nhớ trình duyệt không khả dụng."); }
     if (typeof syncPanelTabDots === "function") syncPanelTabDots();
+    if (typeof syncCardBadges === "function") syncCardBadges();
   }
 
   const minimizeBtn = uiEl("minimize-btn");
+  const widthBtn = uiEl("width-btn");
   const panelContent = uiEl("panel-content");
   let isMinimized = savedSettings.minimized === true;
+  let isWide = savedSettings.panelWide === true;
   function renderMinimized() {
     panelContent.style.display = isMinimized ? "none" : "block";
     host.toggleAttribute("data-collapsed", isMinimized);
@@ -1181,10 +1276,30 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     minimizeBtn.setAttribute("aria-expanded", String(!isMinimized));
     minimizeBtn.setAttribute("aria-label", isMinimized ? "Mở rộng bảng" : "Thu nhỏ bảng");
   }
+  function renderWide() {
+    host.toggleAttribute("data-wide", isWide);
+    if (widthBtn) {
+      widthBtn.textContent = isWide ? "⇥" : "↔";
+      widthBtn.title = isWide ? "Thu gọn bảng (320px)" : "Mở rộng bảng (400px)";
+      widthBtn.setAttribute("aria-pressed", String(isWide));
+      widthBtn.setAttribute("aria-label", widthBtn.title);
+    }
+  }
   renderMinimized();
+  renderWide();
   minimizeBtn.addEventListener("click", () => {
     isMinimized = !isMinimized;
     renderMinimized();
+    saveSettings();
+  });
+  widthBtn?.addEventListener("click", () => {
+    isWide = !isWide;
+    renderWide();
+    if (typeof movePanel === "function") {
+      const rect = host.getBoundingClientRect();
+      movePanel(rect.left, rect.top);
+      savePanelPosition();
+    }
     saveSettings();
   });
   ui.addEventListener("input", saveSettings);
@@ -1705,6 +1820,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     "compost-turbo": ["⚡", "Turbo Composter", "Thu phân rồi bắt đầu lượt ủ mới"],
     "compost-premium": ["✦", "Premium Composter", "Thu phân rồi bắt đầu lượt ủ mới"],
     "auto-next-seed": ["↦", "Đổi hạt theo ưu tiên", "Bật: ô 1 → 4 · Tắt: chỉ dùng ô 1"],
+    "auto-recover": ["🛡️", "Tự phục hồi 24/7", "Cooldown 60s khi kẹt + tự reload an toàn khi treo >3 phút"],
     "auto-continue-disaster": ["☀", "Tiếp tục sự kiện", "Xử lý thông báo thời tiết và chuyển mùa"],
     "auto-close-dialog": ["×", "Tự đóng hộp thoại", "Bấm bên ngoài hoặc nút đóng"],
     "auto-solve-captcha": ["🧩", "Tự giải CAPTCHA", "Rotate, Drag Crop & Jigsaw khi đang chạy"],
@@ -1813,6 +1929,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     ["stone", "stone-settings", "Bật Đào đá"],
     ["crop", "crop-settings", "Bật Trồng & thu Hoa màu"],
     ["fruit", "fruit-settings", "Bật Trồng & thu Trái cây"],
+    ["flower", "seed-buy-settings", "Bật nhóm Hoa (Thu & Trồng)"],
     ["compost", "composter-settings", "Bật Ủ phân (Composter)"],
   ]) {
     const card = ui.getElementById(cardId);
@@ -1836,6 +1953,57 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     mirror.addEventListener("change", () => { toggle.checked = mirror.checked; });
     label.append(span, toggle);
     card.querySelector("summary").after(label);
+  }
+  const cardBadgeBindings = [];
+  for (const [cardId, inputIds] of [
+    ["crop-settings", ["toggle-crop"]],
+    ["fruit-settings", ["toggle-fruit"]],
+    ["seed-buy-settings", ["toggle-flower"]],
+    ["wood-settings", ["toggle-wood"]],
+    ["stone-settings", ["toggle-stone"]],
+    ["salt-node-settings", ["auto-salt-node"]],
+    ["hen-settings", ["auto-hen"]],
+    ["pet-settings", ["auto-pet"]],
+    ["honey-settings", ["auto-honey"]],
+    ["composter-settings", ["toggle-compost"]],
+    ...Object.keys(COOKING_BUILDINGS).map(kind => [`${kind}-settings`, [`auto-${kind}`]]),
+    ["salt-settings", ["auto-salt"]],
+    ["crafting-settings", ["auto-crafting"]],
+    ["delivery-settings", ["auto-delivery"]],
+    ["social-settings", ["social-help", "social-cheer"]],
+    ["power-settings", ["power"]],
+  ]) {
+    const card = ui.getElementById(cardId);
+    const summary = card?.querySelector(":scope > summary");
+    const inputs = inputIds.map(id => ui.getElementById(id)).filter(Boolean);
+    if (!card || !summary || !inputs.length) continue;
+    const pill = document.createElement("button");
+    pill.type = "button";
+    pill.className = "card-pill";
+    pill.title = "Bấm để bật/tắt nhanh mục này";
+    pill.addEventListener("click", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      const next = !inputs.some(inp => inp.checked);
+      for (const inp of inputs) {
+        if (inp.checked !== next) {
+          inp.checked = next;
+          inp.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      }
+      saveSettings();
+    });
+    summary.append(pill);
+    cardBadgeBindings.push({ card, pill, inputs });
+  }
+  function syncCardBadges() {
+    for (const { card, pill, inputs } of cardBadgeBindings) {
+      const on = inputs.some(inp => inp.checked);
+      pill.classList.toggle("on", on);
+      pill.textContent = on ? "BẬT" : "TẮT";
+      pill.setAttribute("aria-pressed", String(on));
+      card.classList.toggle("card-on", on);
+    }
   }
   const panelNav = ui.querySelector(".panel-nav");
   const panelCards = [...panelContent.querySelectorAll(":scope > details.panel-card")];
@@ -1949,10 +2117,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   function syncPanelTabDots() {
     if (!panelNav) return;
     const activeTabs = {
-      farm: Boolean(enabled.crop || enabled.fruit || uiEl("auto-plant-flower")?.checked || uiEl("auto-harvest-flower")?.checked || uiEl("buy-seed-crop")?.checked || uiEl("buy-seed-fruit")?.checked || uiEl("buy-seed-flower")?.checked),
+      farm: Boolean(enabled.crop || enabled.fruit || (enabled.flower && (uiEl("auto-plant-flower")?.checked || uiEl("auto-harvest-flower")?.checked)) || uiEl("buy-seed-crop")?.checked || uiEl("buy-seed-fruit")?.checked || uiEl("buy-seed-flower")?.checked),
       mining: Boolean(enabled.wood || enabled.stone || uiEl("auto-salt-node")?.checked || uiEl("auto-buy-axe")?.checked || uiEl("auto-buy-pickaxe")?.checked || uiEl("auto-buy-salt-rake")?.checked),
-      care: Boolean(enabled.hen || enabled.pet || enabled.honey || enabled.compost || enabled.salt),
-      cooking: Boolean(enabled.firepit || enabled.kitchen || enabled.bakery || enabled.deli || enabled.smoothie || enabled.fishmarket),
+      care: Boolean(enabled.hen || enabled.pet || enabled.honey || enabled.compost),
+      cooking: Boolean(enabled.firepit || enabled.kitchen || enabled.bakery || enabled.deli || enabled.smoothie || enabled.fishmarket || enabled.salt),
       craft: Boolean(enabled.crafting),
       delivery: Boolean(enabled.delivery),
       social: Boolean(uiEl("social-help")?.checked || uiEl("social-cheer")?.checked),
@@ -1964,6 +2132,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   }
   showPanelTab(panelTabs.some(([tab]) => tab === savedSettings.uiTab) ? savedSettings.uiTab : "farm");
   syncPanelTabDots();
+  syncCardBadges();
   function syncPetFoodSummary() {
     const boxes = [...ui.querySelectorAll("[data-pet-food]")];
     const checkedCount = boxes.filter(b => b.checked).length;
@@ -2002,6 +2171,112 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       for (const box of boxes) box.checked = target;
       syncPetFoodSummary();
       saveSettings();
+    });
+  }
+  function copyTextToClipboard(text) {
+    if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text);
+    return new Promise((resolve, reject) => {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.cssText = "position:fixed;opacity:0;pointer-events:none";
+        document.body.append(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        resolve();
+      } catch (err) { reject(err); }
+    });
+  }
+  {
+    const cfgStatus = uiEl("cfg-backup-status");
+    const pasteWrap = uiEl("cfg-paste-wrap");
+    const jsonBox = uiEl("cfg-json-box");
+    const fileInput = uiEl("cfg-import-file");
+    const resetBtn = uiEl("cfg-reset");
+    const setCfgStatus = (msg, isErr = false) => {
+      if (!cfgStatus) return;
+      cfgStatus.textContent = msg;
+      cfgStatus.style.color = isErr ? "#f8b4b4" : "#b5e09b";
+    };
+    const applyImportedSettings = raw => {
+      try {
+        const parsed = parseSettingsBackup(raw);
+        localStorage.setItem(settingsKey, JSON.stringify(parsed));
+        setCfgStatus("Đã khôi phục cấu hình — đang tải lại trang…");
+        window.setTimeout(() => location.reload(), 400);
+      } catch (err) {
+        setCfgStatus(err?.message || "Không thể nhập cấu hình.", true);
+      }
+    };
+    uiEl("cfg-copy")?.addEventListener("click", () => {
+      saveSettings();
+      copyTextToClipboard(JSON.stringify(savedSettings, null, 2))
+        .then(() => setCfgStatus("Đã copy toàn bộ cấu hình JSON vào bộ nhớ tạm."))
+        .catch(() => setCfgStatus("Trình duyệt chặn copy — hãy dùng nút Tải file .json.", true));
+    });
+    uiEl("cfg-download")?.addEventListener("click", () => {
+      saveSettings();
+      try {
+        const blob = new Blob([JSON.stringify(savedSettings, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        const d = new Date();
+        const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        a.href = url;
+        a.download = `sfl-auto-farmer-config-${stamp}.json`;
+        document.body.append(a);
+        a.click();
+        a.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setCfgStatus("Đã tải xuống file cấu hình .json.");
+      } catch { setCfgStatus("Không tạo được file tải xuống.", true); }
+    });
+    uiEl("cfg-paste-toggle")?.addEventListener("click", () => {
+      if (!pasteWrap) return;
+      pasteWrap.hidden = !pasteWrap.hidden;
+      if (!pasteWrap.hidden && jsonBox) { jsonBox.value = ""; jsonBox.focus(); }
+    });
+    uiEl("cfg-paste-cancel")?.addEventListener("click", () => {
+      if (pasteWrap) pasteWrap.hidden = true;
+    });
+    uiEl("cfg-paste-apply")?.addEventListener("click", () => {
+      applyImportedSettings(jsonBox?.value || "");
+    });
+    uiEl("cfg-upload-btn")?.addEventListener("click", () => {
+      if (fileInput) { fileInput.value = ""; fileInput.click(); }
+    });
+    fileInput?.addEventListener("change", () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      if (typeof file.text === "function") {
+        file.text().then(applyImportedSettings).catch(() => setCfgStatus("Không đọc được file đã chọn.", true));
+      } else {
+        const reader = new FileReader();
+        reader.onload = () => applyImportedSettings(String(reader.result || ""));
+        reader.onerror = () => setCfgStatus("Không đọc được file đã chọn.", true);
+        reader.readAsText(file);
+      }
+    });
+    let resetTimer = null;
+    resetBtn?.addEventListener("click", () => {
+      if (!resetBtn.classList.contains("confirming")) {
+        resetBtn.classList.add("confirming");
+        resetBtn.textContent = "⚠ Bấm lại trong 5s để xác nhận Reset";
+        resetTimer = window.setTimeout(() => {
+          resetBtn.classList.remove("confirming");
+          resetBtn.textContent = "↺ Reset cấu hình mặc định";
+        }, 5000);
+        return;
+      }
+      window.clearTimeout(resetTimer);
+      rememberRunning(false);
+      try {
+        localStorage.removeItem(settingsKey);
+        localStorage.removeItem("sfl-auto-farmer-panel-position");
+      } catch {}
+      setCfgStatus("Đã xóa cấu hình — đang tải lại trang về mặc định…");
+      window.setTimeout(() => location.reload(), 400);
     });
   }
 
@@ -2175,7 +2450,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     }
   }, true);
   dragHandle.addEventListener("pointerdown", event => {
-    if (event.target === minimizeBtn) return;
+    if (event.target.closest("button")) return;
     if (event.button !== 0 || !event.isPrimary) return;
     event.preventDefault();
     event.stopPropagation();
@@ -2207,6 +2482,61 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   });
 
   const status = uiEl("status");
+  const statusHead = uiEl("status-head");
+  const statusLogPanel = uiEl("status-log-panel");
+  const statusLogMeta = uiEl("status-log-meta");
+  const statusLogCount = uiEl("status-log-count");
+  const statusLogList = uiEl("status-log-list");
+  const statusLogEntries = [];
+  function renderStatusLog() {
+    const open = statusLogPanel && !statusLogPanel.hidden;
+    if (statusLogMeta) statusLogMeta.textContent = open ? "Thu gọn ▴" : `Lịch sử (${statusLogEntries.length}) ▾`;
+    if (statusLogCount) statusLogCount.textContent = `${statusLogEntries.length} dòng gần nhất`;
+    if (!statusLogList || !open) return;
+    statusLogList.replaceChildren(...statusLogEntries.map(item => {
+      const row = document.createElement("div");
+      row.className = "status-log-row";
+      const time = document.createElement("span");
+      time.className = "status-log-time";
+      time.textContent = `[${item.time}]`;
+      const msg = document.createElement("span");
+      msg.textContent = item.text;
+      row.append(time, msg);
+      return row;
+    }));
+  }
+  function toggleStatusLog() {
+    if (!statusLogPanel) return;
+    statusLogPanel.hidden = !statusLogPanel.hidden;
+    statusHead?.setAttribute("aria-expanded", String(!statusLogPanel.hidden));
+    renderStatusLog();
+  }
+  pushStatusLog(statusLogEntries, status.textContent);
+  renderStatusLog();
+  if (typeof MutationObserver === "function") {
+    new MutationObserver(() => {
+      if (pushStatusLog(statusLogEntries, status.textContent)) renderStatusLog();
+    }).observe(status, { childList: true, characterData: true, subtree: true });
+  }
+  statusHead?.addEventListener("click", toggleStatusLog);
+  statusHead?.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleStatusLog(); }
+  });
+  status.addEventListener("click", toggleStatusLog);
+  uiEl("status-log-copy")?.addEventListener("click", () => {
+    const btn = uiEl("status-log-copy");
+    const dump = statusLogEntries.map(e => `[${e.time}] ${e.text}`).join("\n");
+    copyTextToClipboard(dump || status.textContent).then(() => {
+      if (!btn) return;
+      btn.textContent = "✓ Đã copy";
+      window.setTimeout(() => { btn.textContent = "📋 Copy"; }, 1200);
+    }).catch(() => {});
+  });
+  uiEl("status-log-clear")?.addEventListener("click", () => {
+    statusLogEntries.length = 0;
+    pushStatusLog(statusLogEntries, status.textContent);
+    renderStatusLog();
+  });
   function miningSpeed(kind = "wood") {
     const prefix = kind === "stone" ? "stone" : "mining";
     const read = (id, fallback, min, max) => {
