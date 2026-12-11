@@ -105,3 +105,17 @@ test("v1.5.32 regressions: stop() cleanup, CAPTCHA timer pause, Delivery econ de
   assert.ok(source.includes('uiEl("delivery-settings")?.hidden'));
   assert.ok(source.includes("Fermentation: quá thời gian xác nhận"));
 });
+
+test("v1.5.33 TDZ guard: seedBadgesDirty, seedInventory and uiInitComplete precede flushVisiblePanelUI/renderMinimized", () => {
+  const initFlagIdx = source.indexOf("  let uiInitComplete = false;");
+  const seedStateIdx = source.indexOf("  let seedInventory = null, seedBadgesDirty = false;");
+  const flushIdx = source.indexOf("  function flushVisiblePanelUI()");
+  const renderMinCallIdx = source.indexOf("  renderMinimized();");
+  const initDoneIdx = source.indexOf("  uiInitComplete = true;");
+  assert.ok(initFlagIdx > 0 && seedStateIdx > initFlagIdx, "uiInitComplete and seedInventory/seedBadgesDirty must be declared early");
+  assert.ok(seedStateIdx < flushIdx && flushIdx < renderMinCallIdx, "seed state must precede flushVisiblePanelUI and renderMinimized()");
+  assert.ok(initDoneIdx > renderMinCallIdx, "uiInitComplete = true must happen after UI init");
+  assert.ok(source.includes("if (!uiInitComplete || document.hidden || isMinimized) return;"));
+  assert.equal((source.match(/\blet\s+seedInventory\b/g) || []).length, 1);
+  assert.equal((source.match(/\blet\s+seedBadgesDirty\b/g) || []).length, 0);
+});
