@@ -65,4 +65,5 @@ test("UI structural regressions: salt tab dot, popover anchors, data-ui-only fil
   assert.ok(source.includes('ui.querySelectorAll("input:not([data-ui-only]),textarea:not([data-ui-only]),select:not([data-ui-only])")'));
   assert.ok(source.includes('"auto-recover": ["🛡️"'));
   assert.ok(source.includes('["flower", "seed-buy-settings",'));
+  assert.ok(source.includes(':host([data-wide]) .delivery-board-grid{grid-template-columns:repeat(2,minmax(0,1fr))'));
 });
