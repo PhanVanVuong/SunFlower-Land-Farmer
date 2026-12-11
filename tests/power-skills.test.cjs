@@ -24,7 +24,7 @@ function setup({ ready = true, enabled = true } = {}) {
   };
   const deps = {
     ui: { querySelector: () => ({ checked: enabled }) },
-    uiEl: () => ({ checked: enabled }),
+    uiEl: id => ({ checked: id === "auto-recover" ? false : enabled }),
     SUPPORTED_POWER_SKILLS: ["Tree Blitz"],
     powerSkillSelections: { "Tree Blitz": true },
     renderPowerSkills: () => {},

@@ -6,8 +6,8 @@ const path = require("node:path");
 const source = fs.readFileSync(path.join(__dirname, "..", "sunflower_land_auto_farmer.js"), "utf8");
 const helperStart = source.indexOf("  function formatLogTime(");
 const helperEnd = source.indexOf("  const SUPPORTED_POWER_SKILLS =");
-const { formatLogTime, pushStatusLog, parseSettingsBackup, shouldOpenPickerUp } = new Function(
-  `${source.slice(helperStart, helperEnd)}; return { formatLogTime, pushStatusLog, parseSettingsBackup, shouldOpenPickerUp };`,
+const { formatLogTime, pushStatusLog, parseSettingsBackup, shouldOpenPickerUp, pruneExpiredMaps } = new Function(
+  `${source.slice(helperStart, helperEnd)}; return { formatLogTime, pushStatusLog, parseSettingsBackup, shouldOpenPickerUp, pruneExpiredMaps };`,
 )();
 
 test("pushStatusLog deduplicates consecutive identical messages, ignores empty text, and caps at max", () => {
@@ -80,4 +80,28 @@ test("shouldOpenPickerUp flips upward only when below space is tight and above h
   assert.equal(shouldOpenPickerUp(120, 100), false);
   assert.equal(shouldOpenPickerUp(120, 120), false);
   assert.equal(shouldOpenPickerUp(0, 180), true);
+});
+
+test("pruneExpiredMaps clears expired timestamps and stale daily social keys", () => {
+  const m1 = new Map([["a", 1000], ["b", 5000]]);
+  const m2 = new Map([["c", 2000], ["d", 9000]]);
+  const daily = new Set(["farm1:2026-12-10", "farm2:2026-12-11", "farm3:2026-12-09"]);
+  const removed = pruneExpiredMaps([m1, null, m2], 3000, daily, "2026-12-11");
+  assert.equal(removed, 4);
+  assert.deepEqual([...m1.keys()], ["b"]);
+  assert.deepEqual([...m2.keys()], ["d"]);
+  assert.deepEqual([...daily], ["farm2:2026-12-11"]);
+});
+
+test("v1.5.32 regressions: stop() cleanup, CAPTCHA timer pause, Delivery econ dedupe & 24/7 recovery", () => {
+  const stopStart = source.indexOf("  function stop(reason,");
+  const stopEnd = source.indexOf("  function danger(", stopStart);
+  const stopBody = source.slice(stopStart, stopEnd);
+  for (const needle of ["petTask = null;", "petCookRequest = null;", "deliveryCookRequest = null;", "deliverySaltRequest = null;"]) {
+    assert.ok(stopBody.includes(needle), `stop() must clear ${needle}`);
+  }
+  assert.ok(source.includes("saltTask, saltNodeTask, socialTask, craftingTask"), "pauseTaskTimers must include saltNodeTask & socialTask");
+  assert.ok(source.includes("function deliveryBlockedReason(order, game, cfg, now = Date.now(), precomputedEcon = null)"));
+  assert.ok(source.includes('uiEl("delivery-settings")?.hidden'));
+  assert.ok(source.includes("Fermentation: quá thời gian xác nhận"));
 });
