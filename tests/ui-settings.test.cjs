@@ -6,8 +6,8 @@ const path = require("node:path");
 const source = fs.readFileSync(path.join(__dirname, "..", "sunflower_land_auto_farmer.js"), "utf8");
 const helperStart = source.indexOf("  function formatLogTime(");
 const helperEnd = source.indexOf("  const SUPPORTED_POWER_SKILLS =");
-const { formatLogTime, pushStatusLog, parseSettingsBackup } = new Function(
-  `${source.slice(helperStart, helperEnd)}; return { formatLogTime, pushStatusLog, parseSettingsBackup };`,
+const { formatLogTime, pushStatusLog, parseSettingsBackup, shouldOpenPickerUp } = new Function(
+  `${source.slice(helperStart, helperEnd)}; return { formatLogTime, pushStatusLog, parseSettingsBackup, shouldOpenPickerUp };`,
 )();
 
 test("pushStatusLog deduplicates consecutive identical messages, ignores empty text, and caps at max", () => {
@@ -66,4 +66,18 @@ test("UI structural regressions: salt tab dot, popover anchors, data-ui-only fil
   assert.ok(source.includes('"auto-recover": ["🛡️"'));
   assert.ok(source.includes('["flower", "seed-buy-settings",'));
   assert.ok(source.includes(':host([data-wide]) .delivery-board-grid{grid-template-columns:repeat(2,minmax(0,1fr))'));
+  const seedHeightIdx = source.indexOf('.seed-block .seed-priority-cell .item-picker>summary{height:80px}');
+  const fertHeightIdx = source.indexOf('.seed-block .seed-priority-cell .item-picker.slot-fert-picker>summary{height:28px');
+  assert.ok(seedHeightIdx > 0 && fertHeightIdx > seedHeightIdx, 'slot-fert-picker summary height must come after 80px seed summary rule');
+  assert.ok(source.includes('.item-picker.open-up>.item-options{top:auto!important;bottom:calc(100% + 4px)!important}'));
+  assert.ok(source.includes(':host([data-wide]) #speed-settings .fields{grid-template-columns:repeat(3,minmax(0,1fr))}'));
+  assert.ok(source.includes(':host([data-wide]) #group-priorities{grid-template-columns:repeat(3,minmax(0,1fr))'));
+});
+
+test("shouldOpenPickerUp flips upward only when below space is tight and above has more room", () => {
+  assert.equal(shouldOpenPickerUp(90, 260), true);
+  assert.equal(shouldOpenPickerUp(210, 300), false);
+  assert.equal(shouldOpenPickerUp(120, 100), false);
+  assert.equal(shouldOpenPickerUp(120, 120), false);
+  assert.equal(shouldOpenPickerUp(0, 180), true);
 });

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.30
+// @version      1.5.31
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -66,6 +66,9 @@
     if (!coreKeys.some(k => Object.prototype.hasOwnProperty.call(cleaned, k)))
       throw new Error("Không tìm thấy dữ liệu cài đặt Auto Farmer hợp lệ trong JSON.");
     return cleaned;
+  }
+  function shouldOpenPickerUp(spaceBelow, spaceAbove, minHeight = 200) {
+    return Number(spaceBelow) < minHeight && Number(spaceAbove) > Number(spaceBelow);
   }
   const SUPPORTED_POWER_SKILLS = Object.freeze(["Instant Growth", "Tree Blitz"]);
   const COOKING_BUILDINGS = { firepit: "Fire Pit", kitchen: "Kitchen", bakery: "Bakery", deli: "Deli", smoothie: "Smoothie Shack", fishmarket: "Fish Market" };
@@ -350,7 +353,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       :focus-visible{outline:2px solid var(--accent);outline-offset:2px}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.fields label{min-width:0}.fields input{width:100%}small{display:block;color:var(--muted);font-size:10px;line-height:1.55;margin:5px 0}p{margin:7px 0 0;overflow-wrap:anywhere}
       #status-wrap{flex-shrink:0;border:1px solid #3c5142;border-left:3px solid var(--accent);background:#15251d;border-radius:8px;margin:5px 0 0;padding:5px 8px}
       #status-head{display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:pointer;user-select:none}.status-label{letter-spacing:1px;font-size:8.5px;font-weight:700;color:#a9ca8f}#status-log-meta{font-size:9px;color:var(--muted)}
-      #status{margin:2px 0 0;padding:0;border:0;background:transparent;font-size:10.5px;line-height:1.35;max-height:36px;overflow:auto;scrollbar-width:thin;cursor:pointer}
+      #status{margin:2px 0 0;padding:0;border:0;background:transparent;font-size:10.5px;line-height:1.35;max-height:46px;overflow:auto;scrollbar-width:thin;cursor:pointer}
       #status-log-panel{margin-top:6px;padding-top:5px;border-top:1px solid #2b4034}
       .status-log-tools{display:flex;align-items:center;gap:4px;margin-bottom:4px;font-size:9px;color:var(--muted)}.status-log-tools span{margin-right:auto}.status-log-tools button{min-height:20px;padding:1px 6px;font-size:9px}
       #status-log-list{max-height:130px;overflow-y:auto;scrollbar-width:thin;display:flex;flex-direction:column;gap:2px;font-size:9.5px;line-height:1.35}
@@ -362,7 +365,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       .toggles label{padding:6px 8px!important;border:1px solid var(--line);border-radius:7px;background:#10201b}.toggles label:has(input:checked){border-color:#64835a;background:#253b28}.toggles button{min-height:28px;border-radius:6px}
       #power-skills-list{display:grid;grid-template-columns:1fr 1fr;gap:6px}#power-skills-list label{padding:5px;border:1px solid var(--line);border-radius:7px}.item-picker{border:1px solid #40554a;background:#0f1d1a;border-radius:8px;margin:5px 0}.item-picker>summary{padding:7px 9px;font-size:11px;cursor:pointer;list-style:none}.item-current{display:inline-flex;gap:8px;align-items:center;vertical-align:middle}.item-options{display:flex;flex-direction:column;gap:4px;padding:5px;max-height:min(220px,32vh);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}.item-options button{display:flex;gap:8px;align-items:center;text-align:left;font-size:11px;background:#13241c}.item-options button[aria-pressed=true]{border-color:var(--accent);background:#2d4528;color:#e8ffd4}.item-picker img,.item-no-icon{width:24px;height:24px;object-fit:contain;image-rendering:pixelated;flex:none}.item-no-icon{display:inline-grid;place-items:center;color:var(--muted)}
       #apply-map-view{width:100%;margin-top:5px}#crop-seed-status,#fruit-seed-status{font-size:10px;color:#b5caa5}
-      @media(max-height:800px){section{padding:10px;width:308px;border-radius:13px}:host([data-wide]) section{width:388px}.panel-card>summary{min-height:33px}.brand-icon{width:30px;height:30px}#drag-handle{padding-bottom:6px}#status{max-height:36px}.panel-nav{margin-top:6px}}
+      @media(max-height:800px){section{padding:10px;width:308px;border-radius:13px}:host([data-wide]) section{width:388px}.panel-card>summary{min-height:33px}.brand-icon{width:30px;height:30px}#drag-handle{padding-bottom:6px}#status{max-height:44px}.panel-nav{margin-top:6px}}
       .hen-schedule{border:1px solid #4a6045;background:#233523;border-radius:9px;padding:9px 10px;margin-bottom:10px}.hen-eyebrow{font-size:9px;letter-spacing:1px;font-weight:700;color:var(--accent)}.hen-schedule #hen-timing-status{color:#e0ead4;font-size:11px;margin:4px 0 0}
       .hen-block{background:#101e1a;border:1px solid #2e4337;border-radius:9px;padding:9px;margin-top:8px}#hen-settings .hen-option{display:flex;gap:8px;align-items:center;margin:0;min-height:34px}.hen-option-icon{display:grid;place-items:center;width:29px;height:29px;flex:none;background:#23362a;border-radius:8px;font-size:18px;color:var(--accent)}.hen-option-copy{flex:1;min-width:0}.hen-option-copy b{font-size:12px;font-weight:600}.hen-option-copy small{font-size:10px;margin:2px 0 0;color:#9caf9e}
       #hen-settings .hen-option>input{appearance:none;width:30px;height:18px;border-radius:12px;background:#2d3d35;position:relative;border:1px solid #52675a;display:block}#hen-settings .hen-option>input::after{content:'';position:absolute;width:12px;height:12px;left:2px;top:2px;border-radius:50%;background:#aec0b1}#hen-settings .hen-option>input:checked{background:var(--accent);border-color:var(--accent)}#hen-settings .hen-option>input:checked::after{left:14px;background:#21351d}
@@ -396,7 +399,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       .flower-choices{display:grid;grid-template-columns:1fr 1fr;gap:6px;position:relative;margin:8px 0}
       .flower-choices>.field-card{min-width:0;margin:0;padding:7px}
       .flower-choices .item-picker{position:static;margin-bottom:0}
-      .flower-choices summary{min-height:90px;display:flex;align-items:center;justify-content:center;text-align:center;padding:5px}
+      .flower-choices summary{min-height:72px;display:flex;align-items:center;justify-content:center;text-align:center;padding:5px}
       .flower-choices .item-current{display:flex;flex-direction:column;gap:5px;font-size:11px;overflow-wrap:anywhere}
       .flower-choices .item-options{position:absolute;left:0;right:0;z-index:30;background:#0d1916;border:1px solid #527348;border-radius:10px;box-shadow:0 12px 28px #000b;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:6px;max-height:240px;overflow-y:auto}
       .flower-choices .item-options button{flex-direction:column;justify-content:center;text-align:center;min-width:0;font-size:9px;line-height:1.15;min-height:58px;padding:5px 3px;gap:3px;border-radius:7px;border-color:#2b3f33;background:#14241d;overflow-wrap:anywhere}
@@ -447,8 +450,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       .social-farm-row button{flex:none;width:26px;height:30px;min-height:30px;padding:0;color:#fca5a5;background:#2d1d1d;border-color:#5a3333;font-size:14px;line-height:1}
       .social-farm-row button:hover{background:#452626;border-color:#ef4444}
       #social-again{width:100%;margin-top:6px;min-height:34px;background:#243827;border-color:#527348;color:#dff2d0;font-weight:600}
-      .salt-mode-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
-      .salt-toggle{display:flex;align-items:flex-start;gap:6px;margin:0!important;padding:7px!important;border:1px solid #456947;border-radius:8px;background:#13281d;line-height:1.15}
+      .salt-mode-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:5px 0}
+      .salt-toggle{display:flex;align-items:flex-start;gap:6px;margin:0!important;padding:5px 7px!important;border:1px solid #456947;border-radius:8px;background:#13281d;line-height:1.15}
       .salt-toggle input{margin:2px 0 0!important;flex:none}.salt-toggle b{display:block;font-size:11px}.salt-toggle small{display:block;color:var(--muted);font-size:9px;margin-top:3px}
       .salt-plan-heading{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:11px}.salt-plan-heading span{font-size:9px;color:var(--muted)}
       .delivery-reward-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:5px 0}
@@ -502,14 +505,6 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       .season-preset-bar button.active{background:#233d24;color:#eef5e9;border-color:#74a85d;font-weight:700}
       .season-preset-bar button.live::after{content:"";position:absolute;top:2px;right:3px;width:5px;height:5px;border-radius:50%;background:#b4e181}
       .slot-fert-select{width:100%;min-width:0;margin-top:3px;padding:2px 2px;font-size:9px;border-radius:5px;background:#0d1916;color:#d6e4d5;border:1px solid #2e4337;text-align:center}
-      .seed-block .seed-priority-cell .slot-fert-picker{margin-top:3px}
-      .seed-block .seed-priority-cell .slot-fert-picker>summary{height:26px;padding:2px 3px;border:1px solid #2e4337;border-radius:5px;background:#0d1916}
-      .seed-block .seed-priority-cell .slot-fert-picker .item-current{flex-direction:row;align-items:center;justify-content:center;gap:3px;font-size:9px;line-height:1}
-      .seed-block .seed-priority-cell .slot-fert-picker .item-current img,.seed-block .seed-priority-cell .slot-fert-picker .item-current .item-no-icon{width:14px;height:14px;font-size:10px}
-      .seed-block .seed-priority-cell .slot-fert-picker .item-current>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-      .seed-block .seed-priority-cell .slot-fert-picker .item-options{grid-template-columns:1fr;gap:3px;padding:5px}
-      .seed-block .seed-priority-cell .slot-fert-picker .item-options button{flex-direction:row;justify-content:flex-start;text-align:left;min-height:30px;padding:4px 8px;gap:7px;font-size:10.5px}
-      .seed-block .seed-priority-cell .slot-fert-picker .item-options button img{width:18px;height:18px}
       .seed-priority-cell{min-width:0}.seed-priority-cell>label{text-align:center;margin:0 0 3px}
       .seed-priority-cell .item-picker{position:static;margin:0}
       .seed-priority-cell .item-picker>summary{display:flex;justify-content:center;align-items:center;box-sizing:border-box;height:59px;padding:5px 3px;list-style:none;border-radius:6px;background:#102019}
@@ -524,7 +519,14 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       .seed-count.empty{color:#e6b1a5;background:#412b27}
       .item-options .seed-count,.fertilizer-picker .item-current .seed-count{margin-left:auto}.fertilizer-picker .item-current{width:100%}
       .seed-block .seed-priority-cell .item-picker>summary{height:80px}
-      .seed-priority-cell .item-options{position:absolute;left:0;right:0;top:100%;z-index:20;background:#102019;max-height:200px;overflow-y:auto;border:1px solid #64748b;padding:6px}
+      .seed-block .seed-priority-cell .item-picker.slot-fert-picker{margin-top:4px}
+      .seed-block .seed-priority-cell .item-picker.slot-fert-picker>summary{height:28px;padding:2px 4px;border:1px solid #2e4337;border-radius:6px;background:#0d1916}
+      .seed-block .seed-priority-cell .item-picker.slot-fert-picker .item-current{flex-direction:row;align-items:center;justify-content:center;gap:3px;font-size:9.5px;line-height:1}
+      .seed-block .seed-priority-cell .item-picker.slot-fert-picker .item-current img,.seed-block .seed-priority-cell .item-picker.slot-fert-picker .item-current .item-no-icon{width:14px;height:14px;font-size:10px}
+      .seed-block .seed-priority-cell .item-picker.slot-fert-picker .item-current>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+      .seed-block .seed-priority-cell .item-picker.slot-fert-picker .item-options{grid-template-columns:1fr;gap:3px;padding:5px}
+      .seed-block .seed-priority-cell .item-picker.slot-fert-picker .item-options button{flex-direction:row;justify-content:flex-start;text-align:left;min-height:30px;padding:4px 8px;gap:7px;font-size:10.5px}
+      .seed-block .seed-priority-cell .item-picker.slot-fert-picker .item-options button img{width:18px;height:18px}
       #flower-plan,#ferm-plan,#fish-salt-plan,[id$="-plan-grid"]{position:relative}
       #flower-plan input[type=number],#ferm-plan input[type=number],#fish-salt-plan input[type=number],[id$="-plan-grid"] input[type=number]{text-align:center;padding:4px 2px;min-height:28px;font-size:11px;margin-top:0;font-variant-numeric:tabular-nums;-moz-appearance:textfield}
       #flower-plan input[type=number]::-webkit-outer-spin-button,#flower-plan input[type=number]::-webkit-inner-spin-button,#ferm-plan input[type=number]::-webkit-outer-spin-button,#ferm-plan input[type=number]::-webkit-inner-spin-button,#fish-salt-plan input[type=number]::-webkit-outer-spin-button,#fish-salt-plan input[type=number]::-webkit-inner-spin-button,[id$="-plan-grid"] input[type=number]::-webkit-outer-spin-button,[id$="-plan-grid"] input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
@@ -540,6 +542,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       .flower-target-picker .item-options{top:68px}[id$="-plan-grid"] .item-options{top:calc(100% + 4px)}
       .flower-target-picker .item-options button,.salt-fish-picker .item-options button,[id$="-plan-grid"] .item-options button{min-width:0;min-height:56px;padding:5px 3px;border-radius:7px;border-color:#2b3f33;background:#14241d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:9px;line-height:1.15;text-align:center;overflow-wrap:anywhere}
       .flower-target-picker .item-options button:hover,.salt-fish-picker .item-options button:hover,[id$="-plan-grid"] .item-options button:hover{border-color:#7c9c6e;background:#1e3529}
+      .item-picker.open-up>.item-options{top:auto!important;bottom:calc(100% + 4px)!important}
+      :host([data-wide]) #speed-settings .fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+      :host([data-wide]) #group-priorities{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+      :host([data-wide]) #hen-settings .hen-food{min-height:48px;padding:6px 7px}
       .pet-food-tools{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.pet-food-tools button{flex:1 1 0;min-width:48px;min-height:26px;font-size:10px;padding:4px 6px}
       .pet-list{display:grid;gap:4px;margin-top:6px}
       .pet-card{padding:6px 8px;border:1px solid #2b3f33;border-radius:7px;background:#111f19;font-size:10px;display:grid;gap:3px}
@@ -560,7 +566,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     </style>
     <section>
       <div id="drag-handle" title="Giữ và kéo để di chuyển bảng">
-        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><div><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.30"}</span></span><span class="brand-caption">Sunflower Land</span></div></div><span id="run-state">Đang tắt</span>
+        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><div><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.31"}</span></span><span class="brand-caption">Sunflower Land</span></div></div><span id="run-state">Đang tắt</span>
         <div class="header-actions"><button id="width-btn" type="button" title="Đổi cỡ bảng: Gọn (320px) ↔ Rộng (400px)" aria-label="Mở rộng chiều ngang bảng">↔</button><button id="minimize-btn" type="button" title="Thu nhỏ / Mở rộng" aria-label="Thu nhỏ bảng" aria-expanded="true">−</button></div>
       </div>
       <div id="panel-controls">
@@ -1484,6 +1490,30 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     seedInventory = next;
     for (const badge of ui.querySelectorAll("[data-seed-count]")) updateSeedCount(badge);
   }
+  function positionPickerPopover(picker, list) {
+    if (!picker.open) {
+      picker.classList.remove("open-up");
+      list.style.maxHeight = "";
+      return;
+    }
+    const container = uiEl("panel-content");
+    if (!container) return;
+    const anchor = picker.closest("#flower-plan,#ferm-plan,#fish-salt-plan,[id$='-plan-grid'],.seed-priority-row,.flower-choices") || picker;
+    const cRect = container.getBoundingClientRect();
+    const aRect = anchor.getBoundingClientRect();
+    const spaceBelow = cRect.bottom - aRect.bottom;
+    const spaceAbove = aRect.top - cRect.top;
+    if (shouldOpenPickerUp(spaceBelow, spaceAbove, 200)) {
+      picker.classList.add("open-up");
+      list.style.maxHeight = `${Math.max(130, Math.min(240, Math.floor(spaceAbove - 10)))}px`;
+    } else {
+      picker.classList.remove("open-up");
+      list.style.maxHeight = `${Math.max(150, Math.min(240, Math.floor(Math.max(spaceBelow, 160) - 10)))}px`;
+      requestAnimationFrame(() => {
+        if (picker.open && typeof list.scrollIntoView === "function") list.scrollIntoView({ block: "nearest" });
+      });
+    }
+  }
   function createItemPicker(id, title) {
     const select = uiEl(`${id}`);
     const flowerTarget = id.startsWith("flower-target-");
@@ -1692,31 +1722,28 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         for (const other of priorityGroup.querySelectorAll("select")) priorityRenderers.get(other)?.();
       });
       picker.addEventListener("toggle", () => {
-        if (!picker.open) return;
-        for (const other of priorityGroup.querySelectorAll("details")) if (other !== picker) other.open = false;
+        if (picker.open) {
+          for (const other of ui.querySelectorAll("details.item-picker[open]")) if (other !== picker) other.open = false;
+        }
         render();
+        positionPickerPopover(picker, list);
       });
     } else {
       select.addEventListener("change", render);
       picker.addEventListener("toggle", () => {
-        if (slotFert && picker.open) {
-          const row = select.closest(".seed-priority-row");
-          if (row) for (const other of row.querySelectorAll("details")) if (other !== picker) other.open = false;
-        }
-        if (flowerTarget && picker.open) for (const other of ui.querySelectorAll(".flower-target-picker"))
-          if (other !== picker) other.open = false;
-        if (flowerPicker && picker.open) {
-          for (const other of ui.querySelectorAll(".flower-choices .item-picker")) if (other !== picker) other.open = false;
-        }
-        if (select.dataset.food && picker.open) {
-          const grid = picker.closest('[id$="-plan-grid"]');
-          if (grid) for (const other of grid.querySelectorAll(".item-picker")) if (other !== picker) other.open = false;
+        if (picker.open) {
+          for (const other of ui.querySelectorAll("details.item-picker[open]")) if (other !== picker) other.open = false;
         }
         render();
+        positionPickerPopover(picker, list);
       });
     }
     render();
   }
+  ui.addEventListener("click", event => {
+    if (event.target?.closest?.("details.item-picker")) return;
+    for (const openPicker of ui.querySelectorAll("details.item-picker[open]")) openPicker.open = false;
+  });
   for (const kind of ["crop", "fruit"]) {
     for (let rank = 1; rank <= 4; rank++) {
       createItemPicker(rank === 2 ? `${kind}-backup-seed` : `${kind}-priority-${rank}`,
