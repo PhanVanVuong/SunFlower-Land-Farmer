@@ -85,6 +85,7 @@ function setup(overrides = {}) {
       deliveryOrderEconomics,
       deliveryEffectiveReward,
       deliveryRecipeCost,
+      deliveryParseExchangeRate,
       deliverySkipReason,
       deliverySortOrders,
       deliveryFindCookCandidate,
@@ -186,14 +187,17 @@ test("respects visiting state, soft-ban on FLOWER orders, and Cropkeeper reputat
   assert.equal(s.sent.length, 0);
 });
 
-test("profitOnly: enforces P2P -10% Cost < Reward, allows non-P2P items for Coins/FLOWER, blocks non-P2P items for Ticket orders", () => {
+test("profitOnly: enforces P2P -10% Cost < Reward, allows cooked/unpriced items on Ticket orders by FLOWER/Ticket", () => {
   const now = Date.now();
   const s = setup({
     controls: {
       "delivery-profit-only": { checked: true },
       "delivery-sfl": { checked: true },
-      "delivery-coins-per-flower": { value: "1000" },
+      "delivery-coins-per-flower": { value: "320" },
       "delivery-max-ticket-cost": { value: "0.5" },
+    },
+    game: {
+      inventory: { Sunflower: 200, Potato: 100, Egg: 50, Honey: 20, "Pumpkin Soup": 5, "Red Daffodil": 2 },
     },
   });
   // Without prices loaded yet -> blocks safely
@@ -202,25 +206,28 @@ test("profitOnly: enforces P2P -10% Cost < Reward, allows non-P2P items for Coin
     "Chưa có bảng giá P2P"
   );
 
-  // Set P2P prices: Sunflower = 0.01 (0.009 after -10%), Egg = 0.2 (0.18 after -10%)
-  s.api.setPrices({ Sunflower: 0.01, Egg: 0.2 });
+  // Set P2P prices: Sunflower = 0.01 (0.009 after -10%), Egg = 0.2 (0.18 after -10%), Pumpkin = 0.05 (0.045 after -10%)
+  s.api.setPrices({ Sunflower: 0.01, Egg: 0.2, Pumpkin: 0.05 });
   const cfg = s.api.deliveryConfig();
 
   // FLOWER order: 100 Sunflower => Cost = 0.90 < Reward 1.0 => OK; 120 Sunflower => Cost = 1.08 >= 1.0 => Blocked
   assert.equal(s.api.deliveryBlockedReason({ id: "f1", from: "grimbly", readyAt: now - 1, items: { Sunflower: 100 }, reward: { sfl: 1.0 } }, s.game, cfg, now), null);
   assert.match(s.api.deliveryBlockedReason({ id: "f2", from: "grimbly", readyAt: now - 1, items: { Sunflower: 120 }, reward: { sfl: 1.0 } }, s.game, cfg, now), /Lỗ/);
 
-  // Coins order with non-P2P item ("Pumpkin Soup"): Cost = 0 + 10*0.009 = 0.09 < 0.50 (500 coins / 1000) => ALLOWED!
+  // Coins order with Pumpkin Soup (10*0.045 = 0.45) + 10 Sunflower (0.09) = 0.54 < 500/320 (1.5625) => ALLOWED
   assert.equal(s.api.deliveryBlockedReason({ id: "c1", from: "betty", readyAt: now - 1, items: { "Pumpkin Soup": 1, Sunflower: 10 }, reward: { coins: 500 } }, s.game, cfg, now), null);
 
   // Ticket order (bert = 2 base + 2 VIP = 4 tickets):
-  // - With non-P2P item ("Pumpkin Soup") => BLOCKED specifically for tickets!
-  assert.match(s.api.deliveryBlockedReason({ id: "t1", from: "bert", readyAt: now - 1, items: { "Pumpkin Soup": 1 }, reward: {} }, s.game, cfg, now), /không P2P/);
+  // - With cooked dish ("Pumpkin Soup": 0.45 / 4 = 0.1125 <= 0.50) + unpriced flower ("Red Daffodil": 0) => ALLOWED!
+  assert.equal(s.api.deliveryBlockedReason({ id: "t1", from: "bert", readyAt: now - 1, items: { "Pumpkin Soup": 1, "Red Daffodil": 1 }, reward: {} }, s.game, cfg, now), null);
   // - Pure P2P items: 10 Egg => Cost = 1.80 / 4 VIP tickets = 0.45 <= 0.50 => ALLOWED with VIP
   assert.equal(s.api.deliveryBlockedReason({ id: "t2", from: "bert", readyAt: now - 1, items: { Egg: 10 }, reward: {} }, s.game, cfg, now), null);
   // - Without VIP: bert = 2 tickets => 1.80 / 2 = 0.90 > 0.50 => BLOCKED
   s.game.vip = null;
   assert.match(s.api.deliveryBlockedReason({ id: "t3", from: "bert", readyAt: now - 1, items: { Egg: 10 }, reward: {} }, s.game, cfg, now), /Đắt/);
+
+  // Exchange rate parser: picks 64000 pack (64000 / 200 = 320)
+  assert.equal(s.api.deliveryParseExchangeRate({ coins: { "160": { sfl: 1, coin: 160 }, "64000": { sfl: 200, coin: 64000 } } }), 320);
 });
 
 test("boosted rewards: applies VIP, Double Delivery, bumpkin skills, Chef Apron, and Faction Crown", () => {
@@ -310,6 +317,13 @@ test("recipe cost: blocks owned dish costing > 1 FLOWER, allows <= 1 FLOWER, and
   const cand2 = s.api.deliveryFindCookCandidate(orders, s.game, cfg, now);
   assert.equal(cand2.item, "Mashed Potato");
   assert.equal(cand2.kind, "firepit");
+
+  // Auto-cook also queues missing dish for Ticket orders within FLOWER/Ticket cap
+  const ticketCand = s.api.deliveryFindCookCandidate([
+    { id: "ac_t1", from: "bert", readyAt: now - 1, items: { "Mashed Potato": 1 }, reward: {} }, // 0.144 / 4 = 0.036 <= 0.5
+  ], s.game, cfg, now);
+  assert.equal(ticketCand.item, "Mashed Potato");
+  assert.equal(ticketCand.kind, "firepit");
 });
 
 test("priority order: sorts Flower -> Coin -> Ticket, highest profit first within Flower/Coin, cheapest per ticket within Ticket", () => {
@@ -367,8 +381,10 @@ test("auto-skip: skips eligible orders >= 24h for loss/guardrails/disabled NPC, 
   assert.match(s.api.deliverySkipReason({ id: "s3", from: "betty", createdAt: old, readyAt: old, items: { Honey: 1 }, reward: { coins: 5000 } }, s.game, cfg, now), /Vật phẩm cấm/);
   // >= 24h and Profitable but missing stock -> DO NOT SKIP
   assert.equal(s.api.deliverySkipReason({ id: "s4", from: "betty", createdAt: old, readyAt: old, items: { Sunflower: 50 }, reward: { coins: 1000 } }, s.game, cfg, now), null);
-  // >= 24h and Ticket with non-P2P -> DO NOT SKIP
-  assert.equal(s.api.deliverySkipReason({ id: "s5", from: "bert", createdAt: old, readyAt: old, items: { "Pumpkin Soup": 1 }, reward: {} }, s.game, cfg, now), null);
+  // >= 24h and Ticket with cooked dish exceeding maxTicketCost (1.80 / 2 = 0.90 > 0.5) -> SKIP
+  assert.equal(s.api.deliverySkipReason({ id: "s5", from: "bert", createdAt: old, readyAt: old, items: { "Boiled Eggs": 1 }, reward: {} }, s.game, cfg, now), "Vé quá đắt");
+  // >= 24h and Ticket with cheap dish (0 / 2 = 0 <= 0.5) -> DO NOT SKIP
+  assert.equal(s.api.deliverySkipReason({ id: "s6", from: "bert", createdAt: old, readyAt: old, items: { "Pumpkin Soup": 1 }, reward: {} }, s.game, cfg, now), null);
 
   // Full tickDelivery dispatch & confirmation of order.skipped
   s.game.delivery.orders = [

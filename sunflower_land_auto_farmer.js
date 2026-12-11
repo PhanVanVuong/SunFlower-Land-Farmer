@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.23
+// @version      1.5.24
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -731,7 +731,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           <label class="feature-switch"><span>Tự nấu ăn / ướp cá cho đơn lãi thiếu món</span><input id="delivery-auto-cook" type="checkbox"></label>
           <label class="feature-switch"><span>Tự bỏ qua đơn lỗ / bị chặn (đủ 24h)</span><input id="delivery-auto-skip" type="checkbox"></label>
           <div class="fields">
-            <label>1 FLOWER = Coins<input id="delivery-coins-per-flower" type="number" min="1" max="1000000" step="1" value="1219"></label>
+            <label>1 FLOWER = Coins<input id="delivery-coins-per-flower" type="number" min="1" max="1000000" step="1" value="320"></label>
             <label>Tối đa 🌸/Vé (0=thả)<input id="delivery-max-ticket-cost" type="number" min="0" max="100" step="0.05" value="0.5"></label>
           </div>
           <div class="delivery-price-bar">
@@ -1059,7 +1059,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         ? String(Math.min(10000000, Math.max(0, Math.floor(Number(value))))) : "0";
     } else if (input.id === "delivery-coins-per-flower") {
       input.value = typeof value === "string" && value.trim() && Number.isFinite(Number(value))
-        ? String(Math.min(1000000, Math.max(1, Math.floor(Number(value))))) : "1219";
+        ? String(Math.min(1000000, Math.max(1, Math.floor(Number(value))))) : "320";
     } else if (input.id === "delivery-max-ticket-cost") {
       input.value = typeof value === "string" && value.trim() && Number.isFinite(Number(value))
         ? String(Math.min(100, Math.max(0, Number(value)))) : "0.5";
@@ -7920,14 +7920,31 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   const DELIVERY_REPUTATION_NPCS = new Set(["grimtooth", "grubnuk", "gordo", "guria", "gambit"]);
   const DELIVERY_PRICES_KEY = "sfl-auto-farmer-prices-v1";
   const DELIVERY_PRICES_TTL = 15 * 60 * 1000;
-  let deliveryPrices = { p2p: null, fetchedAt: 0, loading: false, error: null };
+  let deliveryPrices = { p2p: null, coinsPerFlower: 0, fetchedAt: 0, loading: false, error: null };
   try {
     const cached = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(DELIVERY_PRICES_KEY) || "null") : null;
     if (cached && cached.p2p && typeof cached.p2p === "object" && Object.keys(cached.p2p).length) {
       deliveryPrices.p2p = cached.p2p;
+      deliveryPrices.coinsPerFlower = Number(cached.coinsPerFlower || 0);
       deliveryPrices.fetchedAt = Number(cached.fetchedAt || 0);
     }
   } catch {}
+  function deliveryParseExchangeRate(parsed) {
+    const coins = parsed?.coins;
+    if (!coins || typeof coins !== "object") return 0;
+    const pack = coins["64000"] || Object.values(coins).sort((a, b) => Number(b?.coin || 0) - Number(a?.coin || 0))[0];
+    const coin = Number(pack?.coin || 0), sfl = Number(pack?.sfl || 0);
+    return coin > 0 && sfl > 0 ? Math.round(coin / sfl) : 0;
+  }
+  function saveDeliveryPricesCache() {
+    try {
+      localStorage.setItem(DELIVERY_PRICES_KEY, JSON.stringify({
+        p2p: deliveryPrices.p2p,
+        coinsPerFlower: deliveryPrices.coinsPerFlower,
+        fetchedAt: deliveryPrices.fetchedAt,
+      }));
+    } catch {}
+  }
   function updateDeliveryPriceMeta() {
     const el = uiEl("delivery-price-meta");
     if (!el) return;
@@ -7935,7 +7952,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (deliveryPrices.loading && !count) { el.textContent = "Giá P2P: đang tải sfl.world..."; return; }
     if (count) {
       const time = deliveryPrices.fetchedAt ? new Date(deliveryPrices.fetchedAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "cache";
-      el.textContent = `Giá P2P: ${count} món · ${time}${deliveryPrices.error ? " (lỗi cập nhật)" : ""}`;
+      const ratePart = deliveryPrices.coinsPerFlower > 0 ? ` · 1🌸=${deliveryPrices.coinsPerFlower}` : "";
+      el.textContent = `Giá P2P: ${count} món${ratePart} · ${time}${deliveryPrices.error ? " (lỗi cập nhật)" : ""}`;
     } else {
       el.textContent = deliveryPrices.error ? `Giá P2P: ${deliveryPrices.error}` : "Giá P2P: chưa tải được.";
     }
@@ -7943,7 +7961,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   function refreshDeliveryPrices(force = false) {
     const now = Date.now();
     if (deliveryPrices.loading) return;
-    if (!force && deliveryPrices.p2p && now - deliveryPrices.fetchedAt < DELIVERY_PRICES_TTL) return;
+    if (!force && deliveryPrices.p2p && deliveryPrices.coinsPerFlower > 0 && now - deliveryPrices.fetchedAt < DELIVERY_PRICES_TTL) return;
     if (typeof GM_xmlhttpRequest !== "function") {
       deliveryPrices.error = "thiếu GM_xmlhttpRequest";
       updateDeliveryPriceMeta();
@@ -7952,12 +7970,19 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     deliveryPrices.loading = true;
     deliveryPrices.error = null;
     updateDeliveryPriceMeta();
+    let pendingReqs = 2;
+    const doneOne = () => {
+      pendingReqs -= 1;
+      if (pendingReqs <= 0) {
+        deliveryPrices.loading = false;
+        updateDeliveryPriceMeta();
+      }
+    };
     GM_xmlhttpRequest({
       method: "GET",
       url: "https://sfl.world/api/v1/prices",
       timeout: 10000,
       onload: res => {
-        deliveryPrices.loading = false;
         try {
           const parsed = JSON.parse(res.responseText);
           const p2p = parsed?.data?.p2p;
@@ -7965,7 +7990,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
             deliveryPrices.p2p = p2p;
             deliveryPrices.fetchedAt = Date.now();
             deliveryPrices.error = null;
-            try { localStorage.setItem(DELIVERY_PRICES_KEY, JSON.stringify({ p2p, fetchedAt: deliveryPrices.fetchedAt })); } catch {}
+            saveDeliveryPricesCache();
             deliveryRenderSig = "";
             nextDeliveryCheck = 0;
           } else {
@@ -7974,18 +7999,44 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         } catch {
           deliveryPrices.error = "lỗi đọc JSON";
         }
-        updateDeliveryPriceMeta();
+        doneOne();
       },
       onerror: () => {
-        deliveryPrices.loading = false;
         deliveryPrices.error = "không kết nối được sfl.world";
-        updateDeliveryPriceMeta();
+        doneOne();
       },
       ontimeout: () => {
-        deliveryPrices.loading = false;
         deliveryPrices.error = "quá thời gian tải giá";
-        updateDeliveryPriceMeta();
+        doneOne();
       },
+    });
+    GM_xmlhttpRequest({
+      method: "GET",
+      url: "https://sfl.world/api/v1.1/exchange",
+      timeout: 10000,
+      onload: res => {
+        try {
+          const rate = deliveryParseExchangeRate(JSON.parse(res.responseText));
+          if (rate > 0) {
+            const prevRate = deliveryPrices.coinsPerFlower;
+            deliveryPrices.coinsPerFlower = rate;
+            const cpfInput = uiEl("delivery-coins-per-flower");
+            if (cpfInput) {
+              const cur = Number(cpfInput.value || 0);
+              if (force || !cur || cur === 1219 || cur === 320 || (prevRate > 0 && cur === prevRate)) {
+                cpfInput.value = String(rate);
+                if (typeof saveSettings === "function") saveSettings();
+              }
+            }
+            saveDeliveryPricesCache();
+            deliveryRenderSig = "";
+            nextDeliveryCheck = 0;
+          }
+        } catch {}
+        doneOne();
+      },
+      onerror: doneOne,
+      ontimeout: doneOne,
     });
   }
   updateDeliveryPriceMeta();
@@ -8032,25 +8083,29 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   function deliveryRecipeInfo(name) {
     const entry = DELIVERY_COOK_RECIPES[name];
     if (entry) return { kind: entry[0], recipe: name, ingredients: entry[1] };
+    if (typeof FERMENTATION_STATIC_RECIPES !== "undefined" && FERMENTATION_STATIC_RECIPES[name]) {
+      return { kind: "fermentation", recipe: name, ingredients: FERMENTATION_STATIC_RECIPES[name][1] };
+    }
     if (typeof name === "string" && name.startsWith("Aged ") && name.length > 5) {
       const fish = name.slice(5);
       return { kind: "aging", recipe: fish, ingredients: { [fish]: 1, Salt: 1 } };
     }
     return null;
   }
-  function deliveryRecipeCost(name, prices, depth = 0) {
+  function deliveryRecipeCost(name, prices, depth = 0, coinsPerFlower = 320) {
     if (!prices || depth > 3) return 0;
     const info = deliveryRecipeInfo(name);
     if (!info) return 0;
     let sum = 0;
     for (const [ing, qty] of Object.entries(info.ingredients)) {
+      if (ing === "coins") { sum += qty / coinsPerFlower; continue; }
       const unit = Number(prices[ing]);
       if (Number.isFinite(unit) && unit > 0) sum += qty * unit * 0.9;
-      else if (deliveryRecipeInfo(ing)) sum += qty * deliveryRecipeCost(ing, prices, depth + 1);
+      else if (deliveryRecipeInfo(ing)) sum += qty * deliveryRecipeCost(ing, prices, depth + 1, coinsPerFlower);
     }
     return sum;
   }
-  function deliveryEffectiveReward(order, game, now = Date.now(), coinsPerFlower = 1219) {
+  function deliveryEffectiveReward(order, game, now = Date.now(), coinsPerFlower = 320) {
     const cat = deliveryOrderCategory(order);
     const npc = String(order?.from || "").toLowerCase();
     const itemNames = Object.keys(order?.items || {});
@@ -8096,7 +8151,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       } else {
         hasUnpriced = true;
         unpricedItems.push(name);
-        const recipeCost = prices && deliveryRecipeInfo(name) ? deliveryRecipeCost(name, prices) * amount : 0;
+        const recipeCost = prices && deliveryRecipeInfo(name) ? deliveryRecipeCost(name, prices, 0, coinsPerFlower) * amount : 0;
         if (recipeCost > 0) {
           cost += recipeCost;
           if (game && Number(game.inventory?.[name] || 0) >= amount && recipeCost > 1 && !expensiveOwnedItem) {
@@ -8144,8 +8199,9 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const blacklist = new Set(rawBlacklist.split(/[\n,;]+/).map(s => s.trim().toLowerCase()).filter(Boolean));
     const maxCoinsRaw = Number(uiEl("delivery-max-coins")?.value || 0);
     const maxCoins = Number.isFinite(maxCoinsRaw) && maxCoinsRaw > 0 ? Math.floor(maxCoinsRaw) : 0;
-    const cpfRaw = Number(uiEl("delivery-coins-per-flower")?.value || 1219);
-    const coinsPerFlower = Number.isFinite(cpfRaw) && cpfRaw >= 1 ? cpfRaw : 1219;
+    const defaultCpf = deliveryPrices.coinsPerFlower > 0 ? deliveryPrices.coinsPerFlower : 320;
+    const cpfRaw = Number(uiEl("delivery-coins-per-flower")?.value || defaultCpf);
+    const coinsPerFlower = Number.isFinite(cpfRaw) && cpfRaw >= 1 ? cpfRaw : defaultCpf;
     const maxTicketRaw = Number(uiEl("delivery-max-ticket-cost")?.value ?? 0.5);
     const maxTicketCost = Number.isFinite(maxTicketRaw) && maxTicketRaw > 0 ? maxTicketRaw : 0;
     return {
@@ -8187,7 +8243,6 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       const econ = deliveryOrderEconomics(order, cfg.prices, cfg.coinsPerFlower, game, now);
       if (econ.expensiveOwnedItem) return `Món kho đắt (${econ.expensiveOwnedItem}: ${econ.expensiveOwnedCost.toFixed(2)} > 1🌸)`;
       if (cat === "ticket") {
-        if (econ.hasUnpriced) return `Vé chứa đồ không P2P: ${econ.unpricedItems[0]}`;
         if (cfg.maxTicketCost > 0 && econ.costPerTicket > cfg.maxTicketCost)
           return `Đắt (${econ.costPerTicket.toFixed(2)} > ${cfg.maxTicketCost}🌸/vé)`;
       } else if (econ.cost >= econ.rewardFlower) {
@@ -8232,7 +8287,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       const cat = deliveryOrderCategory(order);
       const econ = deliveryOrderEconomics(order, cfg.prices, cfg.coinsPerFlower, game, now);
       if (cat === "ticket") {
-        if (!econ.hasUnpriced && cfg.maxTicketCost > 0 && econ.costPerTicket > cfg.maxTicketCost) return "Vé quá đắt";
+        if (cfg.maxTicketCost > 0 && econ.costPerTicket > cfg.maxTicketCost) return "Vé quá đắt";
       } else if (econ.cost >= econ.rewardFlower) {
         return "Đơn lỗ";
       }
@@ -8336,7 +8391,6 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       if (!cfg[cat] || cfg.disabledNpcs.has(npc)) continue;
       if (Number(order.reward?.sfl || 0) > 0 && game?.ban?.status === "investigating") continue;
       if (DELIVERY_REPUTATION_NPCS.has(npc) && !deliveryHasCropkeeper(game, now)) continue;
-      if (cat === "ticket" && cfg.profitOnly && econ.hasUnpriced) continue;
       if (cfg.profitOnly && cat !== "ticket" && econ.cost >= econ.rewardFlower) continue;
       if (cfg.profitOnly && cat === "ticket" && cfg.maxTicketCost > 0 && econ.costPerTicket > cfg.maxTicketCost) continue;
       const items = order.items || {};
@@ -8355,7 +8409,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         const owned = Number(game.inventory?.[name] || 0);
         if (owned >= amount) continue;
         const info = deliveryRecipeInfo(name);
-        if (!info || (deliveryCookBlocked.get(name) || 0) > now) continue;
+        if (!info || info.kind === "fermentation" || (deliveryCookBlocked.get(name) || 0) > now) continue;
         // Count already queued copies in building / aging shed
         let queued = 0;
         if (info.kind === "aging" || info.kind === "spice") {
