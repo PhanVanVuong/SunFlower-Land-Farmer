@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.35
+// @version      1.5.36
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -8423,7 +8423,9 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     flowerPlantTask = { ...choice, at: Date.now(), farmId: c.farmId, url: location.href,
       seedBefore: Number(c.state.inventory[choice.seed]) };
     label.textContent = `Đang ${harvest ? "thu hoạch" : "trồng"} luống ${choice.id}; chờ game xác nhận…`;
-    const dispatch = (typeof gameBridge === "function" && gameBridge(nodes)?.dispatch) || service.send;
+    const bridge = typeof gameBridge === "function" ? gameBridge(nodes) : null;
+    const dispatch = bridge?.dispatch ? (evt => bridge.dispatch(evt)) : (service?.send ? (evt => service.send(evt)) : null);
+    if (!dispatch) { flowerPlantTask = null; return false; }
     dispatch(harvest ? { type: "flower.harvested", id: choice.id } :
       { type: "flower.planted", id: choice.id, seed: choice.seed, crossbreed: choice.crossbreed });
     if (typeof _snapTick === "number") _snapTick = -1;
@@ -9785,10 +9787,19 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   function syncCraftingOptions(game, force = false) {
     if (!game) return;
     syncCraftingOptions._lastGame = game;
-    if (!force && syncCraftingOptions._lastInv === game.inventory && craftingOptionsSig !== null) return;
+    if (!force && craftingOptionsSig !== null &&
+      syncCraftingOptions._lastInv === game.inventory &&
+      syncCraftingOptions._lastWardrobe === game.wardrobe &&
+      syncCraftingOptions._lastCollectibles === game.collectibles &&
+      syncCraftingOptions._lastHomeCollectibles === game.home?.collectibles &&
+      syncCraftingOptions._lastRecipes === game.craftingBox?.recipes) return;
     if (!force && ((typeof document !== "undefined" && document.hidden) ||
       (typeof isMinimized !== "undefined" && isMinimized) || uiEl("crafting-settings")?.hidden)) return;
     syncCraftingOptions._lastInv = game.inventory;
+    syncCraftingOptions._lastWardrobe = game.wardrobe;
+    syncCraftingOptions._lastCollectibles = game.collectibles;
+    syncCraftingOptions._lastHomeCollectibles = game.home?.collectibles;
+    syncCraftingOptions._lastRecipes = game.craftingBox?.recipes;
     const recipesObj = game.craftingBox?.recipes || {};
     const list = Object.values(recipesObj)
       .filter(r => r?.name && Array.isArray(r.ingredients) && r.ingredients.some(Boolean))
@@ -9808,7 +9819,63 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       if (typeof priorityRenderers !== "undefined") priorityRenderers.get(select)?.();
     }
   }
+  function craftingRecipeNeeds(recipe) {
+    if (!Array.isArray(recipe?.ingredients) || !recipe.ingredients.some(Boolean)) return null;
+    const map = new Map();
+    for (const slot of recipe.ingredients.slice(0, 9)) {
+      if (!slot) continue;
+      const kind = slot.collectible ? "collectible" : slot.wearable ? "wearable" : null;
+      const name = slot.collectible || slot.wearable;
+      if (!kind || !name) return null;
+      const key = `${kind}:${name}`;
+      const entry = map.get(key) || { kind, name, need: 0 };
+      entry.need++;
+      map.set(key, entry);
+    }
+    return map.size ? [...map.values()] : null;
+  }
+  function craftingResolveSlot(game, targetName, queue, cap, visiting = new Set()) {
+    const recipes = game.craftingBox?.recipes || {};
+    const recipe = recipes[targetName];
+    if (!recipe) return { blocked: "chưa mở khóa công thức" };
+    if (visiting.has(targetName)) return { blocked: "lỗi vòng lặp công thức" };
+    const needs = craftingRecipeNeeds(recipe);
+    if (!needs?.length) return { blocked: "công thức không hợp lệ" };
+    const missingBase = [];
+    const subNeeds = [];
+    for (const item of needs) {
+      const free = item.kind === "wearable"
+        ? craftingWearableFree(game, item.name)
+        : craftingCollectibleFree(game, item.name);
+      if (free >= item.need) continue;
+      if (recipes[item.name] && !visiting.has(item.name)) {
+        subNeeds.push({ ...item, free });
+      } else {
+        missingBase.push(`${item.name} (${free}/${item.need})`);
+      }
+    }
+    // Never waste resources crafting sub-ingredients if a non-craftable base ingredient is missing.
+    if (missingBase.length) return { blocked: `thiếu ${missingBase.join(", ")}` };
+    let waitingSub = "", subBlocked = "";
+    const nextVisiting = new Set(visiting).add(targetName);
+    for (const item of subNeeds) {
+      const inQueue = queue.filter(q => q?.name === item.name).length;
+      if (item.free + inQueue >= item.need) {
+        if (!waitingSub) waitingSub = `đang chờ ${item.name} trong hàng chờ`;
+        continue;
+      }
+      const sub = craftingResolveSlot(game, item.name, queue, cap, nextVisiting);
+      if (sub.start) return { start: sub.start, isSub: true };
+      if (!subBlocked) subBlocked = `${item.name}: ${sub.blocked}`;
+    }
+    if (subBlocked) return { blocked: subBlocked };
+    if (waitingSub) return { blocked: waitingSub };
+    const isInstant = Number(recipe.time || 0) === 0;
+    if (!isInstant && queue.length >= cap) return { blocked: `hàng chờ đầy (${queue.length}/${cap} slot)` };
+    return { start: { recipeName: recipe.name, recipe, isInstant }, isSub: false };
+  }
   function craftingWork(game, now = Date.now()) {
+    craftingWork._lastBlocked = "";
     const placed = (game.buildings?.["Crafting Box"] || []).some(b => b?.coordinates !== undefined && Number(b.readyAt || 0) <= now);
     if (!placed || isCraftingBoxDisabled(game, now)) return null;
     const queue = game.craftingBox?.queue || [];
@@ -9819,17 +9886,22 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       return { action: "collect", readyIds, beforeQueueLen: queue.length };
     }
     const queueOn = typeof ui === "undefined" || uiEl("auto-crafting-queue")?.checked !== false;
-    if (!queueOn || game.craftingBox?.status === "pending") return null;
+    if (!queueOn) return null;
     const cap = cookingCapacity(game, now);
     for (let rank = 1; rank <= 4; rank++) {
       const name = uiEl(`crafting-recipe-${rank}`)?.value;
       const qty = Number(uiEl(`crafting-amount-${rank}`)?.value || 0);
       if (!name || name === "none" || !Number.isInteger(qty) || qty <= 0) continue;
-      const recipe = game.craftingBox?.recipes?.[name];
-      if (!recipe || craftingMaxBatches(game, recipe) < 1) continue;
-      const isInstant = Number(recipe.time || 0) === 0;
-      if (!isInstant && queue.length >= cap) continue;
-      return { action: "start", rank, recipeName: recipe.name, recipe, isInstant };
+      const res = craftingResolveSlot(game, name, queue, cap);
+      if (res.start) {
+        return {
+          action: "start", rank, recipeName: res.start.recipeName, recipe: res.start.recipe,
+          isInstant: res.start.isInstant, isSub: Boolean(res.isSub), targetName: name,
+        };
+      }
+      if (!craftingWork._lastBlocked && res.blocked) {
+        craftingWork._lastBlocked = `Ô ${rank} (${name}): ${res.blocked}`;
+      }
     }
     return null;
   }
@@ -9848,7 +9920,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const readyAts = craftingQueueReadyAts(queue, game);
     const cap = cookingCapacity(game, now);
     const nextReadyAt = readyAts.filter(t => Number.isFinite(t) && t > now).sort((a, b) => a - b)[0];
-    const dispatch = (typeof gameBridge === "function" && gameBridge(nodes)?.dispatch) || service?.send;
+    const bridge = typeof gameBridge === "function" ? gameBridge(nodes) : null;
+    const dispatch = bridge?.dispatch ? (evt => bridge.dispatch(evt)) : (service?.send ? (evt => service.send(evt)) : null);
 
     const sendNext = work => {
       if (typeof dispatch !== "function") return false;
@@ -9861,10 +9934,15 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         const queueItemId = randomCropId();
         craftingTask = {
           action: "start", rank: work.rank, recipeName: work.recipeName, recipe: work.recipe,
-          isInstant: work.isInstant, queueItemId, beforeOutput: craftingOutputCount(game, work.recipe),
+          isInstant: work.isInstant, isSub: Boolean(work.isSub), targetName: work.targetName || work.recipeName,
+          queueItemId, beforeOutput: craftingOutputCount(game, work.recipe),
           at: Date.now(), farmId: c.farmId, url: location.href,
         };
-        if (label) label.textContent = `Đang chế tạo ${work.recipeName} (Ô ${work.rank})...`;
+        if (label) {
+          label.textContent = work.isSub
+            ? `Đang chế tạo ${work.recipeName} (trung gian cho ${work.targetName}, Ô ${work.rank})...`
+            : `Đang chế tạo ${work.recipeName} (Ô ${work.rank})...`;
+        }
         dispatch({ type: "crafting.started", ingredients: padCraftingIngredients(work.recipe), queueItemId });
       }
       if (typeof _snapTick === "number") _snapTick = -1;
@@ -9885,7 +9963,6 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       }
       if (c.visitorId !== undefined || c.farmId !== task.farmId || location.href !== task.url) {
         craftingTask = null;
-    deliveryTask = null;
         stop("Crafting Box: farm đã thay đổi; dừng thao tác.");
         return true;
       }
@@ -9896,20 +9973,23 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           : queue.some(q => q.id === task.queueItemId) || craftingOutputCount(game, task.recipe) > task.beforeOutput;
       if (!confirmed) return true;
       if (task.action === "start") {
-        const sel = uiEl(`crafting-recipe-${task.rank}`);
-        const amt = uiEl(`crafting-amount-${task.rank}`);
-        const cur = Number(amt?.value || 0);
-        if (sel?.value === task.recipeName && amt && Number.isFinite(cur) && cur > 0) {
-          amt.value = String(Math.max(0, cur - 1));
-          saveSettings();
+        if (!task.isSub) {
+          const sel = uiEl(`crafting-recipe-${task.rank}`);
+          const amt = uiEl(`crafting-amount-${task.rank}`);
+          const cur = Number(amt?.value || 0);
+          if (sel?.value === task.recipeName && amt && Number.isFinite(cur) && cur > 0) {
+            amt.value = String(Math.max(0, cur - 1));
+            saveSettings();
+          }
+          log(`Crafting Box: đã chế tạo ${task.recipeName} (Ô ${task.rank}).`, "success");
+        } else {
+          log(`Crafting Box: đã chế tạo nguyên liệu trung gian ${task.recipeName} cho ${task.targetName} (Ô ${task.rank}).`, "success");
         }
-        log(`Crafting Box: đã chế tạo ${task.recipeName} (Ô ${task.rank}).`, "success");
       } else {
         log(`Crafting Box: đã thu ${task.readyIds.length} thành phẩm.`, "success");
       }
       craftingTask = null;
-    deliveryTask = null;
-      syncCraftingOptions(game);
+      syncCraftingOptions(game, true);
       if (enabled.crafting && c.visitorId === undefined && snapshot.matches?.("playing") && !danger()) {
         const more = craftingWork(game, Date.now());
         if (more && sendNext(more)) return true;
@@ -9919,9 +9999,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       nextCraftingCheck = freshReady ? Math.min(freshReady + 500, Date.now() + 20000) : Date.now() + 5000;
       if (label) {
         const qLen = (game.craftingBox?.queue || []).length;
+        const blocked = craftingWork._lastBlocked;
         label.textContent = freshReady
-          ? `Hàng chờ: ${qLen}/${cap} slot · mốc chín tiếp: ${new Date(freshReady).toLocaleTimeString("vi-VN")}.`
-          : `Đã hoàn tất đợt chế tạo · Hàng chờ: ${qLen}/${cap} slot.`;
+          ? `${blocked ? `${blocked} · ` : ""}Hàng chờ: ${qLen}/${cap} slot · mốc chín tiếp: ${new Date(freshReady).toLocaleTimeString("vi-VN")}.`
+          : blocked ? `${blocked}.` : `Đã hoàn tất đợt chế tạo · Hàng chờ: ${qLen}/${cap} slot.`;
       }
       return true;
     }
@@ -9941,9 +10022,14 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const work = craftingWork(game, now);
     if (!work) {
       if (label) {
-        label.textContent = nextReadyAt
-          ? `Hàng chờ: ${queue.length}/${cap} slot · mốc chín: ${new Date(nextReadyAt).toLocaleTimeString("vi-VN")}.`
-          : "Chọn công thức & nhập số lượng ở Ô 1 → 4 (hoặc chờ đủ nguyên liệu rảnh).";
+        const reason = craftingWork._lastBlocked;
+        label.textContent = reason && nextReadyAt
+          ? `${reason} · Hàng chờ: ${queue.length}/${cap} slot · mốc chín: ${new Date(nextReadyAt).toLocaleTimeString("vi-VN")}.`
+          : reason
+            ? `${reason}.`
+            : nextReadyAt
+              ? `Hàng chờ: ${queue.length}/${cap} slot · mốc chín: ${new Date(nextReadyAt).toLocaleTimeString("vi-VN")}.`
+              : "Chọn công thức & nhập số lượng ở Ô 1 → 4.";
       }
       nextCraftingCheck = nextReadyAt ? Math.min(nextReadyAt + 500, now + 20000) : now + 5000;
       return false;
@@ -10272,8 +10358,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       } else if (!target) {
         nextDelay = Math.min(15000, 2000 + ++idleScans * 1000);
         if (status) status.textContent = waiting.length ? waiting.join(" ") : candidates.size
-          ? "Có mục tiêu nhưng đang bị che, ngoài màn hình hoặc chờ thử lại. Hãy di chuyển bản đồ/bảng tool."
-          : "Chưa tìm thấy tài nguyên sẵn sàng trên bản đồ đang mở. Cây có thể đang hồi phục; nếu cây đã sẵn sàng, adapter có thể chưa tương thích.";
+          ? "Có mục tiêu nhưng đang bị che, ngoài màn hình hoặc chờ thử lại."
+          : "Chưa có tài nguyên sẵn sàng trên bản đồ ";
       }
     } catch (error) {
       console.error("[AutoBot]", error);
@@ -10366,7 +10452,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       const reason = danger();
       if (reason === DIALOG_WAIT) {
         handleWaitingDialog();
-        if (status) status.textContent = "Đang chờ hộp thoại đóng. Nếu có CAPTCHA, hãy xử lý thủ công; tool sẽ tự bật khi game sẵn sàng.";
+        if (status) status.textContent = "Đang chờ hộp thoại đóng.";
         autoStartTimer = window.setTimeout(startWhenReady, 1000);
         return;
       }

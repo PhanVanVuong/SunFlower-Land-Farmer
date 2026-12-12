@@ -282,3 +282,144 @@ test("craftingIcon is TDZ-safe during early UI init and deliveryDisabledNpcs pre
   assert.equal(standaloneIcon("Timber")[0], "https://sunflower-land.com/game-assets/crafting/timber.webp");
   assert.ok(source.indexOf("const deliveryDisabledNpcs =") < source.indexOf("function saveSettings()"));
 });
+
+test("binds service.send `this` without bridge, preserves deliveryTask, and allows status === 'pending'", () => {
+  const { game, controls, c } = setup();
+  game.craftingBox.status = "pending";
+  controls["crafting-recipe-1"].value = "Timber";
+  controls["crafting-amount-1"].value = "1";
+
+  const sent = [];
+  const strictService = {
+    tag: "strict-service",
+    getSnapshot: () => ({ context: c, matches: s => s === "playing" }),
+    send(evt) {
+      assert.equal(this, strictService);
+      sent.push(evt);
+    },
+  };
+  class MockOption { constructor(text, value) { this.text = text; this.value = value; } }
+  const deps = {
+    Option: MockOption, ui: {}, uiEl: id => controls[id], enabled: { crafting: true },
+    fibers: () => [], reactRoot: () => null,
+    gameContext: () => ({ gameService: strictService }),
+    gameBridge: () => null,
+    location: { href: "https://sunflower-land.com/play/#/" },
+    danger: () => null, saveSettings: () => {}, log: () => {}, stop: msg => { throw new Error(msg); },
+  };
+  const api = new Function(...Object.keys(deps),
+    `let activeKind=null, pending=null, preparedTarget=null, itemSelection=null, saving=null, power=null, woodRow=null, _snapTick=0, fishmarketSingleSlot=false;
+     let deliveryTask = { id: "keep-me" };
+     ${boostBody} ${vipBody} ${craftingBody}
+     return { tick: tickCraftingBox, deliveryTask: () => deliveryTask };`
+  )(...Object.values(deps));
+
+  assert.equal(api.tick(game), true);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].type, "crafting.started");
+  game.inventory.Timber = 1;
+  api.tick(game);
+  assert.deepEqual(api.deliveryTask(), { id: "keep-me" });
+});
+
+test("recursively crafts unlocked sub-recipes (Cushion -> Doll -> Juicy Doll), avoids duplicate queuing, and preserves target quota until target starts", () => {
+  const { api, game, controls, events, now } = setup();
+  game.inventory = { Feather: 5, Wool: 9, Leather: 4, Tomato: 8 };
+  game.inventory["Lifetime Farmer Banner"] = 1; // VIP 4 slots to verify no duplicate Doll is queued!
+  game.craftingBox.recipes = {
+    Cushion: {
+      name: "Cushion", type: "collectible", time: 0,
+      ingredients: [{ collectible: "Feather" }, { collectible: "Wool" }],
+    },
+    Doll: {
+      name: "Doll", type: "collectible", time: 2 * 3600 * 1000,
+      ingredients: [{ collectible: "Cushion" }, { collectible: "Leather" }, { collectible: "Wool" }],
+    },
+    "Juicy Doll": {
+      name: "Juicy Doll", type: "collectible", time: 8 * 3600 * 1000,
+      ingredients: [{ collectible: "Doll" }, { collectible: "Tomato" }, { collectible: "Tomato" }],
+    },
+  };
+  controls["crafting-recipe-1"].value = "Juicy Doll";
+  controls["crafting-amount-1"].value = "1";
+
+  // Step 1: starts Cushion (Instant sub-recipe)
+  assert.equal(api.tick(game), true);
+  assert.equal(events.length, 1);
+  assert.deepEqual(events[0].ingredients.slice(0, 2), [{ collectible: "Feather" }, { collectible: "Wool" }]);
+
+  // Confirm Cushion -> quota for Juicy Doll stays 1, immediately chains into Doll (timed sub-recipe)
+  game.inventory.Feather -= 1;
+  game.inventory.Wool -= 1;
+  game.inventory.Cushion = 1;
+  api.tick(game);
+  assert.equal(controls["crafting-amount-1"].value, "1");
+  assert.equal(events.length, 2);
+  assert.deepEqual(events[1].ingredients.slice(0, 3), [{ collectible: "Cushion" }, { collectible: "Leather" }, { collectible: "Wool" }]);
+
+  // Confirm Doll queued -> quota stays 1, does NOT queue a 2nd Doll even with VIP 4 slots!
+  const dollId = events[1].queueItemId;
+  game.inventory.Cushion = 0;
+  game.craftingBox.queue.push({ id: dollId, name: "Doll", type: "collectible", startedAt: now, baseDurationMs: 7200000, readyAt: now + 7200000 });
+  api.tick(game);
+  assert.equal(controls["crafting-amount-1"].value, "1");
+  assert.equal(events.length, 2);
+  assert.match(controls["crafting-status"].textContent, /đang chờ Doll trong hàng chờ/);
+
+  // Doll finishes -> collect -> immediately starts Juicy Doll!
+  game.craftingBox.queue[0].startedAt = now - 8000000;
+  game.craftingBox.queue[0].readyAt = now - 1000;
+  api.clearSave();
+  api.resetCooldown();
+  assert.equal(api.tick(game), true);
+  assert.equal(events[2].type, "crafting.collected");
+
+  game.craftingBox.queue = [];
+  game.inventory.Doll = 1;
+  api.tick(game);
+  assert.equal(events.length, 4);
+  assert.deepEqual(events[3].ingredients.slice(0, 3), [{ collectible: "Doll" }, { collectible: "Tomato" }, { collectible: "Tomato" }]);
+
+  // Confirm Juicy Doll queued -> NOW quota decrements 1 -> 0!
+  game.craftingBox.queue.push({ id: events[3].queueItemId, name: "Juicy Doll", type: "collectible", startedAt: now, baseDurationMs: 28800000, readyAt: now + 28800000 });
+  api.tick(game);
+  assert.equal(controls["crafting-amount-1"].value, "0");
+});
+
+test("reports exact missing base ingredient and does not waste sub-recipes when base ingredient is missing", () => {
+  const { api, game, controls, events } = setup();
+  game.inventory = { Feather: 5, Wool: 9, Leather: 4, Tomato: 0 };
+  game.craftingBox.recipes = {
+    Doll: {
+      name: "Doll", type: "collectible", time: 2 * 3600 * 1000,
+      ingredients: [{ collectible: "Leather" }, { collectible: "Wool" }],
+    },
+    "Juicy Doll": {
+      name: "Juicy Doll", type: "collectible", time: 8 * 3600 * 1000,
+      ingredients: [{ collectible: "Doll" }, { collectible: "Tomato" }, { collectible: "Tomato" }],
+    },
+  };
+  controls["crafting-recipe-1"].value = "Juicy Doll";
+  controls["crafting-amount-1"].value = "1";
+
+  // Tomato (0/2) is missing -> must NOT craft Doll; must report missing Tomato clearly
+  assert.equal(api.tick(game), false);
+  assert.equal(events.length, 0);
+  assert.match(controls["crafting-status"].textContent, /Ô 1 \(Juicy Doll\): thiếu Tomato \(0\/2\)/);
+});
+
+test("syncCraftingOptions refreshes when collectibles change even if inventory reference is unchanged", () => {
+  const { api, game, controls } = setup();
+  game.inventory.Timber = 1;
+  game.collectibles = { Timber: [{ id: "t1", coordinates: { x: 1, y: 1 } }] };
+  api.tick(game);
+  const optBefore = controls["crafting-recipe-1"].options.find(o => o.value === "Basic Bed")?.text;
+  assert.match(optBefore, /×0$/);
+
+  // Lift Timber off island (new collectibles object, same inventory reference)
+  game.collectibles = {};
+  api.resetCooldown();
+  api.tick(game);
+  const optAfter = controls["crafting-recipe-1"].options.find(o => o.value === "Basic Bed")?.text;
+  assert.match(optAfter, /×1$/);
+});
