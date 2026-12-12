@@ -186,3 +186,148 @@ test("icon resolves to its React clickable parent and ignores decorative lightni
   button.matches = selector => selector.includes("disabled");
   assert.equal(resolve(image), null);
 });
+
+test("Tree Blitz uses dynamic 75% recovery threshold for boosted trees and ignores unplaced trees", () => {
+  const s = setup();
+  const choppedAt = 1000 + 24 * 3600000 - 900 * 1000;
+  // Placed tree with Foreman Beaver (baseDurationMs = 60m = 3600s -> 75% = 2700s) + 1 unplaced tree in inventory.
+  s.game.trees = {
+    1: { x: 2, y: 3, wood: { choppedAt, baseDurationMs: 3600 * 1000 } },
+    2: { wood: { choppedAt: 0 } },
+  };
+  s.recoveringTrees.set("1", 2400); // 40m < 45m -> blocked
+  assert.equal(s.tick(), false);
+  assert.deepEqual(s.clicks, []);
+  s.recoveringTrees.set("1", 2700); // 45m >= 45m -> triggers, ignoring unplaced tree #2
+  assert.equal(s.tick(), true);
+  assert.deepEqual(s.clicks, ["open"]);
+});
+
+test("Tree Blitz respects 2x Totem window (30m full recovery -> 22.5m threshold)", () => {
+  const s = setup();
+  const choppedAt = 1000 + 24 * 3600000 - 400 * 1000;
+  const phaserTreeReadyAt = tree => tree.wood.choppedAt + 1800 * 1000; // 30m total with Beaver + Totem
+  const fn = new Function("phaserTreeReadyAt", `${body} return allTreesChopped;`)(phaserTreeReadyAt);
+  const game = { trees: { 1: { x: 1, y: 1, wood: { choppedAt, baseDurationMs: 3600 * 1000 } } } };
+  assert.equal(fn(game, new Map([["1", 1300]])), false); // 21.6m < 22.5m
+  assert.equal(fn(game, new Map([["1", 1400]])), true);  // 23.3m >= 22.5m
+});
+
+test("direct skill.used dispatch binds bridge `this`, verifies timestamp, and skips DOM modal", () => {
+  let now = 1000 + 24 * 3600000;
+  const dispatched = [], clicks = [];
+  const bridge = {
+    tag: "live-bridge",
+    dispatch(evt) {
+      assert.equal(this, bridge);
+      dispatched.push(evt);
+    },
+  };
+  const game = {
+    trees: { 1: { x: 1, y: 1, wood: { choppedAt: now - 300000, baseDurationMs: 3600 * 1000 } } },
+    bumpkin: { skills: { "Tree Blitz": 1 }, previousPowerUseAt: {} },
+  };
+  const deps = {
+    uiEl: id => ({ checked: id !== "auto-recover" }),
+    SUPPORTED_POWER_SKILLS: ["Instant Growth", "Tree Blitz", "Salt Surge"],
+    powerSkillSelections: { "Tree Blitz": true },
+    renderPowerSkills: () => {},
+    enabled: { wood: true },
+    Date: { now: () => now },
+    log: () => {},
+    powerStatus: () => {},
+    gameBridge: () => bridge,
+    powerOpener: () => { clicks.push("open"); return { icon: {}, opener: { id: "open" } }; },
+    powerAlertVisible: () => true,
+    powerClick: () => { clicks.push("click"); return true; },
+    stop: () => { throw new Error("unexpected stop"); },
+  };
+  const tick = new Function(...Object.keys(deps),
+    `let power=null, nextPowerCheck=0, pending=null, saving=null; ${body} return tickPower;`)(...Object.values(deps));
+  assert.equal(tick(game, new Map(), new Map([["1", 3000]])), true);
+  assert.deepEqual(dispatched, [{ type: "skill.used", skill: "Tree Blitz" }]);
+  assert.deepEqual(clicks, []);
+  game.bumpkin.previousPowerUseAt["Tree Blitz"] = now + 1;
+  assert.equal(tick(game, new Map(), new Map([["1", 3000]])), true);
+  assert.equal(dispatched.length, 1);
+});
+
+test("new Power Skills default unchecked and enforce anti-waste guards when opted in", () => {
+  let now = 1000 + 120 * 3600000;
+  const dispatched = [];
+  const bridge = { dispatch: evt => dispatched.push(evt) };
+  const skillsList = [
+    "Instant Growth", "Tree Blitz", "Salt Surge", "Barnyard Rouse",
+    "Petal Blessed", "Instant Gratification", "Greenhouse Guru", "Grease Lightning",
+  ];
+  function runWith(game, selections, candidates = new Map(), toggles = {}) {
+    dispatched.length = 0;
+    const deps = {
+      uiEl: id => ({ checked: toggles[id] ?? (id === "power") }),
+      SUPPORTED_POWER_SKILLS: skillsList,
+      powerSkillSelections: selections,
+      renderPowerSkills: () => {},
+      enabled: { wood: true, crop: true },
+      Date: { now: () => now },
+      log: () => {},
+      powerStatus: () => {},
+      gameBridge: () => bridge,
+      stop: () => {},
+    };
+    const tick = new Function(...Object.keys(deps),
+      `let power=null, nextPowerCheck=0, pending=null, saving=null; ${body} return tickPower;`)(...Object.values(deps));
+    tick(game, candidates, new Map());
+    return [...dispatched];
+  }
+
+  // New skill (Salt Surge) defaults OFF when not in powerSkillSelections
+  const saltGame = {
+    bumpkin: { skills: { "Salt Surge": 1 }, previousPowerUseAt: {} },
+    inventory: { "Salt Rake": 5 },
+    saltFarm: { nodes: { 0: { salt: { storedCharges: 0, nextChargeAt: now + 3600000 } } } },
+  };
+  assert.deepEqual(runWith(saltGame, {}), []);
+
+  // Salt Surge waits when auto-rake is ON and a node still has ready charges
+  const saltReadyGame = {
+    ...saltGame,
+    saltFarm: { nodes: { 0: { salt: { storedCharges: 1, nextChargeAt: now + 3600000 } } } },
+  };
+  assert.deepEqual(runWith(saltReadyGame, { "Salt Surge": true }, new Map(), { power: true, "salt-nodes": true }), []);
+  // Fires once all nodes have 0 ready charges
+  assert.deepEqual(runWith(saltGame, { "Salt Surge": true }, new Map(), { power: true, "salt-nodes": true }), [
+    { type: "skill.used", skill: "Salt Surge" },
+  ]);
+
+  // Instant Growth waits while crop harvest/plant candidates exist, fires when growing crop present
+  const cropGame = {
+    bumpkin: { skills: { "Instant Growth": 1 }, previousPowerUseAt: {} },
+    crops: { 1: { x: 1, y: 1, crop: { name: "Wheat", plantedAt: now - 1000 } } },
+  };
+  assert.deepEqual(runWith(cropGame, { "Instant Growth": true }, new Map([["crop:1", { kind: "crop", action: "trồng" }]])), []);
+  assert.deepEqual(runWith(cropGame, { "Instant Growth": true }, new Map()), [
+    { type: "skill.used", skill: "Instant Growth" },
+  ]);
+
+  // Instant Gratification requires an active cooking recipe
+  const cookIdle = {
+    bumpkin: { skills: { "Instant Gratification": 1 }, previousPowerUseAt: {} },
+    buildings: { "Fire Pit": [{ coordinates: { x: 0, y: 0 }, crafting: [{ readyAt: now - 1000 }] }] },
+  };
+  assert.deepEqual(runWith(cookIdle, { "Instant Gratification": true }), []);
+  cookIdle.buildings["Fire Pit"][0].crafting[0].readyAt = now + 60000;
+  assert.deepEqual(runWith(cookIdle, { "Instant Gratification": true }), [
+    { type: "skill.used", skill: "Instant Gratification" },
+  ]);
+
+  // Barnyard Rouse requires a sleeping animal
+  const animalAwake = {
+    bumpkin: { skills: { "Barnyard Rouse": 1 }, previousPowerUseAt: {} },
+    henHouse: { animals: { 1: { awakeAt: now - 1000 } } },
+  };
+  assert.deepEqual(runWith(animalAwake, { "Barnyard Rouse": true }), []);
+  animalAwake.henHouse.animals[1].awakeAt = now + 3600000;
+  assert.deepEqual(runWith(animalAwake, { "Barnyard Rouse": true }), [
+    { type: "skill.used", skill: "Barnyard Rouse" },
+  ]);
+});

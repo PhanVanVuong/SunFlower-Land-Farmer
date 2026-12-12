@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.33
+// @version      1.5.34
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -91,7 +91,11 @@
     }
     return removed;
   }
-  const SUPPORTED_POWER_SKILLS = Object.freeze(["Instant Growth", "Tree Blitz"]);
+  const SUPPORTED_POWER_SKILLS = Object.freeze([
+    "Instant Growth", "Tree Blitz", "Salt Surge", "Barnyard Rouse",
+    "Petal Blessed", "Instant Gratification", "Greenhouse Guru", "Grease Lightning",
+  ]);
+  const DEFAULT_ENABLED_POWER_SKILLS = new Set(["Instant Growth", "Tree Blitz"]);
   const COOKING_BUILDINGS = { firepit: "Fire Pit", kitchen: "Kitchen", bakery: "Bakery", deli: "Deli", smoothie: "Smoothie Shack", fishmarket: "Fish Market" };
   const SALT_FISH_LEGACY_MAP = {
     "Angel Fish": "Angelfish",
@@ -902,8 +906,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           </div>
         </details>
         <details id="power-settings" class="section-group panel-card" data-tab="settings"><summary>⚡ Kỹ năng · Power Skills</summary>
-          <label><input id="power" type="checkbox"> Tự dùng Power Skills khi có dấu ! trên nút ⚡</label>
-          <small>Chỉ dùng Instant Growth và Tree Blitz đã mở khóa · tích chọn skill được phép tự dùng:</small>
+          <label><input id="power" type="checkbox"> Tự dùng Power Skills khi sẵn sàng</label>
+          <small>Hỗ trợ 8 Power Skills hồi chiêu đã mở khóa · tích chọn skill được phép tự dùng:</small>
           <div id="power-skills-list" role="group" aria-label="Power Skills"></div>
           <p id="power-status" class="info-banner" role="status">Power Skills: đang tắt.</p>
         </details>
@@ -1176,8 +1180,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     group.after(seedStatus);
   }
   const settingsControls = [...ui.querySelectorAll("input:not([data-ui-only]),textarea:not([data-ui-only]),select:not([data-ui-only])")];
-  const powerSkillSelections = Object.fromEntries(SUPPORTED_POWER_SKILLS.map(name =>
-    [name, savedSettings.powerSkills?.[name] !== false]));
+  const powerSkillSelections = Object.fromEntries(SUPPORTED_POWER_SKILLS.map(name => {
+    const saved = savedSettings.powerSkills?.[name];
+    return [name, typeof saved === "boolean" ? saved : DEFAULT_ENABLED_POWER_SKILLS.has(name)];
+  }));
   const DELIVERY_TICKET_NPCS = ["pumpkin' pete", "bert", "finley", "raven", "miranda", "finn", "pharaoh", "cornwell", "timmy", "tywin", "jester"];
   const DELIVERY_COIN_NPCS = ["peggy", "blacksmith", "betty", "corale", "tango", "old salty", "victoria"];
   const DELIVERY_SFL_NPCS = ["grimbly", "grimtooth", "grubnuk", "gambit", "gordo", "guria"];
@@ -4346,7 +4352,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       const input = document.createElement("input");
       input.type = "checkbox";
       input.dataset.powerSkill = name;
-      input.checked = powerSkillSelections[name] !== false;
+      input.checked = Boolean(powerSkillSelections[name]);
       input.addEventListener("change", () => {
         powerSkillSelections[name] = input.checked;
         saveSettings();
@@ -4772,7 +4778,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         const rect = node.getBoundingClientRect();
         if (rect.width >= 340 && rect.height >= 180 &&
           /\bUse\b/.test(node.textContent || "") &&
-          /Instant Growth|Tree Blitz/.test(node.textContent || "")) return node;
+          SUPPORTED_POWER_SKILLS.some(name => (node.textContent || "").includes(name))) return node;
       }
     }
     return null;
@@ -4957,15 +4963,74 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   }
 
   function allTreesChopped(game, recoveringTrees) {
-    const ids = Object.keys(game.trees || {});
-    return ids.length > 0 && ids.every(id => {
+    const entries = placedEntries(game.trees);
+    return entries.length > 0 && entries.every(([id, tree]) => {
       const seconds = recoveringTrees.get(id);
-      return Number.isFinite(seconds) && seconds >= 90 * 60;
+      const minSec = treeRecoveryFullSeconds(tree, game) * 0.75;
+      return Number.isFinite(seconds) && seconds >= minSec;
     });
   }
 
+  function placedEntries(table) {
+    const entries = Object.entries(table || {});
+    const hasCoords = entries.some(([, item]) => item && (Number.isFinite(item.x) || Number.isFinite(item.y)));
+    return hasCoords ? entries.filter(([, item]) => Number.isFinite(item?.x) && Number.isFinite(item?.y)) : entries;
+  }
+
+  function treeRecoveryFullSeconds(tree, game) {
+    const choppedAt = Number(tree?.wood?.choppedAt || 0);
+    if (Number.isFinite(tree?.wood?.baseDurationMs) && choppedAt > 0) {
+      if (typeof phaserTreeReadyAt === "function") {
+        return Math.max(1, (phaserTreeReadyAt(tree, game) - choppedAt) / 1000);
+      }
+      if (typeof collectBoostWindows === "function" && typeof computeReadyAt === "function") {
+        const w = collectBoostWindows(game, {
+          "Super Totem": 2, "Time Warp Totem": 2, "Timber Hourglass": 1.35, "Badger Shrine": 1.35,
+        });
+        return Math.max(1, (computeReadyAt(choppedAt, Number(tree.wood.baseDurationMs), w) - choppedAt) / 1000);
+      }
+      return Math.max(1, Number(tree.wood.baseDurationMs) / 1000);
+    }
+    let totalSec = 7200;
+    const colls = game?.collectibles || {};
+    const hasBeaver = ["Apprentice Beaver", "Foreman Beaver"].some(name =>
+      Array.isArray(colls[name]) && colls[name].some(item => item?.coordinates));
+    if (hasBeaver) totalSec *= 0.5;
+    const tcVal = game?.bumpkin?.skills?.["Tree Charge"];
+    if (tcVal) {
+      const lvl = Math.max(1, Math.min(3, Number(tcVal) || 1));
+      totalSec *= [0.9, 0.8, 0.7][Math.floor(lvl) - 1];
+    }
+    if (choppedAt > 0 && typeof collectBoostWindows === "function" && typeof computeReadyAt === "function") {
+      const w = collectBoostWindows(game, {
+        "Super Totem": 2, "Time Warp Totem": 2, "Timber Hourglass": 1.35, "Badger Shrine": 1.35,
+      });
+      return Math.max(1, (computeReadyAt(choppedAt, totalSec * 1000, w) - choppedAt) / 1000);
+    }
+    return totalSec;
+  }
+
+  function treeBlitzThresholdLabel(game) {
+    const entries = placedEntries(game.trees);
+    const secs = entries.map(([, tree]) => treeRecoveryFullSeconds(tree, game) * 0.75).filter(Number.isFinite);
+    const minSec = secs.length ? Math.min(...secs) : 90 * 60;
+    const mins = Math.max(1, Math.round(minSec / 60));
+    const h = Math.floor(mins / 60), m = mins % 60;
+    return h > 0 ? (m > 0 ? `${h} giờ ${m} phút` : `${h} giờ`) : `${m} phút`;
+  }
+
   function powerReadyAt(game, name) {
-    const ranks = name === "Tree Blitz" ? [24, 18, 12] : [72, 60, 48];
+    const cooldowns = {
+      "Instant Growth": [72, 60, 48],
+      "Tree Blitz": [24, 18, 12],
+      "Salt Surge": [72, 60, 48],
+      "Barnyard Rouse": [120, 96, 84],
+      "Petal Blessed": [96, 84, 72],
+      "Instant Gratification": [96, 84, 72],
+      "Greenhouse Guru": [96, 84, 72],
+      "Grease Lightning": [96, 84, 72],
+    };
+    const ranks = cooldowns[name] || [72, 60, 48];
     const level = Math.max(1, Math.min(3, Number(game.bumpkin?.skills?.[name]) || 1));
     const equipped = new Set([
       ...Object.values(game.bumpkin?.equipped || {}),
@@ -4978,29 +5043,183 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   }
 
   function tickPower(game, candidates, recoveringTrees, sharedNodes = null) {
+    const isSelectedSkill = name => powerSkillSelections[name] !== undefined
+      ? Boolean(powerSkillSelections[name])
+      : (name === "Instant Growth" || name === "Tree Blitz");
+    const placedOf = table => {
+      if (typeof placedEntries === "function") return placedEntries(table);
+      const entries = Object.entries(table || {});
+      const hasCoords = entries.some(([, item]) => item && (Number.isFinite(item.x) || Number.isFinite(item.y)));
+      return hasCoords ? entries.filter(([, item]) => Number.isFinite(item?.x) && Number.isFinite(item?.y)) : entries;
+    };
+    const checkSkill = (name, now) => {
+      switch (name) {
+        case "Tree Blitz": {
+          const ok = enabled.wood && !saving &&
+            ![...candidates.values()].some(c => c.kind === "wood") &&
+            allTreesChopped(game, recoveringTrees);
+          const label = typeof treeBlitzThresholdLabel === "function" ? treeBlitzThresholdLabel(game) : "1 giờ 30 phút";
+          return { ok, reason: ok ? "" : `Tree Blitz chờ chặt/lưu hết cây và thời gian hồi mỗi cây từ ${label}.` };
+        }
+        case "Instant Growth": {
+          if (enabled.crop && [...candidates.values()].some(c => c.kind === "crop" && ["thu hoạch", "trồng"].includes(c.action))) {
+            return { ok: false, reason: "Instant Growth chờ thu hoạch & trồng xong hết ô crop." };
+          }
+          if (!game.crops || typeof game.crops !== "object") return { ok: true, reason: "" };
+          const plots = placedOf(game.crops);
+          const hasGrowing = plots.some(([, p]) => p?.crop && (typeof phaserCropReady === "function" ? !phaserCropReady(p, game, now) : true));
+          return { ok: hasGrowing, reason: hasGrowing ? "" : "Instant Growth chờ có cây hoa màu đang lớn." };
+        }
+        case "Salt Surge": {
+          const nodes = Object.values(game.saltFarm?.nodes || game.saltNodes || {});
+          if (!nodes.length) return { ok: false, reason: "Salt Surge: chưa mở khóa Salt Farm." };
+          const isNodeReady = n => typeof saltNodeReady === "function"
+            ? saltNodeReady(n, now)
+            : (Number(n?.salt?.storedCharges || 0) > 0 || (Number.isFinite(Number(n?.salt?.nextChargeAt)) && Number(n.salt.nextChargeAt) <= now));
+          const autoRake = typeof uiEl === "function" && Boolean(uiEl("salt-nodes")?.checked) && Number(game.inventory?.["Salt Rake"] || 0) >= 1;
+          if (autoRake && nodes.some(isNodeReady)) {
+            return { ok: false, reason: "Salt Surge chờ cào hết charge muối sẵn sàng." };
+          }
+          const lvl = Number(game.sculptures?.["Salt Sculpture"]?.level || 0);
+          const maxCharges = 3 + (lvl >= 3 ? 1 : 0) + (lvl >= 6 ? 1 : 0);
+          const needsCharge = nodes.some(n => {
+            const stored = Number(n?.salt?.storedCharges || 0);
+            const extra = Number.isFinite(Number(n?.salt?.nextChargeAt)) && Number(n.salt.nextChargeAt) <= now ? 1 : 0;
+            return stored + extra < maxCharges;
+          });
+          return { ok: needsCharge, reason: needsCharge ? "" : "Salt Surge: tất cả mỏ muối đã đầy charge." };
+        }
+        case "Barnyard Rouse": {
+          const animals = [
+            ...Object.values(game.henHouse?.animals || {}),
+            ...Object.values(game.barn?.animals || {}),
+          ];
+          if (!animals.length) return { ok: false, reason: "Barnyard Rouse: chưa có thú trong chuồng." };
+          const awakeOf = a => typeof henAwakeAt === "function" ? henAwakeAt(a, game) : Number(a?.awakeAt || 0);
+          if (!animals.some(a => awakeOf(a) >= now)) {
+            return { ok: false, reason: "Barnyard Rouse: chưa có thú nào đang ngủ." };
+          }
+          const autoHen = typeof uiEl === "function" && Boolean(uiEl("hen-house")?.checked);
+          if (autoHen && animals.some(a => awakeOf(a) < now && a.state !== "sick")) {
+            return { ok: false, reason: "Barnyard Rouse chờ chăm xong thú đang thức." };
+          }
+          return { ok: true, reason: "" };
+        }
+        case "Petal Blessed": {
+          const beds = placedOf(game.flowers?.flowerBeds);
+          if (!beds.length) return { ok: false, reason: "Petal Blessed: chưa đặt luống hoa." };
+          const fWindows = typeof collectBoostWindows === "function" ? collectBoostWindows(game, {
+            "Super Totem": 2, "Time Warp Totem": 2, "Blossom Hourglass": 1.25, "Hummingbird Shrine": 1.25,
+          }) : [];
+          const isFlowerReady = fl => {
+            if (!fl) return false;
+            if (fl.baseDurationMs === 0) return true;
+            const seed = typeof FLOWER_RECIPES === "object" ? FLOWER_RECIPES[fl.name]?.seed : null;
+            const days = typeof FLOWER_GROW_DAYS === "object" && seed ? (FLOWER_GROW_DAYS[seed] || 1) : 1;
+            const baseMs = Number.isFinite(fl.baseDurationMs) ? fl.baseDurationMs : days * 86400 * 1000;
+            const readyAt = typeof computeReadyAt === "function"
+              ? computeReadyAt(Number(fl.plantedAt || 0), baseMs, fWindows)
+              : Number(fl.plantedAt || 0) + baseMs;
+            return now > readyAt;
+          };
+          const autoFlower = typeof uiEl === "function" && Boolean(uiEl("flower-plant")?.checked);
+          if (autoFlower && beds.some(([, b]) => !b?.flower || isFlowerReady(b.flower))) {
+            return { ok: false, reason: "Petal Blessed chờ thu & trồng kín luống hoa." };
+          }
+          const hasGrowing = beds.some(([, b]) => b?.flower && !isFlowerReady(b.flower));
+          return { ok: hasGrowing, reason: hasGrowing ? "" : "Petal Blessed: chưa có hoa đang mọc." };
+        }
+        case "Instant Gratification": {
+          const bNames = typeof COOKING_BUILDINGS === "object"
+            ? Object.values(COOKING_BUILDINGS)
+            : ["Fire Pit", "Kitchen", "Bakery", "Deli", "Smoothie Shack", "Fish Market"];
+          const cooking = bNames.some(bn => {
+            const b = game.buildings?.[bn]?.[0];
+            return Boolean(b?.coordinates) && Array.isArray(b.crafting) &&
+              b.crafting.some(item => Number(item?.readyAt || 0) > now);
+          });
+          return { ok: cooking, reason: cooking ? "" : "Instant Gratification: chưa có nhà bếp nào đang nấu." };
+        }
+        case "Greenhouse Guru": {
+          const pots = Object.values(game.greenhouse?.pots || {});
+          const ghGrowMs = { Rice: 32 * 3600000, Olive: 44 * 3600000, Grape: 12 * 3600000 };
+          const growing = pots.some(pot => {
+            const pl = pot?.plant;
+            if (!pl || pl.baseDurationMs === 0) return false;
+            const baseMs = Number.isFinite(pl.baseDurationMs) ? pl.baseDurationMs : (ghGrowMs[pl.name] || 12 * 3600000);
+            return Number(pl.plantedAt || 0) + baseMs > now;
+          });
+          return { ok: growing, reason: growing ? "" : "Greenhouse Guru: chưa có chậu Greenhouse đang trồng." };
+        }
+        case "Grease Lightning": {
+          const reserves = placedOf(game.oilReserves);
+          const oilWindows = typeof collectBoostWindows === "function"
+            ? collectBoostWindows(game, { "Stag Shrine": 1.35 }) : [];
+          const refilling = reserves.some(([, r]) => {
+            const oil = r?.oil;
+            if (!oil) return false;
+            const baseMs = oil.baseDurationMs ?? 20 * 3600 * 1000;
+            const readyAt = typeof computeReadyAt === "function"
+              ? computeReadyAt(Number(oil.drilledAt || 0), baseMs, oilWindows)
+              : Number(oil.drilledAt || 0) + baseMs;
+            return now <= readyAt;
+          });
+          return { ok: refilling, reason: refilling ? "" : "Grease Lightning: chưa có mỏ dầu đang hồi." };
+        }
+        default:
+          return { ok: true, reason: "" };
+      }
+    };
+    const getDispatcher = () => {
+      const bridge = typeof gameBridge === "function" ? gameBridge(sharedNodes) : null;
+      if (typeof bridge?.dispatch === "function") return evt => bridge.dispatch(evt);
+      const service = typeof gameMachine === "function" ? gameMachine(sharedNodes) : null;
+      if (typeof service?.send === "function") return evt => service.send(evt);
+      return null;
+    };
     const unlockedSkills = SUPPORTED_POWER_SKILLS.filter(name =>
       Object.hasOwn(game.bumpkin?.skills || {}, name));
     renderPowerSkills(unlockedSkills);
     if (!power) {
       const now = Date.now();
-      const selectedSkills = unlockedSkills.filter(name => powerSkillSelections[name] !== false &&
-        (name !== "Tree Blitz" || (enabled.wood && !saving &&
-          ![...candidates.values()].some(candidate => candidate.kind === "wood") &&
-          allTreesChopped(game, recoveringTrees))));
+      const chosenSkills = unlockedSkills.filter(isSelectedSkill);
+      let firstBlocked = "";
+      const selectedSkills = chosenSkills.filter(name => {
+        const check = checkSkill(name, now);
+        if (!check.ok && !firstBlocked) firstBlocked = check.reason;
+        return check.ok;
+      });
       const readySkills = selectedSkills.filter(name => powerReadyAt(game, name) <= now);
       let waiting = "";
       const powerCb = uiEl("power");
       if (!powerCb || !powerCb.checked) waiting = "đang tắt.";
       else if (!unlockedSkills.length) waiting = "chưa mở khóa skill nào.";
-      else if (!unlockedSkills.some(name => powerSkillSelections[name] !== false)) waiting = "chưa chọn skill nào để tự dùng.";
+      else if (!chosenSkills.length) waiting = "chưa chọn skill nào để tự dùng.";
       else if (pending) waiting = "chờ xác nhận thao tác cuối.";
       else if (Date.now() < nextPowerCheck) waiting = "chờ lần kiểm tra tiếp theo.";
-      else if (!selectedSkills.length) waiting = "Tree Blitz chờ chặt/lưu hết cây và thời gian hồi mỗi cây từ 1 giờ 30 phút.";
+      else if (!selectedSkills.length) waiting = firstBlocked || "đang chờ điều kiện kích hoạt skill.";
       if (waiting) { powerStatus(waiting); return false; }
       if (!readySkills.length) {
         const minutes = Math.max(1, Math.ceil((Math.min(...selectedSkills.map(name => powerReadyAt(game, name))) - now) / 60000));
         powerStatus(`skill đã chọn đang hồi; còn ${Math.floor(minutes / 60)} giờ ${minutes % 60} phút.`);
         return false;
+      }
+      const dispatch = getDispatcher();
+      if (dispatch) {
+        const skillName = readySkills[0];
+        try {
+          dispatch({ type: "skill.used", skill: skillName });
+          power = {
+            mode: "direct", stage: "verify", started: Date.now(), skillName,
+            beforeUses: { ...(game.bumpkin?.previousPowerUseAt || {}) },
+          };
+          powerStatus(`đang kích hoạt ${skillName}...`);
+          return true;
+        } catch (err) {
+          log(`Power Skills (${skillName}): ${err?.message || err}`, "warn");
+          nextPowerCheck = Date.now() + 15000;
+          return false;
+        }
       }
       nextPowerCheck = Date.now() + 2000;
       const target = powerOpener();
@@ -5024,7 +5243,30 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     }
     const powerCb = uiEl("power");
     if (!powerCb || !powerCb.checked) {
+      if (power.mode === "direct") {
+        power = null;
+        return false;
+      }
       stop("Tự dùng Power Skills đã tắt; hãy đóng bảng skill.");
+      return true;
+    }
+    if (power.mode === "direct") {
+      const usedAt = game.bumpkin?.previousPowerUseAt?.[power.skillName] ?? 0;
+      if (usedAt > (power.beforeUses[power.skillName] ?? 0)) {
+        log(`Đã xác nhận dùng ${power.skillName}.`, "success");
+        powerStatus(`đã kích hoạt ${power.skillName}.`);
+        power = null;
+        nextPowerCheck = Date.now() + 5000;
+        pending = null;
+        return true;
+      }
+      if (Date.now() - power.started > 6000) {
+        log(`Power Skills: chưa xác nhận được ${power.skillName}; thử lại sau.`, "warn");
+        power = null;
+        nextPowerCheck = Date.now() + 15000;
+        return false;
+      }
+      powerStatus(`đang xác nhận ${power.skillName}...`);
       return true;
     }
     const dialog = powerDialog();
@@ -5078,14 +5320,14 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (!dialog) return true;
     if (power.stage === "open") {
       while (power.skills[power.skillIndex] &&
-        (powerSkillSelections[power.skills[power.skillIndex]] === false ||
+        (!isSelectedSkill(power.skills[power.skillIndex]) ||
           powerReadyAt(game, power.skills[power.skillIndex]) > Date.now()))
         power.skillIndex++;
       power.skillName = power.skills[power.skillIndex] || "";
+      const openCheck = power.skillName ? checkSkill(power.skillName, Date.now()) : { ok: true, reason: "" };
       if (!power.skillName) { power.stage = "close"; }
-      else if (power.skillName === "Tree Blitz" &&
-        (!enabled.wood || saving || !allTreesChopped(game, recoveringTrees))) {
-        powerStatus("Tree Blitz chờ chặt/lưu hết cây và thời gian hồi mỗi cây từ 1 giờ 30 phút.");
+      else if (!openCheck.ok) {
+        powerStatus(openCheck.reason || `Bỏ qua ${power.skillName}: chưa đủ điều kiện.`);
         power.skillIndex++;
       }
       else {
@@ -5101,7 +5343,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     }
     const skillName = power.skillName;
     if (!skillName) return true;
-    if (["selected", "confirm"].includes(power.stage) && powerSkillSelections[skillName] === false) {
+    if (["selected", "confirm"].includes(power.stage) && !isSelectedSkill(skillName)) {
       power.stage = "close";
       return true;
     }
@@ -5113,11 +5355,13 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       }
       return true;
     }
-    if (skillName === "Tree Blitz" && ["selected", "confirm"].includes(power.stage) &&
-      (!enabled.wood || saving || !allTreesChopped(game, recoveringTrees))) {
-      powerStatus("Bỏ qua Tree Blitz: cây chưa chặt/lưu xong hoặc còn hồi dưới 1 giờ 30 phút.");
-      power.skillIndex++;
-      power.stage = "open";
+    if (["selected", "confirm"].includes(power.stage)) {
+      const recheck = checkSkill(skillName, Date.now());
+      if (!recheck.ok) {
+        powerStatus(`Bỏ qua ${skillName}: ${recheck.reason}`);
+        power.skillIndex++;
+        power.stage = "open";
+      }
     }
     if (power.stage === "selected") {
       if (!/Power Skill Ready/.test(dialog.textContent)) {
