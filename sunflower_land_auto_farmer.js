@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.34
+// @version      1.5.35
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -399,7 +399,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       .option-card>input[type=checkbox]{appearance:none;width:30px;height:18px;border-radius:12px;background:#2d3d35;position:relative;border:1px solid #52675a;display:block}.option-card>input[type=checkbox]::after{content:'';position:absolute;width:12px;height:12px;left:2px;top:2px;border-radius:50%;background:#aec0b1}.option-card>input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}.option-card>input[type=checkbox]:checked::after{left:14px;background:#21351d}
       .fields{gap:7px}.fields>label,.field-card{background:#101e1a;border:1px solid #2e4337;border-radius:9px;padding:9px;margin:4px 0;color:#b7c9b8;font-size:10px}.fields input{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;min-height:36px;margin-top:7px}.fields input:focus{border-color:var(--accent)}
       .seed-block{background:#101e1a;border:1px solid #2e4337;border-radius:9px;padding:9px;margin:8px 0}.block-caption{display:block;font-size:9px;font-weight:700;letter-spacing:1px;color:#b4cd9c;margin-bottom:7px}.seed-block .seed-priority-row{gap:5px;position:relative}.seed-block .seed-priority-cell .item-picker{position:static;margin:0}.seed-block .seed-priority-cell .seed-short-name{font-size:9px;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.seed-block .seed-priority-cell>label{color:#b4cd9c;font-size:10px}.seed-block .seed-priority-cell .item-options{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:30;background:#0d1916;border:1px solid #527348;border-radius:10px;box-shadow:0 12px 28px #000b;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:6px;max-height:240px;overflow-y:auto}.seed-block .seed-priority-cell .item-options button{min-width:0;min-height:56px;padding:5px 3px;border-radius:7px;border-color:#2b3f33;background:#14241d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:9px;line-height:1.15;text-align:center;overflow-wrap:anywhere}.seed-block .seed-priority-cell .item-options button:hover{border-color:#7c9c6e;background:#1e3529}.seed-block .seed-priority-cell .item-options button img{width:24px;height:24px}
-      .info-banner{border:1px solid #4a6045;background:#233523;border-radius:8px;padding:8px 10px!important;color:#d9e7cc!important;margin:8px 0!important;font-size:10px!important;line-height:1.5}#power-skills-list label{background:#101e1a;padding:10px 6px;min-height:48px;align-items:center}#power-skills-list label:has(input:checked){background:#253922;border-color:#638350}
+      .info-banner{border:1px solid #4a6045;background:#233523;border-radius:8px;padding:8px 10px!important;color:#d9e7cc!important;margin:8px 0!important;font-size:10px!important;line-height:1.5}#power-skills-list label{background:#101e1a;padding:7px 8px;min-height:46px;align-items:flex-start;gap:6px}#power-skills-list label:has(input:checked){background:#253922;border-color:#638350}#power-skills-list label.ps-locked{opacity:.48;cursor:not-allowed;border-style:dashed}.ps-info{display:flex;flex-direction:column;min-width:0;line-height:1.25;gap:2px}.ps-name{font-size:11px;font-weight:600;color:#e5f0da}.ps-meta{font-size:9.5px;color:#9caf9e;font-variant-numeric:tabular-nums}.ps-meta.ready{color:#86efac;font-weight:600}.ps-meta.cd{color:#fcd34d}
       #apply-map-view{min-height:36px;background:#2c422c;color:#dff2d0;border-color:#5f7f51}
       .priority-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0;color:var(--muted);font-size:11px}
       .priority-tools button{font-size:10px;padding:5px 8px;min-height:30px}
@@ -907,7 +907,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         </details>
         <details id="power-settings" class="section-group panel-card" data-tab="settings"><summary>⚡ Kỹ năng · Power Skills</summary>
           <label><input id="power" type="checkbox"> Tự dùng Power Skills khi sẵn sàng</label>
-          <small>Hỗ trợ 8 Power Skills hồi chiêu đã mở khóa · tích chọn skill được phép tự dùng:</small>
+          <small>8 Power Skills hồi chiêu · đã mở khóa xếp trên, tích chọn skill muốn tự dùng:</small>
           <div id="power-skills-list" role="group" aria-label="Power Skills"></div>
           <p id="power-status" class="info-banner" role="status">Power Skills: đang tắt.</p>
         </details>
@@ -1324,6 +1324,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       syncCraftingOptions(syncCraftingOptions._lastGame, true);
     if (activeTab === "mining" && typeof syncSaltNodeStatus === "function" && syncSaltNodeStatus._lastGame)
       syncSaltNodeStatus(syncSaltNodeStatus._lastGame, true);
+    if (activeTab === "settings" && typeof renderPowerSkills === "function")
+      renderPowerSkills(renderPowerSkills._lastSkills || [], renderPowerSkills._lastGame || null, true);
   }
   function renderMinimized() {
     panelContent.style.display = isMinimized ? "none" : "block";
@@ -2229,6 +2231,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   syncPanelTabDots();
   syncCardBadges();
   uiInitComplete = true;
+  if (typeof renderPowerSkills === "function") renderPowerSkills([], null, true);
   function syncPetFoodSummary() {
     const boxes = [...ui.querySelectorAll("[data-pet-food]")];
     const checkedCount = boxes.filter(b => b.checked).length;
@@ -2464,7 +2467,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       if (snapshot?.context?.state?.inventory) {
         syncCropSeason(snapshot.context.state);
         syncCraftingOptions(snapshot.context.state);
-        renderPowerSkills(Object.keys(snapshot.context.state.bumpkin?.skills || {}));
+        renderPowerSkills(Object.keys(snapshot.context.state.bumpkin?.skills || {}), snapshot.context.state);
       }
     } catch {}
   }, 10000);
@@ -4341,25 +4344,76 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (pStatus && pStatus.textContent !== text) pStatus.textContent = text;
   }
 
-  function renderPowerSkills(skills) {
+  function renderPowerSkills(skills, game = null, force = false) {
     const list = uiEl("power-skills-list");
     if (!list) return;
-    const names = SUPPORTED_POWER_SKILLS.filter(name => skills.includes(name));
-    if (names.join("|") === list.dataset.skills) return;
-    list.dataset.skills = names.join("|");
-    list.replaceChildren(...names.map(name => {
-      const label = document.createElement("label");
-      const input = document.createElement("input");
-      input.type = "checkbox";
-      input.dataset.powerSkill = name;
-      input.checked = Boolean(powerSkillSelections[name]);
-      input.addEventListener("change", () => {
-        powerSkillSelections[name] = input.checked;
-        saveSettings();
-      });
-      label.append(input, document.createTextNode(name));
-      return label;
-    }));
+    const skillArr = Array.isArray(skills) ? skills : [];
+    renderPowerSkills._lastSkills = skillArr;
+    if (game) renderPowerSkills._lastGame = game;
+    if (!force && ((typeof document !== "undefined" && document.hidden) ||
+      (typeof isMinimized !== "undefined" && isMinimized) || uiEl("power-settings")?.hidden)) return;
+    const unlockedSet = new Set(skillArr);
+    const ordered = [
+      ...SUPPORTED_POWER_SKILLS.filter(name => unlockedSet.has(name)),
+      ...SUPPORTED_POWER_SKILLS.filter(name => !unlockedSet.has(name)),
+    ];
+    const structKey = ordered.map(name => `${name}:${unlockedSet.has(name) ? 1 : 0}`).join("|");
+    if (structKey !== list.dataset.skills) {
+      list.dataset.skills = structKey;
+      list.replaceChildren(...ordered.map(name => {
+        const unlocked = unlockedSet.has(name);
+        const label = document.createElement("label");
+        label.dataset.powerSkillCard = name;
+        if (!unlocked) label.className = "ps-locked";
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.dataset.powerSkill = name;
+        input.checked = unlocked && Boolean(powerSkillSelections[name]);
+        input.disabled = !unlocked;
+        if (unlocked) {
+          input.addEventListener("change", () => {
+            powerSkillSelections[name] = input.checked;
+            saveSettings();
+          });
+        }
+        const info = document.createElement("span");
+        info.className = "ps-info";
+        const title = document.createElement("span");
+        title.className = "ps-name";
+        title.textContent = name;
+        const meta = document.createElement("span");
+        meta.className = "ps-meta";
+        info.append(title, meta);
+        label.append(input, info);
+        return label;
+      }));
+    }
+    const refGame = game || renderPowerSkills._lastGame;
+    const now = Date.now();
+    for (const label of list.children || []) {
+      const name = label.dataset?.powerSkillCard;
+      const meta = label.querySelector?.(".ps-meta");
+      if (!name || !meta) continue;
+      let nextText = "Chưa mở khóa", nextCls = "ps-meta";
+      if (unlockedSet.has(name)) {
+        if (refGame && typeof powerReadyAt === "function") {
+          const readyAt = powerReadyAt(refGame, name);
+          if (readyAt <= now) {
+            nextText = "Sẵn sàng";
+            nextCls = "ps-meta ready";
+          } else {
+            const mins = Math.max(1, Math.ceil((readyAt - now) / 60000));
+            const d = Math.floor(mins / 1440), h = Math.floor((mins % 1440) / 60), m = mins % 60;
+            nextText = d > 0 ? `Còn ${d}n ${h}g` : h > 0 ? `Còn ${h}g ${m}p` : `Còn ${m}p`;
+            nextCls = "ps-meta cd";
+          }
+        } else {
+          nextText = "Đã mở khóa";
+        }
+      }
+      if (meta.textContent !== nextText) meta.textContent = nextText;
+      if (meta.className !== nextCls) meta.className = nextCls;
+    }
   }
 
   function clickableElement(el) {
@@ -5173,13 +5227,13 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const getDispatcher = () => {
       const bridge = typeof gameBridge === "function" ? gameBridge(sharedNodes) : null;
       if (typeof bridge?.dispatch === "function") return evt => bridge.dispatch(evt);
-      const service = typeof gameMachine === "function" ? gameMachine(sharedNodes) : null;
+      const service = typeof gameContext === "function" ? gameContext(sharedNodes)?.gameService : null;
       if (typeof service?.send === "function") return evt => service.send(evt);
       return null;
     };
     const unlockedSkills = SUPPORTED_POWER_SKILLS.filter(name =>
       Object.hasOwn(game.bumpkin?.skills || {}, name));
-    renderPowerSkills(unlockedSkills);
+    renderPowerSkills(unlockedSkills, game);
     if (!power) {
       const now = Date.now();
       const chosenSkills = unlockedSkills.filter(isSelectedSkill);

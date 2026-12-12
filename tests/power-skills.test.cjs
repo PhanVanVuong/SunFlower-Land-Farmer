@@ -331,3 +331,102 @@ test("new Power Skills default unchecked and enforce anti-waste guards when opte
     { type: "skill.used", skill: "Barnyard Rouse" },
   ]);
 });
+
+test("direct dispatch falls back to gameContext(nodes).gameService.send with bound this", () => {
+  let now = 1000 + 24 * 3600000;
+  const sent = [];
+  const gameService = {
+    tag: "xstate-service",
+    send(evt) {
+      assert.equal(this, gameService);
+      sent.push(evt);
+    },
+  };
+  const game = {
+    trees: { 1: { x: 1, y: 1, wood: { choppedAt: now - 300000, baseDurationMs: 3600 * 1000 } } },
+    bumpkin: { skills: { "Tree Blitz": 1 }, previousPowerUseAt: {} },
+  };
+  const deps = {
+    uiEl: id => ({ checked: id !== "auto-recover" }),
+    SUPPORTED_POWER_SKILLS: ["Tree Blitz"],
+    powerSkillSelections: { "Tree Blitz": true },
+    renderPowerSkills: () => {},
+    enabled: { wood: true },
+    Date: { now: () => now },
+    log: () => {},
+    powerStatus: () => {},
+    gameBridge: () => null,
+    gameContext: () => ({ gameService }),
+    stop: () => { throw new Error("unexpected stop"); },
+  };
+  const tick = new Function(...Object.keys(deps),
+    `let power=null, nextPowerCheck=0, pending=null, saving=null; ${body} return tickPower;`)(...Object.values(deps));
+  assert.equal(tick(game, new Map(), new Map([["1", 3000]])), true);
+  assert.deepEqual(sent, [{ type: "skill.used", skill: "Tree Blitz" }]);
+});
+
+test("renderPowerSkills renders all 8 skills, sorts unlocked first, disables locked, and formats cooldowns", () => {
+  const renderBody = source.slice(
+    source.indexOf("  function renderPowerSkills("),
+    source.indexOf("  function clickableElement("),
+  );
+  const readyBody = source.slice(
+    source.indexOf("  function powerReadyAt("),
+    source.indexOf("  function tickPower("),
+  );
+  function makeEl(tag) {
+    const el = {
+      tag, dataset: {}, className: "", children: [], textContent: "",
+      checked: false, disabled: false,
+      append(...nodes) { this.children.push(...nodes); },
+      replaceChildren(...nodes) { this.children = [...nodes]; },
+      addEventListener() {},
+      querySelector(sel) {
+        const cls = sel.slice(1);
+        const walk = node => {
+          if (node.className && node.className.split(/\s+/).includes(cls)) return node;
+          for (const c of node.children || []) { const hit = walk(c); if (hit) return hit; }
+          return null;
+        };
+        return walk(this);
+      },
+    };
+    return el;
+  }
+  const list = makeEl("div");
+  const now = 1000 + 200 * 3600000;
+  const skillsList = [
+    "Instant Growth", "Tree Blitz", "Salt Surge", "Barnyard Rouse",
+    "Petal Blessed", "Instant Gratification", "Greenhouse Guru", "Grease Lightning",
+  ];
+  const fn = new Function("uiEl", "SUPPORTED_POWER_SKILLS", "powerSkillSelections", "document", "saveSettings", "Date",
+    `${readyBody} ${renderBody} return renderPowerSkills;`)(
+    id => id === "power-skills-list" ? list : { hidden: false },
+    skillsList,
+    { "Instant Growth": true, "Tree Blitz": true, "Salt Surge": false },
+    { hidden: false, createElement: makeEl },
+    () => {},
+    { now: () => now },
+  );
+  const game = {
+    bumpkin: {
+      skills: { "Tree Blitz": 1, "Salt Surge": 1 },
+      previousPowerUseAt: { "Tree Blitz": 0, "Salt Surge": now - 2 * 3600000 }, // Tree Blitz ready, Salt Surge 70h left
+    },
+  };
+  fn(["Tree Blitz", "Salt Surge"], game, true);
+  assert.equal(list.children.length, 8);
+  assert.equal(list.children[0].dataset.powerSkillCard, "Tree Blitz");
+  assert.equal(list.children[1].dataset.powerSkillCard, "Salt Surge");
+  assert.equal(list.children[0].children[0].disabled, false);
+  assert.equal(list.children[0].children[0].checked, true);
+  assert.equal(list.children[1].children[0].disabled, false);
+  assert.equal(list.children[1].children[0].checked, false);
+  assert.equal(list.children[2].children[0].disabled, true);
+  assert.equal(list.children[2].className, "ps-locked");
+  assert.equal(list.children[0].querySelector(".ps-meta").textContent, "Sẵn sàng");
+  assert.equal(list.children[0].querySelector(".ps-meta").className, "ps-meta ready");
+  assert.equal(list.children[1].querySelector(".ps-meta").textContent, "Còn 2n 22g");
+  assert.equal(list.children[1].querySelector(".ps-meta").className, "ps-meta cd");
+  assert.equal(list.children[2].querySelector(".ps-meta").textContent, "Chưa mở khóa");
+});
