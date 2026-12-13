@@ -81,3 +81,42 @@ test('fruit prioritizes harvest -> chop stump -> plant', () => {
   s.tick();
   assert.equal(s.pending()?.key, 'fruitStump:dead2');
 });
+test('woodRow promotes remaining ready tree in row and releases immediately when out of Axes', () => {
+  const s = setup('wood');
+  // Resolve initial pending wood:1
+  s.resource.plantedAt = 2;
+  s.snapshot.tables.wood = {
+    a: { x: 1, y: 5, wood: { choppedAt: 0 } },
+    b: { x: 2, y: 5, wood: { choppedAt: 0 } },
+  };
+  s.snapshot.candidates.clear();
+  s.snapshot.candidates.set('wood:b', { kind: 'wood', id: 'b', key: 'wood:b', action: 'khai thác', phaser: true, before: '{}' });
+  // Simulate woodRow starting on missing/insufficient-axe tree 'a' followed by ready tree 'b'
+  const run = new Function('snapshot', 'status', `
+    let running=true,timer=0,lastClick=0,pending=null,itemSelection=null,lastKind=-1,_tickId=0,
+      cookingTask=null,saltTask=null,craftingTask=null,deliveryTask=null,saltNodeTask=null,honeyTask=null,compostTask=null,axeRestockTask=null,
+      seedBuyTask=null,henTask=null,giantFruitTask=null,socialTask=null,flowerPlantTask=null,petTask=null,petWakePending=null,
+      woodRow={y:5,ids:['a','b']},saving=null,power=null,preparedTarget=null,activeKind='wood',activeKindEmptySince=null,
+      idleScans=0,nextPetWakeCheck=0,lastWoodChopAt=null;
+    const MIN_DELAY=1500,MAX_DELAY=4000,enabled={crop:true,fruit:true,wood:true},kinds=['wood','crop'],failures=new Map(),checkAutoReload=()=>{},taskKind=c=>c.kind==='fruitStump'?'fruit':c.kind,COOKING_BUILDINGS={};
+    const waitForDialog=()=>false,scan=()=>snapshot,fingerprint=JSON.stringify,performance={now:()=>20000},
+      tickSave=()=>false,tickPower=()=>false,click=()=>true,isMining=k=>k==='wood',miningSpeed=()=>({interval:300,clicks:1}),
+      actionInterval=()=>300,hitPoint=()=>true,log=()=>{},uiEl=()=>({checked:false}),fibers=()=>[],reactRoot=()=>null,
+      syncCropSeason=()=>{},syncSaltNodeStatus=()=>{},selectAvailableSeed=()=>'',applyMapView=()=>{},tryCloseDialog=()=>false,
+      tickSalt=()=>false,tickCraftingBox=()=>false,tickDelivery=()=>false,tickSaltNode=()=>false,tickHoney=()=>false,tickComposter=()=>false,
+      tickAxeRestock=()=>false,tickSeedBuy=()=>false,tickHen=()=>false,tickCooking=()=>false,tickGiantFruit=()=>false,tickSocial=()=>false,
+      tickFlowerPlant=()=>false,tickPet=()=>false,tickPetWake=()=>false,stop=m=>{throw Error(m);},window={setTimeout:()=>1};
+    ${body}
+    return { tick, woodRow:()=>woodRow, activeKind:()=>activeKind, pending:()=>pending, clearPending:()=>{pending=null;preparedTarget=null;} };
+  `)(s.snapshot, {});
+  // First tick: 'a' is missing from candidates, promotes 'b' and chops it
+  run.tick();
+  assert.equal(run.pending()?.key, 'wood:b');
+  // Now simulate running out of Axes while 'a' is still in woodRow
+  run.clearPending();
+  s.snapshot.candidates.clear();
+  s.snapshot.waiting = ['Không đủ Axe để chặt cây gỗ.'];
+  run.tick();
+  assert.equal(run.woodRow(), null);
+  assert.equal(run.activeKind(), null);
+});

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.36
+// @version      1.5.37
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -6270,7 +6270,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     return simPointerClick(point, null, () => running && !errorDialogSnapshot().blocked);
   }
   function canRestockAxes(game) {
-    return Number(game.inventory?.Axe || 0) < 1 && Number(game.stock?.Axe || 0) <= 0 &&
+    const req = minToolRequired(game, "Axe");
+    return req > 0 && Number(game.inventory?.Axe || 0) < req && Number(game.stock?.Axe || 0) <= 0 &&
       ((uiEl("auto-daily-shipment")?.checked && canRestockShipment(game)) ||
         (uiEl("auto-axe-restock").checked && Number(game.inventory?.Gem || 0) >= 10));
   }
@@ -6282,10 +6283,25 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   function canRestockTool(name, game) {
     if (name === "Axe") return canRestockAxes(game);
     if (name === "Pickaxe") {
-      return Number(game.inventory?.Pickaxe || 0) < 1 && Number(game.stock?.Pickaxe || 0) <= 0 &&
+      const req = minToolRequired(game, "Pickaxe");
+      return req > 0 && Number(game.inventory?.Pickaxe || 0) < req && Number(game.stock?.Pickaxe || 0) <= 0 &&
         Boolean(uiEl("auto-daily-shipment")?.checked && canRestockShipment(game));
     }
     return false;
+  }
+  function minToolRequired(game, name) {
+    if (name === "Axe") {
+      if (game?.collectibles?.["Foreman Beaver"]?.some(item => item?.coordinates)) return 0;
+      const unit = Number(game?.inventory?.Logger || 0) >= 1 ? 0.5 : 1;
+      const placed = Object.values(game?.trees || {}).filter(t => Number.isFinite(t?.x) && Number.isFinite(t?.y));
+      const maxMult = placed.reduce((m, t) => Math.max(m, Number(t.multiplier || 1)), 1);
+      return Math.max(1, unit * maxMult);
+    }
+    if (name === "Pickaxe") {
+      const placed = Object.values(game?.stones || {}).filter(r => Number.isFinite(r?.x) && Number.isFinite(r?.y));
+      return placed.reduce((m, r) => Math.max(m, Number(r.multiplier || 1)), 1);
+    }
+    return 1;
   }
   function workbenchCloseButton(dialog) {
     // Headless UI's dialog fills the viewport; its X belongs to the smaller panel.
@@ -6317,10 +6333,13 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       { name: "Axe", control: "auto-buy-axe", kinds: ["wood", "fruit"] },
       { name: "Pickaxe", control: "auto-buy-pickaxe", kinds: ["stone"] },
       { name: "Salt Rake", control: "auto-buy-salt-rake", active: () => enabled.saltNode },
-    ].find(tool => (tool.active ? tool.active() : tool.kinds.some(kind => enabled[kind]) && (!activeKind || tool.kinds.includes(activeKind))) &&
-      uiEl(`${tool.control}`).checked &&
-      Number(game.inventory?.[tool.name] || 0) < 1 &&
-      Date.now() >= (nextToolBuyCheck.get(tool.name) || 0));
+    ].find(tool => {
+      const req = minToolRequired(game, tool.name);
+      return (tool.active ? tool.active() : tool.kinds.some(kind => enabled[kind]) && (!activeKind || tool.kinds.includes(activeKind))) &&
+        uiEl(`${tool.control}`).checked &&
+        req > 0 && Number(game.inventory?.[tool.name] || 0) < req &&
+        Date.now() >= (nextToolBuyCheck.get(tool.name) || 0);
+    });
   }
   function tickAxeRestock(startGame = null, sharedNodes = null) {
     if (!axeRestockTask) {
@@ -6484,7 +6503,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (task.stage === "buy") {
       if (dialog !== task.shop) return true;
       const remaining = task.target == null ? 10 : task.target - (task.purchased || 0);
-      if (remaining <= 0 || (!task.target && Number(game.inventory?.[task.name] || 0) >= 1)) {
+      if (remaining <= 0 || (!task.target && Number(game.inventory?.[task.name] || 0) >= minToolRequired(game, task.name))) {
         task.stage = "close"; return true;
       }
       const selected = workbenchToolSelected(dialog, nodes, task.name);
@@ -6523,7 +6542,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       return true;
     }
     const toolName = task.name || "Axe";
-    if (Number(game.inventory?.[toolName] || 0) > 0 || Number(game.stock?.[toolName] || 0) > 0) { task.stage = "close"; return true; }
+    if (Number(game.inventory?.[toolName] || 0) >= minToolRequired(game, toolName) || Number(game.stock?.[toolName] || 0) > 0) { task.stage = "close"; return true; }
     if (task.stage === "restock") {
       if (dialog !== task.shop || !canRestockTool(toolName, game)) { task.stage = "close"; return true; }
       const selected = workbenchToolSelected(dialog, nodes, toolName);
@@ -10256,11 +10275,48 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       if (!saveState.playing || saveState.autosaving) { nextDelay = 400; return; }
       let target = pending ? candidates.get(pending.key) : preparedTarget ? candidates.get(preparedTarget.key) : null;
       if (!target && woodRow) {
-        target = enabled.wood && candidates.get(`wood:${woodRow.ids[0]}`);
-        if (!target || (!target.phaser && !hitPoint(target.el))) {
-          status.textContent = "Đang chặt dở hàng gỗ; chờ cây tiếp theo có thể bấm. Kiểm tra rìu, bật Gỗ và vị trí bản đồ.";
-          nextDelay = 1000;
-          return;
+        if (!enabled.wood) {
+          woodRow = null;
+        } else {
+          const nowMs = Date.now();
+          woodRow.ids = woodRow.ids.filter(id => {
+            const tree = tables.wood?.[id];
+            if (!tree) return false;
+            if (typeof phaserTreeReadyAt === "function" && tree.wood?.choppedAt && nowMs <= phaserTreeReadyAt(tree, game)) return false;
+            return true;
+          });
+          if (!woodRow.ids.length) {
+            woodRow = null;
+          } else {
+            const actionable = id => {
+              const c = candidates.get(`wood:${id}`);
+              return c && (c.phaser || hitPoint(c.el)) ? c : null;
+            };
+            target = actionable(woodRow.ids[0]);
+            if (!target) {
+              const altIdx = woodRow.ids.findIndex(id => Boolean(actionable(id)));
+              if (altIdx > 0) {
+                woodRow.ids.unshift(woodRow.ids.splice(altIdx, 1)[0]);
+                target = actionable(woodRow.ids[0]);
+              }
+            }
+            if (target) {
+              woodRow.missingSince = null;
+            } else {
+              const outOfAxes = waiting.some(w => /Axe/i.test(w));
+              if (outOfAxes || performance.now() - (woodRow.missingSince ??= performance.now()) >= 5000) {
+                woodRow = null;
+                if (activeKind === "wood" && ![...candidates.values()].some(c => c.kind === "wood")) {
+                  activeKind = null;
+                  activeKindEmptySince = null;
+                }
+              } else {
+                status.textContent = "Đang chặt dở hàng gỗ; chờ cây tiếp theo có thể bấm. Kiểm tra rìu, bật Gỗ và vị trí bản đồ.";
+                nextDelay = 1000;
+                return;
+              }
+            }
+          }
         }
       }
       if (pending && !enabled[pending.kind === "fruitStump" ? "fruit" : pending.kind]) {

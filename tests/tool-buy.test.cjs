@@ -384,3 +384,32 @@ test('prefers free Daily Shipment before 10-gem Workbench Restock, even with 0 G
   assert.equal(api.get().stage, 'verify');
   assert.deepEqual(clicked, [gemCard, 'Restock 10']);
 });
+
+test('upgraded trees/rocks raise Axe and Pickaxe buy/restock thresholds; Foreman Beaver skips Axe buying', () => {
+  const { api, shop, game, controls, clicked } = setup('Axe');
+  game.trees = { t1: { x: 1, y: 1, multiplier: 4 } };
+  game.stones = { s1: { x: 2, y: 2, multiplier: 3 } };
+  game.inventory = { Axe: 2, Pickaxe: 1, Gem: 20 };
+  game.stock = { Axe: 0, Pickaxe: 0 };
+  controls['auto-axe-restock'] = true;
+
+  // Axe = 2 < 4 (upgraded tree multiplier) -> triggers Axe buy
+  assert.equal(api.choice(game)?.name, 'Axe');
+
+  // Restock stage must NOT close prematurely when Axe = 2 < 4
+  shop.availableLabels = ['Restock'];
+  api.set({ name: 'Axe', control: 'auto-axe-restock', buying: false, stage: 'restock', shop, at: Date.now() });
+  api.tick();
+  assert.equal(api.get().stage, 'confirm');
+  assert.deepEqual(clicked, ['Restock']);
+
+  // Pickaxe = 1 < 3 (upgraded stone multiplier) -> triggers Pickaxe buy when Axe is satisfied
+  game.inventory.Axe = 4;
+  assert.equal(api.choice(game)?.name, 'Pickaxe');
+
+  // Foreman Beaver placed -> Axe required = 0, never buys Axe even with 0 Axes
+  game.inventory.Axe = 0;
+  game.inventory.Pickaxe = 3;
+  game.collectibles = { 'Foreman Beaver': [{ coordinates: { x: 0, y: 0 } }] };
+  assert.equal(api.choice(game), undefined);
+});
