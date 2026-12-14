@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.38
+// @version      1.5.39
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -5017,12 +5017,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   }
 
   function allTreesChopped(game, recoveringTrees) {
-    const entries = placedEntries(game.trees);
-    return entries.length > 0 && entries.every(([id, tree]) => {
-      const seconds = recoveringTrees.get(id);
-      const minSec = treeRecoveryFullSeconds(tree, game) * 0.75;
-      return Number.isFinite(seconds) && seconds >= minSec;
-    });
+    const stats = treeBlitzRecoveryStats(game, recoveringTrees);
+    return stats.count > 0 && stats.allRecovering && stats.avgRatio >= 0.75;
   }
 
   function placedEntries(table) {
@@ -5064,13 +5060,27 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     return totalSec;
   }
 
-  function treeBlitzThresholdLabel(game) {
+  function treeBlitzRecoveryStats(game, recoveringTrees) {
     const entries = placedEntries(game.trees);
-    const secs = entries.map(([, tree]) => treeRecoveryFullSeconds(tree, game) * 0.75).filter(Number.isFinite);
-    const minSec = secs.length ? Math.min(...secs) : 90 * 60;
-    const mins = Math.max(1, Math.round(minSec / 60));
-    const h = Math.floor(mins / 60), m = mins % 60;
-    return h > 0 ? (m > 0 ? `${h} giờ ${m} phút` : `${h} giờ`) : `${m} phút`;
+    if (!entries.length) return { count: 0, allRecovering: false, avgRatio: 0 };
+    let allRecovering = true, weightedRatio = 0, totalWeight = 0;
+    for (const [id, tree] of entries) {
+      const weight = Math.max(1, Number(tree?.multiplier) || 1);
+      totalWeight += weight;
+      const seconds = recoveringTrees.get(id);
+      if (!Number.isFinite(seconds) || seconds <= 0) {
+        allRecovering = false;
+        continue;
+      }
+      const fullSec = treeRecoveryFullSeconds(tree, game);
+      const ratio = fullSec > 0 ? Math.min(1, Math.max(0, seconds / fullSec)) : 0;
+      weightedRatio += ratio * weight;
+    }
+    return {
+      count: entries.length,
+      allRecovering,
+      avgRatio: totalWeight > 0 ? weightedRatio / totalWeight : 0,
+    };
   }
 
   function powerReadyAt(game, name) {
@@ -5109,11 +5119,21 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const checkSkill = (name, now) => {
       switch (name) {
         case "Tree Blitz": {
-          const ok = enabled.wood && !saving &&
-            ![...candidates.values()].some(c => c.kind === "wood") &&
-            allTreesChopped(game, recoveringTrees);
-          const label = typeof treeBlitzThresholdLabel === "function" ? treeBlitzThresholdLabel(game) : "1 giờ 30 phút";
-          return { ok, reason: ok ? "" : `Tree Blitz chờ chặt/lưu hết cây và thời gian hồi mỗi cây từ ${label}.` };
+          const hasReadyTree = [...candidates.values()].some(c => c.kind === "wood");
+          const ok = enabled.wood && !saving && !hasReadyTree && allTreesChopped(game, recoveringTrees);
+          if (ok) return { ok: true, reason: "" };
+          const stats = typeof treeBlitzRecoveryStats === "function"
+            ? treeBlitzRecoveryStats(game, recoveringTrees) : null;
+          const pct = stats && stats.count > 0 ? Math.round(stats.avgRatio * 100) : null;
+          if (!enabled.wood || saving || hasReadyTree || !stats || !stats.allRecovering) {
+            return {
+              ok: false,
+              reason: pct !== null
+                ? `Tree Blitz chờ chặt/lưu hết cây (TB hồi ${pct}%/75%).`
+                : "Tree Blitz chờ chặt/lưu hết cây (TB hồi ≥ 75%).",
+            };
+          }
+          return { ok: false, reason: `Tree Blitz chờ TB hồi đạt 75% (hiện tại ${pct}%/75%).` };
         }
         case "Instant Growth": {
           if (enabled.crop && [...candidates.values()].some(c => c.kind === "crop" && ["thu hoạch", "trồng"].includes(c.action))) {

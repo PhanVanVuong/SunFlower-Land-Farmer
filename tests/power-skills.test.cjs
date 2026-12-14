@@ -430,3 +430,75 @@ test("renderPowerSkills renders all 8 skills, sorts unlocked first, disables loc
   assert.equal(list.children[1].querySelector(".ps-meta").className, "ps-meta cd");
   assert.equal(list.children[2].querySelector(".ps-meta").textContent, "Chưa mở khóa");
 });
+
+test("Tree Blitz uses multiplier-weighted average >= 75% for staggered trees, reports live %, and still blocks ready trees", () => {
+  const now = 1000 + 24 * 3600000;
+  const choppedAt = now - 600 * 1000;
+  const statuses = [];
+  const clicks = [];
+  const deps = {
+    ui: { querySelector: () => ({ checked: true }) },
+    uiEl: id => ({ checked: id === "auto-recover" ? false : true }),
+    SUPPORTED_POWER_SKILLS: ["Tree Blitz"],
+    powerSkillSelections: { "Tree Blitz": true },
+    renderPowerSkills: () => {},
+    suspendDialogClosing: () => {},
+    restoreDialogClosing: () => {},
+    powerReadyAt: () => 0,
+    powerOpener: () => ({ icon: {}, opener: { id: "open" } }),
+    powerAlertVisible: () => true,
+    enabled: { wood: true },
+    Date: { now: () => now },
+    visible: () => true, hitPoint: () => true, log: () => {},
+    powerStatus: msg => statuses.push(msg),
+    powerClick: el => { clicks.push(el.id); return true; },
+    stop: () => {},
+  };
+  const makeRunner = () => new Function(...Object.keys(deps),
+    `let power=null, nextPowerCheck=0, pending=null, saving=null;
+     const failures=new Map(); ${body} return { tickPower, allTreesChopped };`)(...Object.values(deps));
+
+  const mkTree = (x, y, multiplier = 1) => ({ x, y, multiplier, wood: { choppedAt, baseDurationMs: 3600 * 1000 } });
+
+  // 1. Staggered trees with avg >= 75% (58m, 55m, 50m, 18m -> 75.4%) trigger even with 18m tree
+  const r1 = makeRunner();
+  const g1 = {
+    trees: { 1: mkTree(1, 1), 2: mkTree(2, 1), 3: mkTree(3, 1), 4: mkTree(4, 1) },
+    bumpkin: { skills: { "Tree Blitz": 1 }, previousPowerUseAt: {} },
+  };
+  const rec1 = new Map([["1", 58 * 60], ["2", 55 * 60], ["3", 50 * 60], ["4", 18 * 60]]);
+  assert.equal(r1.allTreesChopped(g1, rec1), true);
+  assert.equal(r1.tickPower(g1, new Map(), rec1), true);
+  assert.deepEqual(clicks, ["open"]);
+
+  // 2. Staggered trees with avg < 75% (50m, 45m, 30m, 5m -> 54%) block and report live %
+  clicks.length = 0;
+  statuses.length = 0;
+  const r2 = makeRunner();
+  const rec2 = new Map([["1", 50 * 60], ["2", 45 * 60], ["3", 30 * 60], ["4", 5 * 60]]);
+  assert.equal(r2.allTreesChopped(g1, rec2), false);
+  assert.equal(r2.tickPower(g1, new Map(), rec2), false);
+  assert.deepEqual(clicks, []);
+  assert.match(statuses.at(-1), /54%\/75%/);
+
+  // 3. Tier 3 tree (multiplier 4) at 95% + Tier 1 tree (multiplier 1) at 20% -> weighted avg 80% >= 75%
+  const r3 = makeRunner();
+  const g3 = {
+    trees: { 1: mkTree(1, 1, 4), 2: mkTree(2, 1, 1) },
+    bumpkin: { skills: { "Tree Blitz": 1 }, previousPowerUseAt: {} },
+  };
+  const rec3 = new Map([["1", 57 * 60], ["2", 12 * 60]]);
+  assert.equal(r3.allTreesChopped(g3, rec3), true);
+  assert.equal(r3.tickPower(g3, new Map(), rec3), true);
+  assert.deepEqual(clicks, ["open"]);
+
+  // 4. Any placed tree not recovering (0s or missing) blocks even when other trees are 100%
+  clicks.length = 0;
+  const r4 = makeRunner();
+  const rec4Missing = new Map([["1", 60 * 60], ["2", 60 * 60], ["3", 60 * 60]]);
+  assert.equal(r4.allTreesChopped(g1, rec4Missing), false);
+  assert.equal(r4.tickPower(g1, new Map(), rec4Missing), false);
+  const rec4Zero = new Map([["1", 60 * 60], ["2", 60 * 60], ["3", 60 * 60], ["4", 0]]);
+  assert.equal(r4.allTreesChopped(g1, rec4Zero), false);
+  assert.deepEqual(clicks, []);
+});
