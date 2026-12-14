@@ -86,7 +86,8 @@ function setup(overrides = {}) {
       deliveryOrderEconomics,
       deliveryEffectiveReward,
       deliveryRecipeCost,
-      deliveryParseExchangeRate,
+      deliveryBestCoinRate,
+      deliverySyncCoinsPerFlower,
       deliverySkipReason,
       deliverySortOrders,
       deliveryFindCookCandidate,
@@ -227,8 +228,32 @@ test("profitOnly: enforces P2P -10% Cost < Reward, allows cooked/unpriced items 
   s.game.vip = null;
   assert.match(s.api.deliveryBlockedReason({ id: "t3", from: "bert", readyAt: now - 1, items: { Egg: 10 }, reward: {} }, s.game, cfg, now), /Đắt/);
 
-  // Exchange rate parser: picks 64000 pack (64000 / 200 = 320)
-  assert.equal(s.api.deliveryParseExchangeRate({ coins: { "160": { sfl: 1, coin: 160 }, "64000": { sfl: 200, coin: 64000 } } }), 320);
+  // P2P Coin Converter rate: picks highest Betty sellPrice / p2pPrice rounded to integer
+  assert.deepEqual(
+    s.api.deliveryBestCoinRate({ Duskberry: 0.889, Celestine: 0.17796667, Banana: 0.02302, Wood: 0.00001 }),
+    { rate: 1125, item: "Duskberry" }
+  );
+  assert.deepEqual(
+    s.api.deliveryBestCoinRate({ Celestine: 0.17796667, Sunflower: 0, Potato: -1 }),
+    { rate: 1124, item: "Celestine" }
+  );
+  assert.deepEqual(s.api.deliveryBestCoinRate({ Wood: 0.014 }), { rate: 0, item: "" });
+  assert.deepEqual(s.api.deliveryBestCoinRate(null), { rate: 0, item: "" });
+
+  // Auto-sync vs manual override for #delivery-coins-per-flower
+  s.controls["delivery-coins-per-flower"].value = "320";
+  assert.equal(s.api.deliverySyncCoinsPerFlower(1125, 0, false), true);
+  assert.equal(s.controls["delivery-coins-per-flower"].value, "1125");
+  // Auto-updates across 15m refreshes when value matches previous auto rate
+  assert.equal(s.api.deliverySyncCoinsPerFlower(1140, 1125, false), true);
+  assert.equal(s.controls["delivery-coins-per-flower"].value, "1140");
+  // Preserves manual custom value when force = false
+  s.controls["delivery-coins-per-flower"].value = "950";
+  assert.equal(s.api.deliverySyncCoinsPerFlower(1140, 1125, false), false);
+  assert.equal(s.controls["delivery-coins-per-flower"].value, "950");
+  // Overwrites manual custom value when force = true (user clicks refresh)
+  assert.equal(s.api.deliverySyncCoinsPerFlower(1140, 1125, true), true);
+  assert.equal(s.controls["delivery-coins-per-flower"].value, "1140");
 });
 
 test("boosted rewards: applies VIP, Double Delivery, bumpkin skills, Chef Apron, and Faction Crown", () => {

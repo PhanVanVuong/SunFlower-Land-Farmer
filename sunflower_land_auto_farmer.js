@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.37
+// @version      1.5.38
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -8857,27 +8857,64 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   const DELIVERY_REPUTATION_NPCS = new Set(["grimtooth", "grubnuk", "gordo", "guria", "gambit"]);
   const DELIVERY_PRICES_KEY = "sfl-auto-farmer-prices-v1";
   const DELIVERY_PRICES_TTL = 15 * 60 * 1000;
-  let deliveryPrices = { p2p: null, coinsPerFlower: 0, fetchedAt: 0, loading: false, error: null };
+  const DELIVERY_BETTY_SELL_PRICES = {
+    Sunflower: 0.02, Potato: 0.14, Rhubarb: 0.24, Pumpkin: 0.4, Zucchini: 0.4,
+    Carrot: 0.8, Yam: 0.8, Cabbage: 1.5, Broccoli: 1.5, Soybean: 2.3,
+    Beetroot: 2.8, Pepper: 3, Cauliflower: 4.25, Parsnip: 6.5, Eggplant: 8,
+    Corn: 9, Onion: 10, Radish: 9.5, Wheat: 7, Turnip: 8, Kale: 10,
+    Artichoke: 12, Barley: 12, Saltwort: 50,
+    Rice: 320, Olive: 400,
+    Tomato: 2, Lemon: 6, Blueberry: 12, Orange: 18, Apple: 25, Banana: 25,
+    Celestine: 200, Lunara: 500, Duskberry: 1000,
+    Grape: 240,
+  };
+  let deliveryPrices = { p2p: null, coinsPerFlower: 0, bestItem: "", fetchedAt: 0, loading: false, error: null };
+  function deliveryBestCoinRate(p2p) {
+    if (!p2p || typeof p2p !== "object") return { rate: 0, item: "" };
+    let bestRatio = 0, bestItem = "";
+    for (const [name, sell] of Object.entries(DELIVERY_BETTY_SELL_PRICES)) {
+      const price = Number(p2p[name] || 0);
+      if (price > 0 && sell > 0) {
+        const ratio = sell / price;
+        if (ratio > bestRatio) { bestRatio = ratio; bestItem = name; }
+      }
+    }
+    return bestRatio > 0 ? { rate: Math.round(bestRatio), item: bestItem } : { rate: 0, item: "" };
+  }
+  function deliverySyncCoinsPerFlower(rate, prevRate = 0, force = false) {
+    if (!(rate > 0)) return false;
+    const cpfInput = uiEl("delivery-coins-per-flower");
+    if (!cpfInput) return false;
+    const cur = Number(cpfInput.value || 0);
+    if (force || !cur || cur === 1219 || cur === 320 || (prevRate > 0 && cur === prevRate)) {
+      cpfInput.value = String(rate);
+      if (typeof saveSettings === "function") saveSettings();
+      return true;
+    }
+    return false;
+  }
   try {
     const cached = typeof localStorage !== "undefined" ? JSON.parse(localStorage.getItem(DELIVERY_PRICES_KEY) || "null") : null;
     if (cached && cached.p2p && typeof cached.p2p === "object" && Object.keys(cached.p2p).length) {
       deliveryPrices.p2p = cached.p2p;
-      deliveryPrices.coinsPerFlower = Number(cached.coinsPerFlower || 0);
       deliveryPrices.fetchedAt = Number(cached.fetchedAt || 0);
+      const best = deliveryBestCoinRate(cached.p2p);
+      if (best.rate > 0) {
+        deliveryPrices.coinsPerFlower = best.rate;
+        deliveryPrices.bestItem = best.item;
+        deliverySyncCoinsPerFlower(best.rate, Number(cached.coinsPerFlower || 0), false);
+      } else {
+        deliveryPrices.coinsPerFlower = Number(cached.coinsPerFlower || 0);
+        deliveryPrices.bestItem = typeof cached.bestItem === "string" ? cached.bestItem : "";
+      }
     }
   } catch {}
-  function deliveryParseExchangeRate(parsed) {
-    const coins = parsed?.coins;
-    if (!coins || typeof coins !== "object") return 0;
-    const pack = coins["64000"] || Object.values(coins).sort((a, b) => Number(b?.coin || 0) - Number(a?.coin || 0))[0];
-    const coin = Number(pack?.coin || 0), sfl = Number(pack?.sfl || 0);
-    return coin > 0 && sfl > 0 ? Math.round(coin / sfl) : 0;
-  }
   function saveDeliveryPricesCache() {
     try {
       localStorage.setItem(DELIVERY_PRICES_KEY, JSON.stringify({
         p2p: deliveryPrices.p2p,
         coinsPerFlower: deliveryPrices.coinsPerFlower,
+        bestItem: deliveryPrices.bestItem,
         fetchedAt: deliveryPrices.fetchedAt,
       }));
     } catch {}
@@ -8889,7 +8926,9 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (deliveryPrices.loading && !count) { el.textContent = "Giá P2P: đang tải sfl.world..."; return; }
     if (count) {
       const time = deliveryPrices.fetchedAt ? new Date(deliveryPrices.fetchedAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "cache";
-      const ratePart = deliveryPrices.coinsPerFlower > 0 ? ` · 1🌸=${deliveryPrices.coinsPerFlower}` : "";
+      const ratePart = deliveryPrices.coinsPerFlower > 0
+        ? ` · 1🌸=${deliveryPrices.coinsPerFlower}${deliveryPrices.bestItem ? ` · ${deliveryPrices.bestItem}` : ""}`
+        : "";
       el.textContent = `Giá P2P: ${count} món${ratePart} · ${time}${deliveryPrices.error ? " (lỗi cập nhật)" : ""}`;
     } else {
       el.textContent = deliveryPrices.error ? `Giá P2P: ${deliveryPrices.error}` : "Giá P2P: chưa tải được.";
@@ -8907,14 +8946,6 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     deliveryPrices.loading = true;
     deliveryPrices.error = null;
     updateDeliveryPriceMeta();
-    let pendingReqs = 2;
-    const doneOne = () => {
-      pendingReqs -= 1;
-      if (pendingReqs <= 0) {
-        deliveryPrices.loading = false;
-        updateDeliveryPriceMeta();
-      }
-    };
     GM_xmlhttpRequest({
       method: "GET",
       url: "https://sfl.world/api/v1/prices",
@@ -8924,9 +8955,16 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           const parsed = JSON.parse(res.responseText);
           const p2p = parsed?.data?.p2p;
           if (p2p && typeof p2p === "object" && Object.keys(p2p).length) {
+            const prevRate = deliveryPrices.coinsPerFlower;
             deliveryPrices.p2p = p2p;
             deliveryPrices.fetchedAt = Date.now();
             deliveryPrices.error = null;
+            const best = deliveryBestCoinRate(p2p);
+            if (best.rate > 0) {
+              deliveryPrices.coinsPerFlower = best.rate;
+              deliveryPrices.bestItem = best.item;
+              deliverySyncCoinsPerFlower(best.rate, prevRate, force);
+            }
             saveDeliveryPricesCache();
             deliveryRenderSig = "";
             nextDeliveryCheck = 0;
@@ -8936,44 +8974,19 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         } catch {
           deliveryPrices.error = "lỗi đọc JSON";
         }
-        doneOne();
+        deliveryPrices.loading = false;
+        updateDeliveryPriceMeta();
       },
       onerror: () => {
         deliveryPrices.error = "không kết nối được sfl.world";
-        doneOne();
+        deliveryPrices.loading = false;
+        updateDeliveryPriceMeta();
       },
       ontimeout: () => {
         deliveryPrices.error = "quá thời gian tải giá";
-        doneOne();
+        deliveryPrices.loading = false;
+        updateDeliveryPriceMeta();
       },
-    });
-    GM_xmlhttpRequest({
-      method: "GET",
-      url: "https://sfl.world/api/v1.1/exchange",
-      timeout: 10000,
-      onload: res => {
-        try {
-          const rate = deliveryParseExchangeRate(JSON.parse(res.responseText));
-          if (rate > 0) {
-            const prevRate = deliveryPrices.coinsPerFlower;
-            deliveryPrices.coinsPerFlower = rate;
-            const cpfInput = uiEl("delivery-coins-per-flower");
-            if (cpfInput) {
-              const cur = Number(cpfInput.value || 0);
-              if (force || !cur || cur === 1219 || cur === 320 || (prevRate > 0 && cur === prevRate)) {
-                cpfInput.value = String(rate);
-                if (typeof saveSettings === "function") saveSettings();
-              }
-            }
-            saveDeliveryPricesCache();
-            deliveryRenderSig = "";
-            nextDeliveryCheck = 0;
-          }
-        } catch {}
-        doneOne();
-      },
-      onerror: doneOne,
-      ontimeout: doneOne,
     });
   }
   updateDeliveryPriceMeta();
