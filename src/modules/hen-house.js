@@ -1,0 +1,544 @@
+  let henTask = null, nextHenCheck = 0;
+  const henBlockedMeals = new Map();
+  const henFoods = new Set(["Kernel Blend", "Hay", "NutriBarley", "Mixed Grain"]);
+  const henFoodControls = { "Kernel Blend": "hen-food-kernel", Hay: "hen-food-hay",
+    NutriBarley: "hen-food-barley", "Mixed Grain": "hen-food-mixed" };
+  const henTools = new Set(["Petting Hand", "Brush", "Music Box"]);
+  function henAwakeAt(animal, game) {
+    if (animal.baseDurationMs === undefined) return Number(animal.awakeAt || 0);
+    let cursor = Number(animal.asleepAt), remaining = Number(animal.baseDurationMs);
+    if (!Number.isFinite(cursor) || !Number.isFinite(remaining)) return Infinity;
+    const name = "Bantam Shrine";
+    const placed = [game.collectibles, game.home?.collectibles,
+      game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles]
+      .flatMap(items => items?.[name] || []);
+    const windows = [...(game.boostHistory?.[name] || []), ...placed
+      .filter(item => Number.isFinite(item.createdAt))
+      .map(item => ({ from: item.createdAt, to: Math.min(item.removedAt ?? Infinity,
+        item.createdAt + 7 * 24 * 60 * 60 * 1000 + (item.extendedMs || 0)) }))]
+      .filter(window => window.to > cursor && window.to > window.from)
+      .sort((a, b) => a.from - b.from);
+    const merged = [];
+    for (const window of windows) {
+      const last = merged[merged.length - 1];
+      if (last && window.from <= last.to) last.to = Math.max(last.to, window.to);
+      else merged.push({ from: window.from, to: window.to });
+    }
+    for (const window of merged) {
+      const from = Math.max(cursor, window.from);
+      if (remaining <= from - cursor) return cursor + remaining;
+      remaining -= from - cursor;
+      const work = (window.to - from) * 1.35;
+      if (remaining <= work) return from + remaining / 1.35;
+      remaining -= work;
+      cursor = window.to;
+    }
+    return cursor + Math.max(0, remaining);
+  }
+  function henCareAt(animal, awakeAt) {
+    const asleepAt = Number(animal.asleepAt), lovedAt = Number(animal.lovedAt || 0);
+    if (!Number.isFinite(asleepAt) || !Number.isFinite(awakeAt) || awakeAt <= asleepAt || animal.state === "ready") return Infinity;
+    const count = lovedAt <= asleepAt ? 0 : Number(animal.lovesThisSleep ?? 1);
+    if (count >= 2) return Infinity;
+    const third = (awakeAt - asleepAt) / 3;
+    const at = Math.max(asleepAt + third, lovedAt + third);
+    return at < awakeAt ? at : Infinity;
+  }
+  const CHICKEN_LEVEL_XP = [0, 60, 120, 240, 360, 480, 660, 840, 1020, 1200, 1440, 1680, 1920, 2160, 2400, 2720];
+  function henLevelFromXp(xp) {
+    let lvl = 0;
+    for (let i = 0; i < CHICKEN_LEVEL_XP.length; i++) {
+      if (xp >= CHICKEN_LEVEL_XP[i]) lvl = i;
+      else break;
+    }
+    return lvl;
+  }
+  function henBountyLevel(animal) {
+    const lvl = henLevelFromXp(Number(animal?.experience || 0));
+    if (Number.isFinite(animal?.claimedExperience)) {
+      const cl = henLevelFromXp(Number(animal.claimedExperience));
+      return lvl > cl && lvl < 15 ? cl : lvl;
+    }
+    if (animal?.state === "ready" && lvl > 0 && lvl < 15) return lvl - 1;
+    return lvl;
+  }
+  function henCapacity(game) {
+    const level = Math.max(1, Number(game?.henHouse?.level || 1));
+    const base = 10 + (level - 1) * 5;
+    const surfaces = [game?.collectibles, game?.home?.collectibles, game?.interior?.ground?.collectibles, game?.interior?.level_one?.collectibles].filter(Boolean);
+    const hasCoop = surfaces.some(s => s?.["Chicken Coop"]?.some(i => i?.coordinates !== undefined));
+    return base + (hasCoop ? 5 * level : 0);
+  }
+  function henBountyMatch(game, now = Date.now()) {
+    const wantTicket = Boolean(uiEl("hen-bounty-ticket")?.checked);
+    const wantCoins = Boolean(uiEl("hen-bounty-coins")?.checked);
+    const rawDiff = Number(uiEl("hen-bounty-max-diff")?.value ?? 2);
+    const maxDiff = Number.isFinite(rawDiff) && rawDiff >= 0 ? Math.min(15, Math.floor(rawDiff)) : 2;
+    const requests = Array.isArray(game?.bounties?.requests) ? game.bounties.requests : [];
+    const completed = new Set((game?.bounties?.completed || []).map(c => c?.id));
+    const chickenDeals = requests.filter(r => r && r.name === "Chicken" && !completed.has(r.id)).map(deal => {
+      const isCoins = Number(deal.coins || 0) > 0;
+      const isTicket = !isCoins && deal.items && Object.keys(deal.items).length > 0;
+      return { deal, isCoins, isTicket, level: Number(deal.level || 0) };
+    });
+    const sickChickens = Object.entries(game?.henHouse?.animals || {})
+      .filter(([, a]) => a && a.type === "Chicken" && a.state === "sick")
+      .map(([id, a]) => {
+        const awakeAt = Number(a.awakeAt || 0) > 0 ? henAwakeAt(a, game) : 0;
+        return { id, animal: a, level: henBountyLevel(a), awake: !awakeAt || awakeAt <= now };
+      });
+    const statusEl = uiEl("hen-bounty-status");
+    if (statusEl) {
+      const dealTxt = chickenDeals.map(d => `Lv${d.level} (${d.isTicket ? "🎫" : "🪙"})`).join(" · ") || "không có";
+      statusEl.textContent = `Bounty gà mở: ${dealTxt} · Gà ốm: ${sickChickens.length}.`;
+    }
+    if (!wantTicket && !wantCoins) return null;
+    const enabledDeals = chickenDeals
+      .filter(d => (d.isTicket && wantTicket) || (d.isCoins && wantCoins))
+      .sort((a, b) => (a.isTicket === b.isTicket ? a.level - b.level : a.isTicket ? -1 : 1));
+    for (const d of enabledDeals) {
+      const match = sickChickens
+        .filter(c => c.awake && c.level >= d.level && c.level - d.level <= maxDiff)
+        .sort((a, b) => a.level - b.level)[0];
+      if (match) return { deal: d.deal, animalId: match.id, level: match.level, kind: d.isTicket ? "ticket" : "coins" };
+    }
+    return null;
+  }
+  function henCanAutoBuy(game) {
+    if (!uiEl("hen-auto-buy")?.checked) return false;
+    if (!game?.henHouse?.animals) return false;
+    const count = Object.keys(game.henHouse.animals).length;
+    return count < henCapacity(game) && Number(game.coins || 0) >= 50;
+  }
+  function henSchedule(game, now = Date.now()) {
+    let ready = false, next = Infinity;
+    const bounty = henBountyMatch(game, now);
+    if (bounty || henCanAutoBuy(game)) ready = true;
+    for (const [id, animal] of Object.entries(game.henHouse?.animals || {})) {
+      if (animal.state === "sick") {
+        if (bounty?.animalId === id) { ready = true; continue; }
+        if (uiEl("hen-cure")?.checked && Number(game.inventory["Barn Delight"] || 0) >= 1) ready = true;
+        continue;
+      }
+      const awakeAt = henAwakeAt(animal, game);
+      if (uiEl("hen-care").checked && henTools.has(animal.item) && Number(game.inventory[animal.item] || 0) >= 1) {
+        const careAt = henCareAt(animal, awakeAt) + 1000;
+        if (now < awakeAt) {
+          if (careAt <= now) ready = true;
+          else if (careAt < awakeAt) next = Math.min(next, careAt);
+        }
+      }
+      if ((animal.state === "ready" && uiEl("hen-collect").checked) ||
+        (animal.state !== "ready" && uiEl("hen-feed").checked &&
+          (!henBlockedMeals.has(id) || henBlockedMeals.get(id).animal !== fingerprint(animal) ||
+            requirementsAvailable(henBlockedMeals.get(id), game) ||
+            Number(game.inventory[henBlockedMeals.get(id).item] || 0) >= henBlockedMeals.get(id).needed))) {
+        if (awakeAt <= now) ready = true;
+        else next = Math.min(next, awakeAt + 1000);
+      }
+    }
+    const label = uiEl("hen-timing-status");
+    label.textContent = ready ? "Đã đến mốc chăm/cho ăn/thu sản phẩm; chờ tới lượt Hen House." :
+      Number.isFinite(next) ? `Mốc tiếp theo: ${new Date(next).toLocaleTimeString("vi-VN")}.` :
+      "Chưa có việc phù hợp; kiểm tra tùy chọn và Animal Tools trong kho.";
+    return { ready, next };
+  }
+  function henFeedShortfall(needed, owned) {
+    return Math.max(0, Math.ceil(Number(needed) - Number(owned || 0)));
+  }
+  function tickHenMix(task, game, nodes, snapshot) {
+    const mix = task.mix;
+    if (Date.now() - mix.at > 20000) {
+      if (typeof uiEl === "function" && uiEl("auto-recover")?.checked) {
+        log(`Hen House: quá thời gian làm ${mix.item}; bỏ qua tạm 60s.`, "warn");
+        const d = snapshot.dialogs.find(el => el === mix.dialog) || snapshot.dialogs[0];
+        const closeBtn = d && powerCloseButton(d);
+        if (closeBtn) compostClick(closeBtn);
+        task.mix = null;
+        henBlockedMeals.set(mix.item, Date.now() + 60000);
+        return;
+      }
+      stop(`Hen House: chưa xác nhận làm ${mix.item}; kiểm tra máy trộn thức ăn.`);
+      return;
+    }
+    const dialog = snapshot.dialogs.find(el => el === mix.dialog) || snapshot.dialogs[0];
+    if (mix.stage === "open") {
+      if (dialog) return;
+      const icons = [...document.querySelectorAll("img")].filter(el =>
+        /(?:feeder[_-]?machine|grinder)/i.test(el.getAttribute("src") || ""));
+      const opener = icons.map(clickableElement).find(el => el && hitPoint(el));
+      if (opener && compostClick(opener)) { mix.stage = "select"; mix.at = Date.now(); }
+      else {
+        const bridge = gameBridge(nodes);
+        if (bridge?.animalHouseModal?.set) {
+          bridge.animalHouseModal.set("feeder");
+          mix.stage = "select"; mix.at = Date.now();
+        }
+      }
+      return;
+    }
+    if (mix.stage === "close") {
+      if (!dialog) { task.mix = null; task.at = Date.now(); return; }
+      if (dialog !== mix.dialog || mix.closeSent) return;
+      const close = workbenchCloseButton(dialog);
+      if (close && compostClick(close)) { mix.closeSent = true; gameBridge(nodes)?.animalHouseModal?.set?.(null); }
+      return;
+    }
+    if (!dialog) return;
+    if (mix.stage === "select") {
+      const box = nodes.find(node => {
+        if (!(node.stateNode instanceof HTMLElement) || !dialog.contains(node.stateNode) ||
+          typeof node.memoizedProps?.onClick !== "function") return false;
+        for (let p = node; p; p = p.return)
+          if ((p.key === mix.item || p.key?.endsWith(`$${mix.item}`)) && typeof p.memoizedProps?.isSelected === "boolean") return true;
+        return false;
+      })?.stateNode;
+      if (!box) return;
+      if (!hitPoint(box)) box.scrollIntoView({ block: "nearest", inline: "nearest" });
+      if (compostClick(box)) { mix.dialog = dialog; mix.stage = "mix"; mix.at = Date.now(); }
+      return;
+    }
+    if (dialog !== mix.dialog) return;
+    const owned = Number(game.inventory[mix.item] || 0);
+    if (mix.stage === "verify") {
+      if (owned >= mix.before + mix.amount) {
+        delete mix.captchaInterrupted;
+        mix.stage = "mix"; mix.at = Date.now();
+        log(`Đã làm ${mix.amount} ${mix.item}; kiểm tra phần còn thiếu.`, "success");
+      } else if (mix.captchaInterrupted && Date.now() - mix.at > 4000) {
+        delete mix.captchaInterrupted;
+        mix.stage = "mix"; mix.at = Date.now();
+        log(`Hen House: tiếp tục lại làm ${mix.item} sau khi giải CAPTCHA.`);
+      }
+      return;
+    }
+    if (Date.now() - mix.at < henInterval()) return;
+    const missing = henFeedShortfall(mix.needed, owned);
+    if (!missing || !uiEl("auto-hen").checked || !uiEl("hen-feed").checked ||
+      !uiEl(`${henFoodControls[mix.item]}`).checked) {
+      mix.stage = "close"; mix.at = Date.now(); return;
+    }
+    const recipe = nodes.find(node => node.memoizedProps?.details?.item === mix.item &&
+      node.memoizedProps?.requirements?.resources)?.memoizedProps.requirements;
+    if (!recipe) return;
+    if (Object.entries(recipe.resources).some(([item, count]) => Number(game.inventory[item] || 0) < Number(count) * missing) ||
+      Number(game.coins || 0) < Number(recipe.coins || 0) * missing) {
+      task.skipped.add(mix.id); mix.stage = "close"; mix.at = Date.now();
+      henBlockedMeals.set(mix.id, { item: mix.item, needed: mix.needed,
+        animal: fingerprint(game.henHouse?.animals?.[mix.id]),
+        resources: Object.fromEntries(Object.entries(recipe.resources).map(([name, count]) => [name, Number(count) * missing])),
+        coins: Number(recipe.coins || 0) * missing });
+      log(`Không đủ nguyên liệu làm ${missing} ${mix.item}; bỏ qua gà ${mix.id} trong lượt này.`);
+      return;
+    }
+    const amount = missing >= 10 && powerButton(dialog, "Mix 10") ? 10 : 1;
+    const button = powerButton(dialog, `Mix ${amount}`);
+    if (button && compostClick(button)) {
+      mix.before = owned; mix.amount = amount; mix.stage = "verify"; mix.at = Date.now();
+    }
+  }
+  function tickHen(startGame = null, sharedNodes = null) {
+    if (!henTask) {
+      if (!uiEl("auto-hen").checked || !startGame ||
+        activeKind || pending || preparedTarget || power || saving || compostTask || honeyTask || itemSelection) return false;
+      const now = Date.now();
+      const bounty = henBountyMatch(startGame, now);
+      if (bounty) {
+        const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
+        const service = context?.gameService;
+        const bridge = typeof gameBridge === "function" ? gameBridge(nodes) : null;
+        const dispatch = bridge?.dispatch ? (evt => bridge.dispatch(evt)) : (service ? evt => service.send(evt) : null);
+        if (dispatch) {
+          henTask = { stage: "bounty", mode: "sell", requestId: bounty.deal.id, animalId: bounty.animalId, level: bounty.level, kind: bounty.kind, at: now, home: location.href };
+          dispatch({ type: "animal.sold", requestId: bounty.deal.id, animalId: bounty.animalId });
+          if (typeof _snapTick === "number") _snapTick = -1;
+          status.textContent = `Hen House: đang đổi gà ốm Lv${bounty.level} lấy Bounty ${bounty.kind === "ticket" ? "Vé" : "Coins"}...`;
+          return true;
+        }
+      }
+      if (henCanAutoBuy(startGame)) {
+        const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
+        const service = context?.gameService;
+        const bridge = typeof gameBridge === "function" ? gameBridge(nodes) : null;
+        const dispatch = bridge?.dispatch ? (evt => bridge.dispatch(evt)) : (service ? evt => service.send(evt) : null);
+        if (dispatch) {
+          const newId = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+            ? crypto.randomUUID() : `ch-${now}-${Math.random().toString(36).slice(2, 8)}`;
+          const beforeCount = Object.keys(startGame.henHouse?.animals || {}).length;
+          henTask = { stage: "bounty", mode: "buy", id: newId, beforeCount, at: now, home: location.href };
+          dispatch({ type: "animal.bought", id: newId, animal: "Chicken" });
+          if (typeof _snapTick === "number") _snapTick = -1;
+          status.textContent = "Hen House: đang mua gà mới lấp chỗ trống...";
+          return true;
+        }
+      }
+      const schedule = henSchedule(startGame, now);
+      if (!schedule.ready) {
+        nextHenCheck = schedule.next;
+        return false;
+      }
+      if (now < nextHenCheck && nextHenCheck - now <= 60000) return false;
+      nextHenCheck = now + 60000;
+      henTask = { stage: "enter", at: now, home: location.href, pending: null, skipped: new Set() };
+    }
+    const task = henTask;
+    const snapshot = errorDialogSnapshot();
+    if (snapshot.blocked) {
+      const now = Date.now();
+      task.at = now;
+      task.captchaInterrupted = true;
+      if (task.pending) task.pending.at = now;
+      if (task.selecting) task.selecting.at = now;
+      if (task.mix) { task.mix.at = now; task.mix.captchaInterrupted = true; }
+      status.textContent = "Hen House: đang chờ xử lý CAPTCHA.";
+      return true;
+    }
+    if (task.stage === "bounty") {
+      const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
+      const state = context?.gameService?.getSnapshot?.() ?? context?.gameService?.state;
+      const game = state?.context?.state;
+      if (!game || !state.matches?.("playing")) return true;
+      if (Date.now() - task.at > 15000) {
+        henTask = null;
+        if (typeof uiEl === "function" && uiEl("auto-recover")?.checked) {
+          log(`Hen House: quá thời gian xác nhận ${task.mode === "sell" ? "đổi Bounty gà ốm" : "mua gà mới"}; tự phục hồi sau 60s.`, "warn");
+          nextHenCheck = Date.now() + 60000;
+          return false;
+        }
+        stop(`Hen House: chưa xác nhận ${task.mode === "sell" ? "đổi Bounty gà ốm" : "mua gà mới"}; đã dừng để tránh gửi lặp.`);
+        return true;
+      }
+      const confirmed = task.mode === "sell"
+        ? (!game.henHouse?.animals?.[task.animalId] || Boolean(game.bounties?.completed?.some(c => c?.id === task.requestId)))
+        : (Boolean(game.henHouse?.animals?.[task.id]) || Object.keys(game.henHouse?.animals || {}).length > task.beforeCount);
+      if (!confirmed) return true;
+      log(task.mode === "sell"
+        ? `Hen House: đã đổi gà ốm Lv${task.level} lấy Bounty ${task.kind === "ticket" ? "Vé sự kiện" : "Coins"}.`
+        : "Hen House: đã mua gà mới lấp chỗ trống.", "success");
+      henTask = null;
+      if (state.context?.actions?.length && !saving) saving = { started: Date.now(), clicked: false };
+      nextHenCheck = 0;
+      return true;
+    }
+    if (snapshot.dialogs.length && (!task.mix || snapshot.dialogs.length > 1)) {
+      const now = Date.now();
+      task.at = now;
+      if (task.pending) task.pending.at = now;
+      if (task.selecting) task.selecting.at = now;
+      if (task.mix) task.mix.at = now;
+      status.textContent = "Hen House: đang chờ hộp thoại đóng; xử lý thủ công nếu cần.";
+      return true;
+    }
+    const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
+    const state = context?.gameService?.getSnapshot?.() ?? context?.gameService?.state;
+    const game = state?.context?.state;
+    if (!game || !state.matches?.("playing")) return true;
+    if (task.mix) { tickHenMix(task, game, nodes, snapshot); return true; }
+    const inside = /\/hen-house(?:[/?]|$)/.test(location.hash || location.pathname) ||
+      (typeof phaserScene === "function" && phaserScene(nodes)?.location === "henHouse");
+    const animals = game.henHouse?.animals || {};
+    if (task.stage === "enter") {
+      if (inside) { task.stage = "work"; initialURL = location.href; }
+      else if (task.opened) {
+        if (Date.now() - task.at > 15000) { henTask = null; log("Chưa vào được Hen House; sẽ thử lại sau."); }
+        return true;
+      } else {
+        let host = nodes.find(node => {
+          if (!(node.stateNode instanceof HTMLElement) || typeof node.memoizedProps?.onClick !== "function") return false;
+          for (let parent = node.return, depth = 0; parent && depth < 6; parent = parent.return, depth++)
+            if (parent.memoizedProps?.name === "Hen House" && typeof parent.memoizedProps?.onClick === "function") return true;
+          return false;
+        })?.stateNode;
+        if (!host) {
+          const img = [...document.querySelectorAll('img[alt="Hen House"]')].find(visible);
+          host = img && clickableElement(img);
+        }
+        if (host) {
+          if (!hitPoint(host)) host.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+          if (!compostClick(host)) {
+            if (!visible(host)) { henTask = null; return false; }
+            host.click();
+          }
+          task.opened = true; task.at = Date.now();
+          return true;
+        }
+        const bridge = gameBridge(nodes);
+        if (bridge?.navigateTo) {
+          bridge.navigateTo("/hen-house");
+          task.opened = true; task.at = Date.now();
+          return true;
+        }
+        henTask = null; return false;
+      }
+    }
+    if (task.stage === "exit") {
+      if (!inside) { initialURL = location.href; henTask = null; lastMapBoard = null; nextHenCheck = Date.now() + 60000; return true; }
+      if (!task.exitSent) {
+        const bridge = gameBridge(nodes);
+        const exit = powerButton(document.body, "Exit");
+        if (exit && compostClick(exit)) task.exitSent = true;
+        else if (bridge?.navigateTo) { bridge.navigateTo("/"); task.exitSent = true; }
+      }
+      status.textContent = "Hen House: chờ trở về nông trại.";
+      return true;
+    }
+    if (!inside) { stop("Đã rời Hen House ngoài lượt tự động; hãy bấm Bật lại."); return true; }
+    if (task.pending) {
+      const current = animals[task.pending.id];
+      if (current && fingerprint(current) !== task.pending.before) {
+        delete task.captchaInterrupted;
+        task.lastMode = task.pending.mode;
+        task.pending = null; task.at = Date.now();
+        log("Hen House: đã xác nhận thao tác.", "success");
+      } else if (task.captchaInterrupted && Date.now() - task.pending.at > 4000) {
+        delete task.captchaInterrupted;
+        task.pending = null; task.at = Date.now();
+        log("Hen House: tiếp tục lại thao tác sau khi giải CAPTCHA.");
+      } else if (Date.now() - task.pending.at > 20000) {
+        if (typeof uiEl === "function" && uiEl("auto-recover")?.checked) {
+          log("Hen House: quá thời gian xác nhận thao tác; bỏ qua con gà này để tiếp tục.", "warn");
+          if (task.pending.id != null) task.skipped.add(task.pending.id);
+          task.pending = null;
+          task.at = Date.now();
+        } else {
+          stop("Hen House: chưa xác nhận thao tác; kiểm tra game rồi bấm Bật.");
+        }
+      }
+      return true;
+    }
+    if (Date.now() - task.at < henInterval()) return true;
+    if (uiEl("auto-hen").checked) for (const [id, animal] of Object.entries(animals)) {
+      if (task.skipped.has(id)) continue;
+      const sickCure = animal.state === "sick";
+      if (sickCure && (!uiEl("hen-cure")?.checked || Number(game.inventory["Barn Delight"] || 0) < 1)) continue;
+      const cell = document.getElementById(`chicken-${id}`);
+      const chickenComponent = nodes.find(node => String(node.memoizedProps?.id) === id &&
+        typeof node.memoizedProps?.disabled === "boolean" && !(node.stateNode instanceof HTMLElement));
+      if (!chickenComponent || chickenComponent.memoizedProps.disabled) continue;
+      const icon = cell?.querySelector('img[alt$=" Chicken"]') || (sickCure ? cell?.querySelector("img") : null);
+      if (!icon || !visible(icon)) continue;
+      const mode = sickCure ? "sick" : icon.alt.replace(/ Chicken$/, "").toLowerCase();
+      if (!["needslove", "idle", "ready", "sick"].includes(mode)) continue;
+      if (!sickCure && cell.querySelector('img[alt*="capacity" i]')) continue;
+      const request = nodes.find(node => typeof node.memoizedProps?.request === "string" &&
+        resourceID(node, animals) === id)?.memoizedProps;
+      let item;
+      const directCare = mode === "needslove" && uiEl("hen-care").checked;
+      if (sickCure) {
+        item = "Barn Delight";
+      } else {
+        const awakeAt = henAwakeAt(animal, game), now = Date.now();
+        if (directCare ? now >= awakeAt || now < henCareAt(animal, awakeAt) : now < awakeAt) continue;
+        if (directCare && henTools.has(request?.request)) item = request.request;
+        if (mode === "idle" && uiEl("hen-feed").checked && henFoods.has(request?.request) &&
+          uiEl(`${henFoodControls[request.request]}`).checked) item = request.request;
+        if (mode === "ready") {
+          if (!uiEl("hen-collect").checked || animal.reward?.items?.length) continue;
+          item = "Petting Hand";
+        } else if (!item) continue;
+        else if (Number(game.inventory[item] ?? 0) < (request?.quantity || 1)) {
+          if (mode === "idle" && henFoods.has(item)) {
+            task.mix = { id, item, needed: Number(request?.quantity || 1), stage: "open", at: Date.now() };
+            log(`Hen House: thiếu ${item}; chuẩn bị làm đủ phần ăn cho gà ${id}.`);
+            return true;
+          }
+          continue;
+        }
+      }
+      if (!directCare && context.selectedItem !== item) {
+        if (task.selecting?.item === item && Date.now() - task.selecting.at > 10000) {
+          task.skipped.add(id); task.selecting = null; continue;
+        }
+        if (!task.selecting || task.selecting.item !== item) task.selecting = { item, at: Date.now() };
+        if (!task.selecting.sent) {
+          context.shortcutItem(item); task.selecting.sent = true; task.at = Date.now();
+        }
+        return true;
+      }
+      task.selecting = null;
+      const host = clickableElement(icon);
+      if (host && cell.contains(host) && compostClick(host)) {
+        task.pending = { id, before: fingerprint(animal), at: Date.now(), mode };
+        log(`Hen House: ${mode === "ready" ? "thu sản phẩm" : `dùng ${item}`} cho gà ${id}.`);
+        return true;
+      }
+      task.skipped.add(id);
+    }
+    const bridge = gameBridge(nodes);
+    if (uiEl("auto-hen").checked && bridge && !document.querySelector('[id^="chicken-"]')) {
+      const hasGoldEgg = [game.collectibles, game.home?.collectibles, game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles]
+        .some(s => s?.["Gold Egg"]?.some(item => item?.coordinates));
+      const hasSyringe = Object.values(game.bumpkin?.equipped || {}).includes("Oracle Syringe");
+      const hasApron = Object.values(game.bumpkin?.equipped || {}).includes("Medic Apron");
+      const hasCoop = [game.collectibles, game.home?.collectibles].some(s => s?.["Chicken Coop"]?.some(item => item?.coordinates));
+      const capacity = 10 + (Math.max(1, Number(game.henHouse?.level || 1)) - 1) * 5 + (hasCoop ? 5 : 0);
+      const chickenLevels = [0, 60, 120, 240, 360, 480, 660, 840, 1020, 1200, 1440, 1680, 1920, 2160, 2400, 2720];
+      const sortedIds = Object.keys(animals).sort((a, b) => Number(animals[a].experience || 0) - Number(animals[b].experience || 0) || a.localeCompare(b));
+      const feedableIds = new Set(sortedIds.slice(0, capacity));
+      const favChickenFood = xp => {
+        let lv = 0;
+        for (let i = 0; i < chickenLevels.length; i++) if (xp >= chickenLevels[i]) lv = i;
+        return lv < 3 ? "Kernel Blend" : lv < 6 ? "Hay" : lv < 10 ? "NutriBarley" : "Mixed Grain";
+      };
+      const xpPerClick = food => (food === "Kernel Blend" || food === "Hay" || food === "NutriBarley" ? 60 : 80);
+      const nextThreshold = xp => chickenLevels.find(t => t > xp) ?? (xp + 320);
+      for (const [id, animal] of Object.entries(animals)) {
+        if (task.skipped.has(id)) continue;
+        const sickCure = animal.state === "sick";
+        if (sickCure) {
+          if (!uiEl("hen-cure")?.checked) continue;
+          const cost = hasSyringe ? 0 : hasApron ? 0.5 : 1;
+          if (Number(game.inventory["Barn Delight"] || 0) < cost) continue;
+          task.pending = { id, before: fingerprint(animal), at: Date.now(), mode: "sick" };
+          bridge.dispatch({ type: "animal.fed", animal: "Chicken", id, item: "Barn Delight" });
+          log(`Hen House (Phaser): chữa bệnh gà ${id}.`);
+          return true;
+        }
+        const awakeAt = henAwakeAt(animal, game), now = Date.now();
+        if (now < awakeAt) {
+          if (!hasGoldEgg && uiEl("hen-care").checked && now >= henCareAt(animal, awakeAt) &&
+            henTools.has(animal.item) && Number(game.inventory[animal.item] || 0) >= 1) {
+            bridge.selectItem?.(animal.item);
+            task.pending = { id, before: fingerprint(animal), at: Date.now(), mode: "needslove" };
+            bridge.dispatch({ type: "animal.loved", animal: "Chicken", id, item: animal.item });
+            log(`Hen House (Phaser): dùng ${animal.item} cho gà ${id}.`);
+            return true;
+          }
+          continue;
+        }
+        if (animal.state === "ready") {
+          if (!uiEl("hen-collect").checked || animal.reward?.items?.length) continue;
+          task.pending = { id, before: fingerprint(animal), at: Date.now(), mode: "ready" };
+          bridge.dispatch({ type: "produce.claimed", animal: "Chicken", id });
+          log(`Hen House (Phaser): thu sản phẩm gà ${id}.`);
+          return true;
+        }
+        if (!uiEl("hen-feed").checked || !feedableIds.has(id)) continue;
+        if (hasGoldEgg) {
+          task.pending = { id, before: fingerprint(animal), at: Date.now(), mode: "idle" };
+          bridge.dispatch({ type: "animal.fed", animal: "Chicken", id });
+          log(`Hen House (Phaser): cho gà ${id} ăn (Gold Egg).`);
+          return true;
+        }
+        const xp = Number(animal.experience || 0);
+        const fav = favChickenFood(xp);
+        if (!uiEl(`${henFoodControls[fav]}`)?.checked) continue;
+        const batch = Math.max(1, Math.ceil((nextThreshold(xp) - xp) / xpPerClick(fav)));
+        const needed = batch;
+        if (Number(game.inventory[fav] || 0) < needed) {
+          task.mix = { id, item: fav, needed, stage: "open", at: Date.now() };
+          log(`Hen House (Phaser): thiếu ${fav} (cần ${needed}); chuẩn bị trộn thức ăn cho gà ${id}.`);
+          return true;
+        }
+        bridge.selectItem?.(fav);
+        task.pending = { id, before: fingerprint(animal), at: Date.now(), mode: "idle" };
+        bridge.dispatch({ type: "animal.fed", animal: "Chicken", id, item: fav });
+        log(`Hen House (Phaser): cho gà ${id} ăn ${fav}.`);
+        return true;
+      }
+    }
+    if (tickSave({ playing: true, unsaved: state.context.actions?.length ?? null, autosaving: false }, true)) return true;
+    task.stage = "exit";
+    return true;
+  }
+
