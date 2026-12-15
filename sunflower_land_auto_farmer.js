@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.40
+// @version      1.5.41
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -4369,11 +4369,30 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       "Sparrow Shrine": 1.35, "Harvest Hourglass": 1.35, "Super Totem": 2, "Time Warp Totem": 2,
     }, extra);
   }
+  const HARVEST_READY_BUFFER_MS = 1200;
+  const harvestNotReadyUntil = new Map();
+  function isHarvestDeferred(key, before, now = Date.now()) {
+    const entry = harvestNotReadyUntil.get(key);
+    if (!entry) return false;
+    if (entry.before !== before || entry.until <= now) {
+      if (entry.until <= now || entry.before !== before) harvestNotReadyUntil.delete(key);
+      return false;
+    }
+    return true;
+  }
+  function deferHarvestTarget(key, before, now = Date.now()) {
+    const prev = harvestNotReadyUntil.get(key);
+    const strikes = prev && prev.before === before ? prev.strikes + 1 : 1;
+    const backoffMs = Math.min(15000, 2500 * (2 ** Math.min(strikes - 1, 3)));
+    harvestNotReadyUntil.set(key, { until: now + backoffMs, strikes, before });
+    return { strikes, backoffMs };
+  }
   function phaserCropReady(plot, game, now) {
     const crop = plot?.crop;
     if (!crop) return false;
     const baseMs = crop.baseDurationMs ?? (CROP_GROW_SECONDS[crop.name] || 60) * 1000;
-    return workAccruedAt(crop.plantedAt, now, phaserCropWindows(plot, game)) >= baseMs;
+    const effectiveNow = Math.max(Number(crop.plantedAt || 0), now - HARVEST_READY_BUFFER_MS);
+    return workAccruedAt(crop.plantedAt, effectiveNow, phaserCropWindows(plot, game)) >= baseMs;
   }
   function phaserFruitStage(patch, game, now) {
     const fruit = patch?.fruit;
@@ -4386,7 +4405,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const windows = collectBoostWindows(game, {
       "Super Totem": 2, "Time Warp Totem": 2, "Orchard Hourglass": 1.35, "Toucan Shrine": 1.35,
     }, extra);
-    if (workAccruedAt(startedAt, now, windows) < baseMs) return fruit.harvestedAt ? "Replenishing" : "Seedling";
+    const effectiveNow = Math.max(Number(startedAt || 0), now - HARVEST_READY_BUFFER_MS);
+    if (workAccruedAt(startedAt, effectiveNow, windows) < baseMs) return fruit.harvestedAt ? "Replenishing" : "Seedling";
     return "Replenished";
   }
   function phaserTreeReadyAt(tree, game) {
@@ -4777,12 +4797,15 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           requiredItem = null;
           if (plot.crop) {
             const slotFert = cropFertMap.get(plot.crop.name);
+            const plotFp = fingerprint(plot);
             if (phaserCropReady(plot, game, now)) {
-              candidates.set(key, {
-                key, kind: "crop", id: String(id), action: "thu hoạch", phaser: true, bridge, service,
-                event: { type: "crop.harvested", index: String(id) },
-                before: fingerprint(plot),
-              });
+              if (!isHarvestDeferred(key, plotFp, now)) {
+                candidates.set(key, {
+                  key, kind: "crop", id: String(id), action: "thu hoạch", phaser: true, bridge, service,
+                  event: { type: "crop.harvested", index: String(id) },
+                  before: plotFp,
+                });
+              }
             } else if (slotFert && !plot.fertiliser && requireItem(slotFert)) {
               candidates.set(key, {
                 key, kind: "crop", id: String(id), action: "bón phân crop", requiredItem, phaser: true, bridge, service,
@@ -4831,10 +4854,11 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           requiredItem = null;
           if (stage === "Replenished") {
             const key = `fruit:${id}`;
-            if (!candidates.has(key)) candidates.set(key, {
+            const patchFp = fingerprint(patch);
+            if (!candidates.has(key) && !isHarvestDeferred(key, patchFp, now)) candidates.set(key, {
               key, kind: "fruit", id: String(id), action: "thu hoạch", phaser: true, bridge, service,
               event: { type: "fruit.harvested", index: String(id) },
-              before: fingerprint(patch),
+              before: patchFp,
             });
           } else if (stage === "Dead") {
             if (!hasBeaver && !noAxeSkill && Number(game.inventory?.Axe || 0) < 1) {
@@ -5598,7 +5622,21 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           ? "Pickaxe"
           : (candidate.seedItem || candidate.requiredItem || null);
       if (toolOrItem) candidate.bridge?.selectItem?.(toolOrItem);
-      dispatch(evt);
+      try {
+        dispatch(evt);
+      } catch (err) {
+        if (/not ready/i.test(String(err?.message || err))) {
+          const { strikes, backoffMs } = deferHarvestTarget(candidate.key, candidate.before);
+          preparedTarget = null;
+          lastClick = performance.now();
+          if (strikes === 1) {
+            log(`Bỏ qua tạm ${candidate.key}: game báo chưa chín (Not ready), chờ ${(backoffMs / 1000).toFixed(1)}s rồi thử lại.`, "warn");
+          }
+          return false;
+        }
+        throw err;
+      }
+      harvestNotReadyUntil.delete(candidate.key);
       _snapTick = -1;
       lastClick = performance.now();
       log(`Đã gửi thao tác ${candidate.action}: ${candidate.key}; chờ xác nhận.`);
@@ -10689,14 +10727,21 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           : "Chưa có tài nguyên sẵn sàng trên bản đồ ";
       }
     } catch (error) {
-      console.error("[AutoBot]", error);
-      tick._errCount = (tick._errCount || 0) + 1;
-      if (typeof uiEl === "function" && uiEl("auto-recover")?.checked && tick._errCount < 5) {
-        log(`Tự phục hồi sau lỗi (${tick._errCount}/4): ${error.message}`, "warn");
+      if (/not ready/i.test(String(error?.message || error))) {
+        if (pending?.key) deferHarvestTarget(pending.key, pending.before);
+        else if (preparedTarget?.key) deferHarvestTarget(preparedTarget.key, preparedTarget.before);
         pending = null; preparedTarget = null; itemSelection = null;
-        nextDelay = 5000;
+        nextDelay = 1500;
       } else {
-        stop(`Dừng an toàn: ${error.message}`);
+        console.error("[AutoBot]", error);
+        tick._errCount = (tick._errCount || 0) + 1;
+        if (typeof uiEl === "function" && uiEl("auto-recover")?.checked && tick._errCount < 5) {
+          log(`Tự phục hồi sau lỗi (${tick._errCount}/4): ${error.message}`, "warn");
+          pending = null; preparedTarget = null; itemSelection = null;
+          nextDelay = 5000;
+        } else {
+          stop(`Dừng an toàn: ${error.message}`);
+        }
       }
     } finally {
       if (running) {
