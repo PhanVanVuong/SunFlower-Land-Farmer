@@ -3,6 +3,10 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 
 const source = readFileSync(`${__dirname}/../sunflower_land_auto_farmer.js`, "utf8");
+const runnerBody = source.slice(
+  source.indexOf("  function taskAdvance("),
+  source.indexOf("  const SUPPORTED_POWER_SKILLS =")
+);
 const saltWorkBody = source.slice(
   source.indexOf("  function saltWork("),
   source.indexOf("  function tickSalt(")
@@ -79,6 +83,7 @@ function makeHarness({ autoSalt = false, game = makeGame(), deliverySaltRequest 
       activeKind = null, pending = null, preparedTarget = null, itemSelection = null,
       power = null, henTask = null, compostTask = null, honeyTask = null, seedBuyTask = null, axeRestockTask = null;
     let deliverySaltRequest = null;
+    ${runnerBody}
     ${saltWorkBody}
     ${tickSaltBody}
     return {

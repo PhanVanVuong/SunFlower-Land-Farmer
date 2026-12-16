@@ -2,6 +2,7 @@
     if (!running) return;
     _tickId++;
     let nextDelay = MIN_DELAY + Math.floor(Math.random() * (MAX_DELAY - MIN_DELAY + 1));
+    let lastAttemptedKey = null;
     try {
       const tickNow = Date.now();
       if (!tick._lastPruneAt) tick._lastPruneAt = tickNow;
@@ -18,6 +19,7 @@
           typeof compostBlocked !== "undefined" ? compostBlocked : null,
           typeof saltNodeCooldown !== "undefined" ? saltNodeCooldown : null,
           typeof saltDeferUntil !== "undefined" ? saltDeferUntil : null,
+          typeof failures !== "undefined" ? failures : null,
           typeof nextToolBuyCheck !== "undefined" ? nextToolBuyCheck : null,
           typeof seedBuyRetry !== "undefined" ? seedBuyRetry : null,
           typeof seedBuyBlocked !== "undefined" ? seedBuyBlocked : null,
@@ -34,7 +36,10 @@
         const pauseTaskTimers = () => {
           const now = Date.now();
           for (const t of [cookingTask, flowerPlantTask, petTask, saltTask, saltNodeTask, socialTask, craftingTask, deliveryTask, giantFruitTask, axeRestockTask, seedBuyTask, henTask, henTask?.mix, henTask?.pending, henTask?.selecting, compostTask, honeyTask]) {
-            if (t) t.at = now;
+            if (t) {
+              if (typeof taskGuardCaptcha === "function") taskGuardCaptcha(t, true, now);
+              else { t.at = now; t.captchaInterrupted = true; }
+            }
           }
           if (power) power.started = now;
           if (saving) saving.started = now;
@@ -82,6 +87,12 @@
       if (applyMapView()) { nextDelay = 200; return; }
       const tickNodes = getTickNodes();
       const { candidates, tables, game, context, recoveringTrees, saveState, waiting } = scan(tickNodes);
+      if (typeof failures !== "undefined" && failures.size) {
+        for (const [key, retryAfter] of failures) {
+          if (retryAfter > tickNow) candidates.delete(key);
+          else failures.delete(key);
+        }
+      }
       tick._errCount = 0;
       const autoRecover = typeof uiEl === "function" && Boolean(uiEl("auto-recover")?.checked);
       if (game) {
@@ -178,10 +189,13 @@
               saveState.unsaved === 0 && !power && !saving?.clicked &&
               (fresh.phaser || !fresh.requiredItem || context.selectedItem === fresh.requiredItem) &&
               (fresh.phaser || hitPoint(fresh.el));
-            if (elapsed >= retryDelay && canRetry && click(fresh)) {
-              pending = { ...fresh, before: pending.before,
-                retries: (pending.retries || 0) + 1, sentAt: performance.now() };
-              log(`Thử lại ${pending.action} (${pending.key}), lần ${pending.retries}; chờ xác nhận.`);
+            if (elapsed >= retryDelay && canRetry) {
+              lastAttemptedKey = fresh.key;
+              if (click(fresh)) {
+                pending = { ...fresh, before: pending.before,
+                  retries: (pending.retries || 0) + 1, sentAt: performance.now() };
+                log(`Thử lại ${pending.action} (${pending.key}), lần ${pending.retries}; chờ xác nhận.`);
+              }
             } else if (elapsed > 10000) {
               const pendingKind = pending.kind === "fruitStump" ? "fruit" : pending.kind;
               status.textContent = !enabled[pendingKind]
@@ -365,17 +379,23 @@
         const interval = Math.max(10, speed.interval / speed.clicks);
         nextDelay = interval;
         const before = pending?.before ?? target.before;
-        if (performance.now() - lastClick >= interval && click(target)) {
-          pending = { ...target, before, sentAt: performance.now() };
-          preparedTarget = null;
+        if (performance.now() - lastClick >= interval) {
+          lastAttemptedKey = target.key;
+          if (click(target)) {
+            pending = { ...target, before, sentAt: performance.now() };
+            preparedTarget = null;
+          }
         }
       } else if (target) {
         const interval = actionInterval(target);
         const remaining = interval - (performance.now() - lastClick);
         nextDelay = Math.max(10, remaining > 0 ? remaining : interval);
-        if (remaining <= 0 && click(target)) {
-          pending = { ...target, sentAt: performance.now() };
-          preparedTarget = null;
+        if (remaining <= 0) {
+          lastAttemptedKey = target.key;
+          if (click(target)) {
+            pending = { ...target, sentAt: performance.now() };
+            preparedTarget = null;
+          }
         }
       } else if (!target) {
         nextDelay = Math.min(15000, 2000 + ++idleScans * 1000);
@@ -385,13 +405,19 @@
       }
     } catch (error) {
       console.error("[AutoBot]", error);
+      let deferredNote = "";
+      if (lastAttemptedKey && typeof failures !== "undefined") {
+        failures.set(lastAttemptedKey, Date.now() + 30000);
+        deferredNote = ` — tạm bỏ qua ${lastAttemptedKey} 30s`;
+      }
       tick._errCount = (tick._errCount || 0) + 1;
       if (typeof uiEl === "function" && uiEl("auto-recover")?.checked && tick._errCount < 5) {
-        log(`Tự phục hồi sau lỗi (${tick._errCount}/4): ${error.message}`, "warn");
+        log(`Tự phục hồi sau lỗi (${tick._errCount}/4): ${error.message}${deferredNote}`, "warn");
         pending = null; preparedTarget = null; itemSelection = null;
+        if (lastAttemptedKey) { activeKind = null; activeKindEmptySince = null; }
         nextDelay = 5000;
       } else {
-        stop(`Dừng an toàn: ${error.message}`);
+        stop(`Dừng an toàn: ${error.message}${deferredNote}`);
       }
     } finally {
       if (running) {
@@ -411,6 +437,15 @@
     stopArmTimer = 0;
     const stopBtn = uiEl("stop");
     if (stopBtn) stopBtn.textContent = "■ Tắt";
+    const miniBtn = uiEl("mini-toggle-btn");
+    if (miniBtn) {
+      miniBtn.classList.remove("is-confirming");
+      const active = running || autoStartPending;
+      miniBtn.textContent = active ? "■" : "▶";
+      miniBtn.classList.toggle("is-running", active);
+      miniBtn.title = active ? "Tắt Auto Farmer (bấm 2 lần)" : "Bật Auto Farmer";
+      miniBtn.setAttribute("aria-label", miniBtn.title);
+    }
   }
   uiEl("start").addEventListener("click", () => {
     uiEl("start").blur();
@@ -447,6 +482,13 @@
     if ((running || autoStartPending) && Date.now() > stopArmUntil) {
       stopArmUntil = Date.now() + 2000;
       uiEl("stop").textContent = "■ Bấm lại để tắt";
+      const miniBtn = uiEl("mini-toggle-btn");
+      if (miniBtn) {
+        miniBtn.classList.add("is-confirming");
+        miniBtn.textContent = "!";
+        miniBtn.title = "Bấm lại trong 2s để xác nhận tắt";
+        miniBtn.setAttribute("aria-label", miniBtn.title);
+      }
       log("Đã bấm Tắt (1/2) — bấm lại trong 2s để xác nhận dừng.", "warn");
       clearTimeout(stopArmTimer);
       stopArmTimer = window.setTimeout(resetStopConfirm, 2000);

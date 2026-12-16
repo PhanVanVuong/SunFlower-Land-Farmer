@@ -2,6 +2,7 @@ const { readFileSync } = require('node:fs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const source = readFileSync(`${__dirname}/../sunflower_land_auto_farmer.js`, 'utf8');
+const runnerBody = source.slice(source.indexOf('  function taskAdvance('), source.indexOf('  const SUPPORTED_POWER_SKILLS ='));
 const body = source.slice(source.indexOf('  let axeRestockTask ='), source.indexOf('  // stock, coin price'));
 function setup(name = 'Axe') {
   const shop = { querySelectorAll: () => ['Craft 1', 'Craft 10', 'Craft 60'].map(textContent => ({ textContent })) };
@@ -25,6 +26,7 @@ function setup(name = 'Axe') {
   };
   const api = new Function(...Object.keys(deps), `let activeKind = null, saving = null;
     let pending, preparedTarget, itemSelection, power, henTask, compostTask, honeyTask, seedBuyTask, saltTask, saltNodeTask, cookingTask, flowerPlantTask, petWakePending, socialTask, giantFruitTask;
+    ${runnerBody}
     ${body}
     workbenchClick = compostClick;
     return { close: workbenchCloseButton, selected: workbenchToolSelected,

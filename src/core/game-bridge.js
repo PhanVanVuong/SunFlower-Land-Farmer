@@ -218,23 +218,46 @@
     "Badger Shrine": 7 * 86400000, "Mole Shrine": 7 * 86400000,
     "Moth Shrine": 7 * 86400000, "Bantam Shrine": 7 * 86400000, "Fox Shrine": 7 * 86400000,
   };
+  function mergeBoostWindows(windows) {
+    const valid = (windows || []).filter(w => Number.isFinite(w?.from) && Number.isFinite(w?.to) && w.to > w.from);
+    if (valid.length <= 1) return valid.map(w => ({ from: w.from, to: w.to, speed: w.speed }));
+    const sorted = valid.map(w => ({ from: w.from, to: w.to, speed: w.speed })).sort((a, b) => a.from - b.from || a.to - b.to);
+    const merged = [sorted[0]];
+    for (let i = 1; i < sorted.length; i++) {
+      const prev = merged[merged.length - 1], cur = sorted[i];
+      if (cur.from <= prev.to) prev.to = Math.max(prev.to, cur.to);
+      else merged.push(cur);
+    }
+    return merged;
+  }
+  const TOTEM_BOOST_NAMES = new Set(["Super Totem", "Time Warp Totem"]);
   function collectBoostWindows(game, speedMap, extra = []) {
     const windows = [...extra];
     const surfaces = [game.collectibles, game.home?.collectibles, game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles].filter(Boolean);
+    const totemRaw = [];
+    let totemSpeed = 2;
     for (const [name, speed] of Object.entries(speedMap)) {
       const dur = BOOST_EXPIRY_MS[name];
       if (!dur) continue;
+      const isTotem = TOTEM_BOOST_NAMES.has(name);
+      const bucket = isTotem ? totemRaw : [];
+      if (isTotem) totemSpeed = speed;
       for (const s of surfaces) {
         for (const item of s[name] || []) {
+          if (item?.coordinates === undefined && item?.removedAt === undefined) continue;
           if (!Number.isFinite(item?.createdAt)) continue;
           const exp = item.createdAt + dur + (item.extendedMs || 0);
           const to = item.removedAt !== undefined ? Math.min(exp, item.removedAt) : exp;
-          if (to > item.createdAt) windows.push({ from: item.createdAt, to, speed });
+          if (to > item.createdAt) bucket.push({ from: item.createdAt, to, speed });
         }
       }
       for (const w of game.boostHistory?.[name] || []) {
-        if (w?.to > w?.from) windows.push({ from: w.from, to: w.to, speed });
+        if (w?.to > w?.from) bucket.push({ from: w.from, to: w.to, speed });
       }
+      if (!isTotem && bucket.length) windows.push(...mergeBoostWindows(bucket));
+    }
+    if (totemRaw.length) {
+      windows.push(...mergeBoostWindows(totemRaw.map(w => ({ from: w.from, to: w.to, speed: totemSpeed }))));
     }
     return windows;
   }
@@ -312,11 +335,18 @@
     const guardianNames = ["Spring Guardian", "Summer Guardian", "Autumn Guardian", "Winter Guardian"];
     const hasGuardian = guardianNames.some(g => surfaces.some(s => s?.[g]?.some(i => i?.coordinates)) || (game.boostHistory?.[g]?.length > 0));
     const hasShadeCloth = surfaces.some(s => s?.["Shade Cloth"]?.some(i => i?.coordinates)) || (game.boostHistory?.["Shade Cloth"]?.length > 0);
+    const hasSandbag = surfaces.some(s => s?.Sandbag?.some(i => i?.coordinates)) || (game.boostHistory?.Sandbag?.length > 0);
     const weatherForecast = Array.isArray(game.weather?.forecast) ? game.weather.forecast : [];
     const weatherSunshowers = weatherForecast.filter(ev => ev?.name === "sunshower" && Number.isFinite(ev.startAt) && Number.isFinite(ev.endAt) && ev.endAt > ev.startAt);
     for (const ev of weatherSunshowers) {
       const speed = hasGuardian && hasShadeCloth ? 2 : (hasGuardian || hasShadeCloth ? 1.6 : 1.3);
       extra.push({ from: ev.startAt, to: ev.endAt, speed });
+    }
+    if (!hasGuardian && !hasSandbag) {
+      const weatherFloods = weatherForecast.filter(ev => ev?.name === "flood" && Number.isFinite(ev.startAt) && Number.isFinite(ev.endAt) && ev.endAt > ev.startAt);
+      if (weatherFloods.length) {
+        extra.push(...mergeBoostWindows(weatherFloods.map(ev => ({ from: ev.startAt, to: ev.endAt, speed: 0.5 }))));
+      }
     }
     if (!weatherSunshowers.length) {
       const sunshowerAt = game.calendar?.sunshower?.startedAt;

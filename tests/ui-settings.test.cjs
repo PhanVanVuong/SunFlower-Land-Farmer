@@ -119,3 +119,24 @@ test("v1.5.33 TDZ guard: seedBadgesDirty, seedInventory and uiInitComplete prece
   assert.equal((source.match(/\blet\s+seedInventory\b/g) || []).length, 1);
   assert.equal((source.match(/\blet\s+seedBadgesDirty\b/g) || []).length, 0);
 });
+
+test("v1.5.42 panel shell UI: compact 1-row header, 4x2 icon tabs, and 250px Mini-Bar with #mini-toggle-btn", () => {
+  assert.equal(source.includes("brand-caption"), false, "SUNFLOWER LAND subtitle must be removed");
+  assert.equal(source.includes(">Sunflower Land</span>"), false, "SUNFLOWER LAND caption text must be removed");
+  assert.ok(source.includes('id="mini-toggle-btn"'), "collapsed Mini-Bar quick toggle button must exist");
+  assert.ok(source.includes(":host([data-collapsed]) section{width:250px"), "collapsed Mini-Bar must be 250px wide");
+  assert.ok(source.includes(":host([data-collapsed]) #width-btn"), "width button must be hidden in collapsed Mini-Bar");
+  assert.ok(source.includes(":host([data-collapsed]) #status{margin:0;max-height:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis"), "collapsed Mini-Bar must keep 1-line ellipsis #status");
+  for (const [tab, icon, label] of [
+    ["farm", "🌱", "Trồng"],
+    ["mining", "⛏", "Khai thác"],
+    ["care", "🐾", "Chăm sóc"],
+    ["cooking", "🍳", "Bếp"],
+    ["craft", "🔨", "Craft"],
+    ["delivery", "📦", "Đơn"],
+    ["social", "🤝", "Bạn bè"],
+    ["settings", "⚙", "Cài đặt"],
+  ]) {
+    assert.ok(source.includes(`["${tab}", "${icon}", "${label}"]`), `panelTabs must include ${icon} ${label}`);
+  }
+});

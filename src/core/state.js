@@ -7,6 +7,7 @@
 
   const enabled = { wood: true, stone: false, crop: false, fruit: true, flower: true, hen: false, pet: false, honey: true, compost: true, salt: false, crafting: false, delivery: false, saltNode: false, firepit: false, kitchen: false, bakery: false, deli: false, smoothie: false, fishmarket: false };
   let running = false, timer = 0, lastClick = 0, pending = null;
+  const failures = new Map();
   let initialURL = location.href;
   const kinds = Object.keys(enabled);
   let power = null, nextPowerCheck = 0;
@@ -57,6 +58,14 @@
       runState.textContent = running ? (dialogWaitAt !== null ? "Chờ hộp thoại" : "Đang chạy") : autoStartPending ? "Đang chờ" : "Đang tắt";
       runState.style.color = running ? "#4ade80" : "#94a3b8";
       uiEl("start").disabled = running;
+    }
+    const miniBtn = uiEl("mini-toggle-btn");
+    if (miniBtn && !miniBtn.classList.contains("is-confirming")) {
+      const active = running || autoStartPending;
+      miniBtn.textContent = active ? "■" : "▶";
+      miniBtn.classList.toggle("is-running", active);
+      miniBtn.title = active ? "Tắt Auto Farmer (bấm 2 lần)" : "Bật Auto Farmer";
+      miniBtn.setAttribute("aria-label", miniBtn.title);
     }
   }
 

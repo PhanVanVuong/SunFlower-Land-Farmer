@@ -113,3 +113,38 @@
     const fails = Math.max(0, Math.floor(Number(prevFails) || 0)) + 1;
     return { fails, shouldStop: fails >= limit, limit };
   }
+  function taskAdvance(task, stage, now = Date.now()) {
+    if (!task || typeof task !== "object") return task;
+    task.stage = stage;
+    task.at = now;
+    return task;
+  }
+  function taskGuardCaptcha(task, blocked, now = Date.now()) {
+    if (!blocked || !task || typeof task !== "object") return false;
+    task.at = now;
+    task.captchaInterrupted = true;
+    return true;
+  }
+  function taskShouldRetryPostCaptcha(task, now = Date.now(), waitMs = 4000, allowRetry = true) {
+    if (!task?.captchaInterrupted || !Number.isFinite(task.at)) return false;
+    if (now - task.at <= waitMs) return false;
+    delete task.captchaInterrupted;
+    return Boolean(allowRetry);
+  }
+  function taskEvaluateTimeout(task, now = Date.now(), opts = {}) {
+    const timeoutMs = Number.isFinite(opts.timeoutMs) && opts.timeoutMs > 0 ? opts.timeoutMs : 18000;
+    const deferMs = Number.isFinite(opts.deferMs) && opts.deferMs > 0 ? opts.deferMs : 30000;
+    const elapsedMs = task && Number.isFinite(task.at) ? Math.max(0, now - task.at) : 0;
+    if (!task || !Number.isFinite(task.at) || elapsedMs <= timeoutMs) {
+      return { action: "none", elapsedMs, deferMs: 0 };
+    }
+    if (!opts.autoRecover) return { action: "stop", elapsedMs, deferMs: 0 };
+    return { action: opts.hasPendingAction ? "recover-keep-pending" : "recover", elapsedMs, deferMs };
+  }
+  function taskSnapshotBefore(value) {
+    if (value === undefined) return "undefined";
+    try { return JSON.stringify(value); } catch { return String(value); }
+  }
+  function taskHasChanged(before, after) {
+    return taskSnapshotBefore(after) !== before;
+  }

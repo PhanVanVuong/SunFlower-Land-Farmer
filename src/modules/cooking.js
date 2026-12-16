@@ -157,7 +157,7 @@
     if (c.visitorId !== undefined || c.farmId !== task.farmId || location.href !== task.url) {
       stop(`${name}: farm đã thay đổi; đã dừng.`); return true;
     }
-    if (dialogs.blocked) { task.at = Date.now(); task.captchaInterrupted = true; return true; }
+    if (taskGuardCaptcha(task, dialogs.blocked)) return true;
     if (dialogs.dialogs.length > 1) { task.at = Date.now(); return true; }
     if (!snapshot.matches("playing")) return true;
     const building = game.buildings?.[name]?.find(b => b.id === task.buildingId);
@@ -167,30 +167,25 @@
       f.memoizedProps.buildingId === task.buildingId && Array.isArray(f.memoizedProps.recipes) &&
       typeof f.memoizedProps.setSelected === "function");
     const recipes = recipesNode?.memoizedProps;
-    if (Date.now() - task.at > 20000) {
-      if (task.stage !== "verify" || !dialog) {
-        log(`${name}: quá thời gian ở bước ${task.stage}; thử lại sau.`, "warn");
-        if (task.stage === "verify" && plan.pending) {
-          delete plan.pending;
-          writeCookingPlan(task.key, plan);
-        }
+    const hasPendingCook = task.stage === "verify" && Boolean(plan.pending);
+    const cookTimeout = taskEvaluateTimeout(task, Date.now(), {
+      timeoutMs: 20000,
+      hasPendingAction: hasPendingCook,
+      autoRecover: (typeof uiEl === "function" && Boolean(uiEl("auto-recover")?.checked)) || !hasPendingCook,
+    });
+    if (cookTimeout.action !== "none") {
+      if (cookTimeout.action === "recover" || cookTimeout.action === "recover-keep-pending") {
+        log(cookTimeout.action === "recover-keep-pending"
+          ? `${name}: quá thời gian xác nhận; đóng hộp thoại, giữ nguyên tiến độ chờ và thử lại sau 30s.`
+          : `${name}: quá thời gian ở bước ${task.stage}; thử lại sau 30s.`, "warn");
         if (dialog && task.stage !== "open") {
           if (recipes && typeof recipes.onClose === "function") recipes.onClose();
           else { const close = workbenchCloseButton(dialog); if (close) workbenchClick(close); }
         }
-        cookingNextCheck.set(task.kind, Date.now() + 30000);
-        cookingTask = null;
-        return false;
-      }
-      if (typeof uiEl === "function" && uiEl("auto-recover")?.checked) {
-        log(`${name}: quá thời gian xác nhận; tự phục hồi sau 60s.`, "warn");
-        if (plan.pending) { delete plan.pending; writeCookingPlan(task.key, plan); }
-        if (dialog) {
-          if (recipes && typeof recipes.onClose === "function") recipes.onClose();
-          else { const close = workbenchCloseButton(dialog); if (close) workbenchClick(close); }
+        if (cookTimeout.action === "recover-keep-pending" && plan.slotRank === 0 && typeof deliveryCookRequest !== "undefined" && deliveryCookRequest?.kind === task.kind) {
+          deliveryCookRequest = null;
         }
-        if (plan.slotRank === 0 && typeof deliveryCookRequest !== "undefined" && deliveryCookRequest?.kind === task.kind) deliveryCookRequest = null;
-        cookingNextCheck.set(task.kind, Date.now() + 60000);
+        cookingNextCheck.set(task.kind, Date.now() + cookTimeout.deferMs);
         cookingTask = null;
         return false;
       }
@@ -199,7 +194,7 @@
     if (Array.isArray(recipes?.recipes)) {
       cookingRecipeCache.set(`${task.kind}:${task.buildingId}`, recipes.recipes);
     }
-    const advance = stage => { task.stage = stage; task.at = Date.now(); };
+    const advance = stage => taskAdvance(task, stage);
     label.textContent = `${plan.food}: đã nấu ${plan.done}/${plan.target} lượt · ${task.stage}`;
     if (task.stage === "verify") {
       if (cookingConfirmed(plan, game, building)) {
@@ -226,10 +221,7 @@
           plan.food === slotFood && slotAmt > 0 &&
           plan.done < plan.target && buildingJobs(building).length < cookingCapacity(game, Date.now(), task.kind);
         advance(refill ? "select" : "close");
-      } else if (task.captchaInterrupted && Date.now() - task.at > 4000) {
-        delete task.captchaInterrupted;
-        delete plan.pending;
-        writeCookingPlan(task.key, plan);
+      } else if (taskShouldRetryPostCaptcha(task, Date.now(), 4000, !plan.pending)) {
         advance("select");
         log(`${name}: tiếp tục lại thao tác sau khi giải CAPTCHA.`);
       }

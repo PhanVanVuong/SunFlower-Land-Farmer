@@ -2,6 +2,7 @@ const { readFileSync } = require('node:fs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const source = readFileSync(`${__dirname}/../sunflower_land_auto_farmer.js`, 'utf8');
+const runnerBody = source.slice(source.indexOf('  function taskAdvance('), source.indexOf('  const SUPPORTED_POWER_SKILLS ='));
 const body = source.slice(source.indexOf('  let cookingTask ='), source.indexOf('  // Social actions'));
 function setup(kind = 'firepit') {
   const controls = {};
@@ -35,8 +36,9 @@ function setup(kind = 'firepit') {
     fibers: () => { traversals++; return nodes; }, reactRoot: () => null, gameContext: () => ({ gameService: { getSnapshot: () => ({ context: c, matches: () => true }) } }),
     danger: () => null, errorDialogSnapshot: () => dialogs, HTMLElement: Element,
     location: { href: 'home' }, powerButton: (_, text) => (Array.isArray(button) ? button.includes(text) : button) ? text : null, workbenchCloseButton: () => 'close',
-    workbenchClick: el => { clicks.push(el); return true; }, stop: msg => errors.push(msg), saveSettings: () => {}, Option: function(label, value) { this.value = value; } };
+    workbenchClick: el => { clicks.push(el); return true; }, log: () => {}, stop: msg => errors.push(msg), saveSettings: () => {}, Option: function(label, value) { this.value = value; } };
   const api = new Function(...Object.keys(deps), `let activeKind,pending,preparedTarget,itemSelection,saving,power,woodRow;
+    ${runnerBody}
     ${body}
     return { full:cookingQueueFull, tick: tickCooking, get:()=>cookingTask, confirm:cookingConfirmed,
       saved:()=>saving, clear:()=>{cookingTask=null; cookingNextCheck.clear(); saving=null;} };
@@ -205,4 +207,18 @@ test('after collection opt-out, changed food, quota or missing ingredients close
     assert.equal(s.api.get().stage, 'close', mode);
     assert.ok(!s.clicks.includes('Cook')); assert.ok(!s.clicks.includes('Add to Queue'));
   }
+});
+
+test('auto-recover on verify timeout closes dialog, defers 30s, and preserves pending journal without resending', () => {
+  const s = setup();
+  s.controls['auto-recover'] = { checked: true };
+  s.open();
+  assert.ok(s.plan().pending, 'pending cook should be recorded');
+  s.api.get().at = 0;
+  const result = s.api.tick();
+  assert.equal(result, false);
+  assert.equal(s.api.get(), null, 'stuck cookingTask should be cleared');
+  assert.equal(s.errors.length, 0, 'auto-recover must not stop the bot');
+  assert.ok(s.plan().pending, 'pending journal MUST be preserved to prevent duplicate cooking');
+  assert.equal(s.dialogs.dialogs.length, 0, 'dialog should be closed on recover');
 });

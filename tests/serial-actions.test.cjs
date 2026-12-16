@@ -120,3 +120,42 @@ test('woodRow promotes remaining ready tree in row and releases immediately when
   assert.equal(run.woodRow(), null);
   assert.equal(run.activeKind(), null);
 });
+
+test('click(target) throwing Not ready places target key on 30s failures cooldown so lower-priority tasks run next', () => {
+  let saltRuns = 0;
+  const badPlot = { kind: 'crop', id: 'bad1', key: 'crop:bad1', action: 'thu hoạch', phaser: true, before: '{"crop":1}' };
+  const failures = new Map();
+  const logs = [];
+  const run = new Function('badPlot', 'failures', 'logs', 'onSalt', `
+    let running=true,timer=0,lastClick=0,pending=null,itemSelection=null,lastKind=-1,_tickId=0,
+      cookingTask=null,saltTask=null,craftingTask=null,deliveryTask=null,saltNodeTask=null,honeyTask=null,compostTask=null,axeRestockTask=null,
+      seedBuyTask=null,henTask=null,giantFruitTask=null,socialTask=null,flowerPlantTask=null,petTask=null,petWakePending=null,
+      woodRow=null,saving=null,power=null,preparedTarget=null,activeKind=null,activeKindEmptySince=null,
+      idleScans=0,nextPetWakeCheck=0,lastWoodChopAt=null;
+    const MIN_DELAY=1500,MAX_DELAY=4000,status={},enabled={crop:true,saltNode:true},kinds=['crop','saltNode'],checkAutoReload=()=>{},taskKind=c=>c.kind==='fruitStump'?'fruit':c.kind,COOKING_BUILDINGS={};
+    const waitForDialog=()=>false,fingerprint=JSON.stringify,performance={now:()=>20000},
+      scan=()=>({ candidates: new Map([[badPlot.key, badPlot]]), tables: { crop: { bad1: { crop: 1 } } }, game: {}, context: {}, recoveringTrees: new Set(), saveState: { playing: true }, waiting: [] }),
+      tickSave=()=>false,tickPower=()=>false,
+      click=()=>{ throw new Error('Not ready'); },
+      isMining=()=>false,miningSpeed=()=>({interval:300,clicks:1}),
+      actionInterval=()=>300,hitPoint=()=>true,log=(m)=>logs.push(m),
+      uiEl=(id)=>({ checked: id === 'auto-recover' }),
+      fibers=()=>[],reactRoot=()=>null,syncCropSeason=()=>{},syncSaltNodeStatus=()=>{},selectAvailableSeed=()=>'',applyMapView=()=>{},tryCloseDialog=()=>false,
+      tickSalt=()=>false,tickCraftingBox=()=>false,tickDelivery=()=>false,tickSaltNode=()=>{ onSalt(); return true; },tickHoney=()=>false,tickComposter=()=>false,
+      tickAxeRestock=()=>false,tickSeedBuy=()=>false,tickHen=()=>false,tickCooking=()=>false,tickGiantFruit=()=>false,tickSocial=()=>false,
+      tickFlowerPlant=()=>false,tickPet=()=>false,tickPetWake=()=>false,stop=m=>{throw Error(m);},window={setTimeout:()=>1},console={error:()=>{}};
+    ${body}
+    return { tick };
+  `)(badPlot, failures, logs, () => { saltRuns++; });
+
+  // Tick 1: click(crop:bad1) throws Not ready -> deferred 30s in failures
+  const before = Date.now();
+  run.tick();
+  assert.ok(failures.has('crop:bad1'), 'failed plot key must be recorded in failures');
+  assert.ok(failures.get('crop:bad1') >= before + 29000, 'cooldown must be ~30s');
+  assert.ok(logs.some(m => m.includes('crop:bad1') && m.includes('30s')));
+
+  // Tick 2: crop:bad1 is skipped -> saltNode runs immediately (never starved)
+  run.tick();
+  assert.equal(saltRuns, 1, 'saltNode must run once bad crop plot is on cooldown');
+});

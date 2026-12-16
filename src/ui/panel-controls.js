@@ -336,6 +336,7 @@
   let uiInitComplete = false;
   let seedInventory = null, seedBadgesDirty = false;
   const minimizeBtn = uiEl("minimize-btn");
+  const miniToggleBtn = uiEl("mini-toggle-btn");
   const widthBtn = uiEl("width-btn");
   const panelContent = uiEl("panel-content");
   let isMinimized = savedSettings.minimized === true;
@@ -377,6 +378,9 @@
     isMinimized = !isMinimized;
     renderMinimized();
     saveSettings();
+  });
+  miniToggleBtn?.addEventListener("click", () => {
+    (running || autoStartPending ? uiEl("stop") : uiEl("start"))?.click();
   });
   widthBtn?.addEventListener("click", () => {
     isWide = !isWide;
@@ -1222,20 +1226,20 @@
     if (typeof refreshDeliveryPrices === "function") refreshDeliveryPrices(true);
   });
   const panelTabs = [
-    ["farm", "Trồng trọt"],
-    ["mining", "Khai thác"],
-    ["care", "Chăm sóc"],
-    ["cooking", "Cooking"],
-    ["craft", "Craft"],
-    ["delivery", "Delivery"],
-    ["social", "Bạn bè"],
-    ["settings", "Cài đặt"],
+    ["farm", "🌱", "Trồng"],
+    ["mining", "⛏", "Khai thác"],
+    ["care", "🐾", "Chăm sóc"],
+    ["cooking", "🍳", "Bếp"],
+    ["craft", "🔨", "Craft"],
+    ["delivery", "📦", "Đơn"],
+    ["social", "🤝", "Bạn bè"],
+    ["settings", "⚙", "Cài đặt"],
   ];
-  for (const [tab, label] of panelTabs) {
+  for (const [tab, icon, label] of panelTabs) {
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.tab = tab;
-    button.textContent = label;
+    button.innerHTML = `<span class="tab-icon" aria-hidden="true">${icon}</span><span class="tab-label">${label}</span>`;
     button.addEventListener("click", () => { showPanelTab(tab); saveSettings(); });
     panelNav.append(button);
   }

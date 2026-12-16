@@ -220,6 +220,7 @@
     captchaConsecutiveFails = 0;
     sessionBreak = { runStartedAt: 0, breakUntil: 0 };
     if (typeof saltDeferUntil !== "undefined") saltDeferUntil.clear();
+    if (typeof failures !== "undefined") failures.clear();
     clearTimeout(timer);
     pending = null;
     power = null;

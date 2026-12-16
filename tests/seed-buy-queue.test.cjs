@@ -2,6 +2,7 @@ const { readFileSync } = require('node:fs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const source = readFileSync(`${__dirname}/../sunflower_land_auto_farmer.js`, 'utf8');
+const runnerBody = source.slice(source.indexOf('  function taskAdvance('), source.indexOf('  const SUPPORTED_POWER_SKILLS ='));
 const body = source.slice(source.indexOf('  const SEED_BUY_RULES ='), source.indexOf('  let henTask = null,'));
 
 test('sold-out seed advances in the same Market, saves only after the final close', () => {
@@ -17,7 +18,7 @@ test('sold-out seed advances in the same Market, saves only after the final clos
     gameContext: () => ({ gameService: { getSnapshot: () => ({ context: { state: game }, matches: () => true }) } }),
     log: () => {}, stop: () => assert.fail('Unexpected timeout'),
   };
-  const api = new Function(...Object.keys(deps), `let saving = null; ${body}
+  const api = new Function(...Object.keys(deps), `let saving = null; ${runnerBody} ${body}
     return { tick: tickSeedBuy, set: value => seedBuyTask = value,
       get: () => seedBuyTask, saved: () => saving };`)(...Object.values(deps));
   api.set({ name: 'Cabbage Seed', kind: 'crop', shop, stage: 'buy', at: Date.now(),
@@ -106,4 +107,39 @@ test('ended Chapter Crop Week event seeds are excluded from seasonal list and Ma
     assert.equal(list.includes('Crystal Leaf Seed'), false);
     assert.equal(list.includes('Saltwort Seed'), false);
   }
+});
+
+test('seedBuyTask never auto-rebuys after CAPTCHA and closes + defers 30s on verify timeout with auto-recover', () => {
+  const shop = { contains: el => el === shop, querySelectorAll: () => [] };
+  const snapshot = { blocked: false, dialogs: [shop] };
+  const game = { coins: 1000, bumpkin: { experience: 1000000 }, season: { season: 'winter' }, inventory: { 'Cabbage Seed': 10, 'Crop Plot': 1 },
+    stock: { 'Cabbage Seed': 100 } };
+  const clicks = [];
+  const deps = {
+    syncSeedInventory: () => {},
+    ui: { querySelector: () => ({ checked: true }) },
+    uiEl: id => ({ checked: id === 'auto-recover' || id === 'buy-seed-crop' }),
+    CROP_SEASONS: { winter: [] },
+    seasonalCropSeeds: () => ['Cabbage Seed'],
+    errorDialogSnapshot: () => snapshot, fibers: () => [], reactRoot: () => null,
+    gameContext: () => ({ gameService: { getSnapshot: () => ({ context: { state: game }, matches: () => true }) } }),
+    powerCloseButton: () => 'close-btn',
+    compostClick: el => { clicks.push(el); return true; },
+    log: () => {}, stop: msg => assert.fail(`Unexpected stop: ${msg}`),
+  };
+  const api = new Function(...Object.keys(deps), `let saving = null; ${runnerBody} ${body}
+    return { tick: tickSeedBuy, set: v => seedBuyTask = v, get: () => seedBuyTask, retry: () => seedBuyRetry };`)(...Object.values(deps));
+
+  // Case 1: CAPTCHA interrupted during verify -> after 4s, closes instead of returning to 'buy'
+  api.set({ name: 'Cabbage Seed', kind: 'crop', shop, stage: 'verify', at: Date.now() - 5000, before: 10, beforeSnap: '10', captchaInterrupted: true, queue: [] });
+  api.tick();
+  assert.equal(api.get().stage, 'close', 'must move to close, never back to buy');
+  assert.ok(api.retry().get('Cabbage Seed') > Date.now() + 25000, 'must defer ~30s');
+
+  // Case 2: verify timeout with auto-recover ON -> closes Market and defers 30s without stopping bot
+  api.set({ name: 'Cabbage Seed', kind: 'crop', shop, stage: 'verify', at: Date.now() - 25000, before: 10, beforeSnap: '10', queue: [] });
+  assert.equal(api.tick(), false);
+  assert.equal(api.get(), null);
+  assert.ok(clicks.includes('close-btn'));
+  assert.ok(api.retry().get('Cabbage Seed') > Date.now() + 25000);
 });

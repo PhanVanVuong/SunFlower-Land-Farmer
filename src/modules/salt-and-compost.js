@@ -317,17 +317,22 @@
       saltTask = { ...work, stage: "open", at: Date.now() };
     }
     const task = saltTask, snapshot = errorDialogSnapshot();
-    if (snapshot.blocked) { task.at = Date.now(); task.captchaInterrupted = true; return true; }
+    if (taskGuardCaptcha(task, snapshot.blocked)) return true;
     if (task.stage === "ferm") {
       const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
       const state = context?.gameService?.getSnapshot?.() ?? context?.gameService?.state;
       const game = state?.context?.state;
       if (!game || !state.matches?.("playing")) return true;
-      if (Date.now() - task.at > 15000) {
+      const fermTimeout = taskEvaluateTimeout(task, Date.now(), {
+        timeoutMs: 15000,
+        hasPendingAction: true,
+        autoRecover: typeof uiEl === "function" && Boolean(uiEl("auto-recover")?.checked),
+      });
+      if (fermTimeout.action !== "none") {
         saltTask = null;
-        if (typeof uiEl === "function" && uiEl("auto-recover")?.checked) {
-          log(`Fermentation: quá thời gian xác nhận ${task.action === "Collect" ? "thu mẻ chín" : task.recipe}; tự phục hồi sau 60s.`, "warn");
-          nextSaltCheck = Date.now() + 60000;
+        if (fermTimeout.action === "recover" || fermTimeout.action === "recover-keep-pending") {
+          log(`Fermentation: quá thời gian xác nhận ${task.action === "Collect" ? "thu mẻ chín" : task.recipe}; tự phục hồi sau 30s.`, "warn");
+          nextSaltCheck = Date.now() + fermTimeout.deferMs;
           return false;
         }
         stop(`Fermentation: chưa xác nhận ${task.action === "Collect" ? "thu mẻ chín" : task.recipe}; đã dừng để tránh gửi lặp.`);
@@ -381,9 +386,17 @@
     if (!game || !state.matches?.("playing")) return true;
     const jobs = game.agingShed?.racks?.[task.rack || "spice"] || [];
     const dialog = (task.dialog && snapshot.dialogs.includes(task.dialog)) ? task.dialog : snapshot.dialogs[0];
-    if (Date.now() - task.at > 20000) {
-      if (task.stage !== "verify" || !dialog) {
-        log(`Aging Shed: quá thời gian ở bước ${task.stage}; thử lại sau.`, "warn");
+    const saltPending = task.stage === "verify" && Boolean(dialog);
+    const saltTimeout = taskEvaluateTimeout(task, Date.now(), {
+      timeoutMs: 20000,
+      hasPendingAction: saltPending,
+      autoRecover: (typeof uiEl === "function" && Boolean(uiEl("auto-recover")?.checked)) || !saltPending,
+    });
+    if (saltTimeout.action !== "none") {
+      if (saltTimeout.action === "recover" || saltTimeout.action === "recover-keep-pending") {
+        log(saltTimeout.action === "recover-keep-pending"
+          ? "Aging Shed: quá thời gian xác nhận; đóng hộp thoại và tự phục hồi sau 30s."
+          : `Aging Shed: quá thời gian ở bước ${task.stage}; thử lại sau 30s.`, "warn");
         if (dialog) {
           const icons = [...dialog.querySelectorAll("img")].filter(el => /close|cross/i.test(`${el.getAttribute("src")} ${el.alt}`))
             .map(clickableElement).filter(el => el && hitPoint(el));
@@ -393,21 +406,7 @@
         if (task.deliveryItem && typeof deliveryCookBlocked !== "undefined") deliveryCookBlocked.set(task.deliveryItem, Date.now() + 60000);
         if (typeof deliverySaltRequest !== "undefined" && deliverySaltRequest) deliverySaltRequest = null;
         saltTask = null;
-        nextSaltCheck = Date.now() + 30000;
-        return false;
-      }
-      if (typeof uiEl === "function" && uiEl("auto-recover")?.checked) {
-        log("Aging Shed: quá thời gian xác nhận; tự phục hồi sau 60s.", "warn");
-        if (dialog) {
-          const icons = [...dialog.querySelectorAll("img")].filter(el => /close|cross/i.test(`${el.getAttribute("src")} ${el.alt}`))
-            .map(clickableElement).filter(el => el && hitPoint(el));
-          const close = powerCloseButton(dialog) || ([...new Set(icons)].length === 1 ? icons[0] : null);
-          if (close) compostClick(close);
-        }
-        if (task.deliveryItem && typeof deliveryCookBlocked !== "undefined") deliveryCookBlocked.set(task.deliveryItem, Date.now() + 60000);
-        if (typeof deliverySaltRequest !== "undefined" && deliverySaltRequest) deliverySaltRequest = null;
-        saltTask = null;
-        nextSaltCheck = Date.now() + 60000;
+        nextSaltCheck = Date.now() + saltTimeout.deferMs;
         return false;
       }
       stop("Aging Shed: chưa xác nhận thao tác; hãy kiểm tra cửa sổ Spice."); return true;
@@ -419,7 +418,7 @@
       return false;
     })?.stateNode;
     const send = (el, stage) => {
-      if (el && compostClick(el)) { task.stage = stage; task.at = Date.now(); return true; }
+      if (el && compostClick(el)) { taskAdvance(task, stage); return true; }
       return false;
     };
     if (task.stage === "open") {
@@ -503,11 +502,9 @@
           task.deliveryItem = next.deliveryItem;
           delete task.before;
         }
-      } else if (task.captchaInterrupted && Date.now() - task.at > 4000) {
-        delete task.captchaInterrupted;
+      } else if (taskShouldRetryPostCaptcha(task, Date.now(), 4000, true)) {
         delete task.before;
-        task.stage = "select";
-        task.at = Date.now();
+        taskAdvance(task, "select");
         log("Aging Shed: tiếp tục lại thao tác sau khi giải CAPTCHA.");
       }
       return true;
@@ -668,7 +665,8 @@
     }
     const task = compostTask;
     const snapshot = errorDialogSnapshot();
-    if (snapshot.blocked || snapshot.dialogs.length > 1) { task.at = Date.now(); return true; }
+    if (taskGuardCaptcha(task, snapshot.blocked)) return true;
+    if (snapshot.dialogs.length > 1) { task.at = Date.now(); return true; }
     const dialog = snapshot.dialogs.length === 1 ? snapshot.dialogs[0] : null;
     if (!task.service) {
       const nodes = sharedNodes || fibers(reactRoot());
@@ -676,11 +674,11 @@
     }
     const state = task.service?.getSnapshot?.() ?? task.service?.state;
     const building = state?.context?.state?.buildings?.[task.name]?.find(item => item.id === task.id);
-    const finish = () => {
+    const finish = (deferMs = 30000) => {
       if (state?.context?.actions?.length > 0 && !saving)
         saving = { started: Date.now(), clicked: false };
       compostRetry.set(task.name, building?.producing?.readyAt > Date.now()
-        ? Number(building.producing.readyAt) + 1000 : Date.now() + 60000);
+        ? Number(building.producing.readyAt) + 1000 : Date.now() + deferMs);
       compostTask = null;
     };
     if (!dialog) {
@@ -693,25 +691,44 @@
       finish();
       return true;
     }
-    if (!building) { task.stage = "close"; }
+    if (!building) { taskAdvance(task, "close"); }
     if (task.stage === "collect") {
-      if (!building?.producing) { task.stage = "open"; task.at = Date.now(); }
-      else if (Date.now() - task.at < 15000) return true;
-      else task.stage = "close";
+      if (!building?.producing && (!task.before || taskHasChanged(task.before, building?.producing || null))) {
+        delete task.captchaInterrupted;
+        taskAdvance(task, "open");
+      } else if (taskShouldRetryPostCaptcha(task, Date.now(), 4000, true)) {
+        taskAdvance(task, "open");
+        log(`${task.name}: tiếp tục lại sau khi giải CAPTCHA.`);
+      } else {
+        const compTimeout = taskEvaluateTimeout(task, Date.now(), { timeoutMs: 15000, hasPendingAction: true, autoRecover: true });
+        if (compTimeout.action === "none") return true;
+        compostRetry.set(task.name, Date.now() + compTimeout.deferMs);
+        taskAdvance(task, "close");
+      }
     }
     if (task.stage === "compost") {
-      if (building?.producing?.readyAt > Date.now()) task.stage = "close";
-      else if (Date.now() - task.at < 15000) return true;
-      else task.stage = "close";
+      if (building?.producing?.readyAt > Date.now() && (!task.before || taskHasChanged(task.before, building.producing))) {
+        delete task.captchaInterrupted;
+        taskAdvance(task, "close");
+      } else if (taskShouldRetryPostCaptcha(task, Date.now(), 4000, true)) {
+        taskAdvance(task, "open");
+        log(`${task.name}: tiếp tục lại sau khi giải CAPTCHA.`);
+      } else {
+        const compTimeout = taskEvaluateTimeout(task, Date.now(), { timeoutMs: 15000, hasPendingAction: true, autoRecover: true });
+        if (compTimeout.action === "none") return true;
+        compostRetry.set(task.name, Date.now() + compTimeout.deferMs);
+        taskAdvance(task, "close");
+      }
     }
     if (task.stage === "open") {
-      if (!building) { task.stage = "close"; return true; }
+      if (!building) { taskAdvance(task, "close"); return true; }
       const action = building.producing ? "Collect" : "Compost";
-      if (building.producing?.readyAt > Date.now()) task.stage = "close";
+      if (building.producing?.readyAt > Date.now()) taskAdvance(task, "close");
       else {
         const button = powerButton(dialog, action);
         if (button && compostClick(button)) {
-          task.stage = action.toLowerCase(); task.at = Date.now();
+          task.before = taskSnapshotBefore(building.producing || null);
+          taskAdvance(task, action.toLowerCase());
           log(`${task.name}: đã bấm ${action}; chờ xác nhận.`);
           return true;
         }
@@ -727,7 +744,7 @@
             .find(req => Object.keys(req.resources).length && !requirementsAvailable(req, currentGame));
           if (requirements) compostBlocked.set(task.name, requirements);
         }
-        task.stage = "close";
+        taskAdvance(task, "close");
       }
     }
     if (task.stage === "close") {

@@ -2,6 +2,7 @@ const { readFileSync } = require('node:fs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const source = readFileSync(`${__dirname}/../sunflower_land_auto_farmer.js`, 'utf8');
+const runnerBody = source.slice(source.indexOf('  function taskAdvance('), source.indexOf('  const SUPPORTED_POWER_SKILLS ='));
 const body = source.slice(source.indexOf('  function saltWork('), source.indexOf('  function tickSalt('));
 const saltWork = new Function(`let agingRackCap = null; ${body}; return saltWork;`)();
 function farm() {
@@ -38,6 +39,7 @@ function flow() {
     log: () => {}, stop: message => assert.fail(message) };
   const tickBody = source.slice(source.indexOf('  function tickSalt('), source.indexOf('  let honeyTask ='));
   const api = new Function(...Object.keys(deps), `let saltTask = null, nextSaltCheck = 0, agingRackCap = null, saving = null;
+    ${runnerBody}
     ${tickBody}
     return { tick: tickSalt, set: t => saltTask=t, get:()=>saltTask, saved:()=>saving };`)(...Object.values(deps));
   api.set({ stage: 'verify', action: 'Collect', id: 'old', dialog, at: Date.now() });
@@ -107,6 +109,7 @@ test('collect then start aging fish preserves rank, decrements queued amount, an
   };
   const tickBody = source.slice(source.indexOf('  function tickSalt('), source.indexOf('  let honeyTask ='));
   const api = new Function(...Object.keys(deps), `let saltTask = null, nextSaltCheck = 0, agingRackCap = null, saving = null;
+    ${runnerBody}
     ${tickBody}
     return { tick: tickSalt, set: t => saltTask=t, get:()=>saltTask };`)(...Object.values(deps));
 
@@ -186,6 +189,7 @@ test('multi-slot Aging Shed queues all fish consecutively across ranks without c
   };
   const api = new Function(...Object.keys(deps), `let saltTask = null, nextSaltCheck = 0, agingRackCap = null, saving = null,
     activeKind, pending, preparedTarget, itemSelection, power, henTask, compostTask, honeyTask, seedBuyTask, axeRestockTask;
+    ${runnerBody}
     ${selectBody}
     return { tick: tickSalt, set: t => saltTask = t, get: () => saltTask };`)(...Object.values(deps));
 
@@ -274,6 +278,7 @@ test('fermentation rack collects ready jobs, starts timed & instant recipes via 
       henTask = null, compostTask = null, honeyTask = null, seedBuyTask = null, axeRestockTask = null, _snapTick = 0;
     ${fermConstBody}
     ${fermWorkBody}
+    ${runnerBody}
     ${tickBody}
     return { tickSalt, fermentationWork, recipes: FERMENTATION_RECIPES, task: () => saltTask, saved: () => saving };
   `)(...Object.values(deps));

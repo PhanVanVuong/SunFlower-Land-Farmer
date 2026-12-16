@@ -109,7 +109,7 @@
     }
     const task = axeRestockTask;
     const snapshot = errorDialogSnapshot();
-    if (snapshot.blocked) { task.at = Date.now(); task.captchaInterrupted = true; return true; }
+    if (taskGuardCaptcha(task, snapshot.blocked)) return true;
     const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
     const state = context?.gameService?.getSnapshot?.() ?? context?.gameService?.state;
     const game = state?.context?.state;
@@ -467,7 +467,7 @@
     }
     const task = seedBuyTask;
     const snapshot = errorDialogSnapshot();
-    if (snapshot.blocked) { task.at = Date.now(); task.captchaInterrupted = true; return true; }
+    if (taskGuardCaptcha(task, snapshot.blocked)) return true;
     const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
     const state = context?.gameService?.getSnapshot?.() ?? context?.gameService?.state;
     const game = state?.context?.state;
@@ -492,7 +492,7 @@
       }
       if (shop) {
         task.batchBought = batchBought;
-        task.stage = "close"; task.at = Date.now();
+        taskAdvance(task, "close");
         return;
       }
       if (batchBought) {
@@ -502,18 +502,23 @@
       seedBuyTask = null;
     };
     const dialog = snapshot.dialogs.find(el => el.contains(task.shop)) || snapshot.dialogs[0];
-    if (Date.now() - task.at > 20000) {
-      if (task.stage === "close" || !dialog) {
-        log(`Mua ${task.name}: quá thời gian chờ; thử lại sau.`, "warn");
+    const seedPending = task.stage === "verify";
+    const seedTimeout = taskEvaluateTimeout(task, Date.now(), {
+      timeoutMs: 20000,
+      hasPendingAction: seedPending,
+      autoRecover: (typeof uiEl === "function" && Boolean(uiEl("auto-recover")?.checked)) || task.stage === "close" || !dialog,
+    });
+    if (seedTimeout.action !== "none") {
+      if (seedTimeout.action === "recover" || seedTimeout.action === "recover-keep-pending") {
+        log(seedTimeout.action === "recover-keep-pending"
+          ? `Mua ${task.name}: quá thời gian xác nhận; đóng Market và hoãn 30s để tránh mua trùng.`
+          : `Mua ${task.name}: quá thời gian chờ; thử lại sau 30s.`, "warn");
+        if (dialog) {
+          const closeBtn = powerCloseButton(dialog);
+          if (closeBtn) compostClick(closeBtn);
+        }
         finish();
-        return false;
-      }
-      if (typeof uiEl === "function" && uiEl("auto-recover")?.checked) {
-        log(`Mua ${task.name}: quá thời gian xác nhận; tự phục hồi sau 60s.`, "warn");
-        const closeBtn = powerCloseButton(dialog);
-        if (closeBtn) compostClick(closeBtn);
-        finish();
-        seedBuyRetry.set(task.name, Date.now() + 60000);
+        seedBuyRetry.set(task.name, Date.now() + seedTimeout.deferMs);
         return false;
       }
       stop(`Mua ${task.name}: chưa xác nhận thao tác; hãy kiểm tra Market.`);
@@ -529,7 +534,7 @@
         return false;
       })?.stateNode;
       if (!(host ? compostClick(host) : openPhaserModal(nodes, "market"))) { finish(); return true; }
-      task.stage = "select"; task.at = Date.now();
+      taskAdvance(task, "select");
       return true;
     }
     if (task.stage === "close") {
@@ -546,7 +551,7 @@
     if (!dialog) return true;
     if (!selectedBuySeeds(task.kind, game).includes(task.name) && task.stage !== "verify") {
       task.shop ||= dialog;
-      task.stage = "close"; task.at = Date.now(); return true;
+      taskAdvance(task, "close"); return true;
     }
     if (task.stage === "select") {
       task.shop = dialog;
@@ -559,17 +564,18 @@
       if (box && !hitPoint(box)) {
         box.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
       }
-      if (box && compostClick(box)) { task.stage = "buy"; task.at = Date.now(); return true; }
+      if (box && compostClick(box)) { taskAdvance(task, "buy"); return true; }
       if (Date.now() - task.at > 3000) {
         log(`Bỏ qua ${task.name}: không thấy ô hạt có thể chọn trong Market.`);
-        task.stage = "close"; task.at = Date.now();
+        taskAdvance(task, "close");
       }
       return true;
     }
     if (task.stage === "verify") {
-      if (Number(game.inventory[task.name] || 0) > task.before) {
+      const currentCount = Number(game.inventory[task.name] || 0);
+      if ((task.beforeSnap ? taskHasChanged(task.beforeSnap, currentCount) : true) && currentCount > task.before) {
         delete task.captchaInterrupted;
-        task.bought = true; task.stage = "buy"; task.at = Date.now();
+        task.bought = true; taskAdvance(task, "buy");
         log(`Đã nhận ${task.name} vào kho.`, "success");
         return true;
       }
@@ -579,9 +585,10 @@
         const button = powerButton(confirmation, task.label);
         if (button && compostClick(button)) task.confirmed = true;
       } else if (task.captchaInterrupted && Date.now() - task.at > 4000) {
-        delete task.captchaInterrupted;
-        task.stage = "buy"; task.at = Date.now();
-        log(`Market: tiếp tục lại mua ${task.name} sau khi giải CAPTCHA.`);
+        taskShouldRetryPostCaptcha(task, Date.now(), 4000, false);
+        log(`Market: phát hiện CAPTCHA sau khi bấm mua ${task.name}; đóng và hoãn 30s để tránh mua trùng.`, "warn");
+        seedBuyRetry.set(task.name, Date.now() + 30000);
+        taskAdvance(task, "close");
       }
       return true;
     }
@@ -605,9 +612,10 @@
         const button = powerButton(dialog, offer.text);
         if (!button || !hitPoint(button)) continue;
         task.before = Number(game.inventory[task.name] || 0);
+        task.beforeSnap = taskSnapshotBefore(task.before);
         if (!compostClick(button)) continue;
         task.amount = offer.amount; task.label = offer.text; task.confirmed = false;
-        task.stage = "verify"; task.at = Date.now();
+        taskAdvance(task, "verify");
         log(`Mua ${offer.amount} ${task.name}; chờ xác nhận.`);
         return true;
       }

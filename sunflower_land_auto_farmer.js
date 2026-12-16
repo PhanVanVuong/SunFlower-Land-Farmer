@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.41
+// @version      1.5.43
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -131,6 +131,41 @@
     if (solved) return { fails: 0, shouldStop: false, limit };
     const fails = Math.max(0, Math.floor(Number(prevFails) || 0)) + 1;
     return { fails, shouldStop: fails >= limit, limit };
+  }
+  function taskAdvance(task, stage, now = Date.now()) {
+    if (!task || typeof task !== "object") return task;
+    task.stage = stage;
+    task.at = now;
+    return task;
+  }
+  function taskGuardCaptcha(task, blocked, now = Date.now()) {
+    if (!blocked || !task || typeof task !== "object") return false;
+    task.at = now;
+    task.captchaInterrupted = true;
+    return true;
+  }
+  function taskShouldRetryPostCaptcha(task, now = Date.now(), waitMs = 4000, allowRetry = true) {
+    if (!task?.captchaInterrupted || !Number.isFinite(task.at)) return false;
+    if (now - task.at <= waitMs) return false;
+    delete task.captchaInterrupted;
+    return Boolean(allowRetry);
+  }
+  function taskEvaluateTimeout(task, now = Date.now(), opts = {}) {
+    const timeoutMs = Number.isFinite(opts.timeoutMs) && opts.timeoutMs > 0 ? opts.timeoutMs : 18000;
+    const deferMs = Number.isFinite(opts.deferMs) && opts.deferMs > 0 ? opts.deferMs : 30000;
+    const elapsedMs = task && Number.isFinite(task.at) ? Math.max(0, now - task.at) : 0;
+    if (!task || !Number.isFinite(task.at) || elapsedMs <= timeoutMs) {
+      return { action: "none", elapsedMs, deferMs: 0 };
+    }
+    if (!opts.autoRecover) return { action: "stop", elapsedMs, deferMs: 0 };
+    return { action: opts.hasPendingAction ? "recover-keep-pending" : "recover", elapsedMs, deferMs };
+  }
+  function taskSnapshotBefore(value) {
+    if (value === undefined) return "undefined";
+    try { return JSON.stringify(value); } catch { return String(value); }
+  }
+  function taskHasChanged(before, after) {
+    return taskSnapshotBefore(after) !== before;
   }
   const SUPPORTED_POWER_SKILLS = Object.freeze([
     "Instant Growth", "Tree Blitz", "Salt Surge", "Barnyard Rouse",
@@ -342,6 +377,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
 
   const enabled = { wood: true, stone: false, crop: false, fruit: true, flower: true, hen: false, pet: false, honey: true, compost: true, salt: false, crafting: false, delivery: false, saltNode: false, firepit: false, kitchen: false, bakery: false, deli: false, smoothie: false, fishmarket: false };
   let running = false, timer = 0, lastClick = 0, pending = null;
+  const failures = new Map();
   let initialURL = location.href;
   const kinds = Object.keys(enabled);
   let power = null, nextPowerCheck = 0;
@@ -393,6 +429,14 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       runState.style.color = running ? "#4ade80" : "#94a3b8";
       uiEl("start").disabled = running;
     }
+    const miniBtn = uiEl("mini-toggle-btn");
+    if (miniBtn && !miniBtn.classList.contains("is-confirming")) {
+      const active = running || autoStartPending;
+      miniBtn.textContent = active ? "■" : "▶";
+      miniBtn.classList.toggle("is-running", active);
+      miniBtn.title = active ? "Tắt Auto Farmer (bấm 2 lần)" : "Bật Auto Farmer";
+      miniBtn.setAttribute("aria-label", miniBtn.title);
+    }
   }
 
   const host = document.createElement("div");
@@ -405,13 +449,13 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       *{box-sizing:border-box} [hidden]{display:none!important}
       section{font:12px/1.5 "Segoe UI",system-ui,sans-serif;color:var(--text);background:var(--bg);border:1px solid #526457;border-radius:16px;width:320px;max-width:calc(100vw - 24px);padding:12px;box-shadow:0 18px 48px #0006;display:flex;flex-direction:column;overflow:hidden;max-height:calc(100vh - var(--panel-top,80px) - 12px)}
       :host([data-wide]) section{width:400px}
-      #drag-handle{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;padding:0 0 8px;cursor:grab;touch-action:none;user-select:none}
-      #drag-handle.dragging{cursor:grabbing}.brand{display:flex;align-items:center;gap:9px}.brand-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:#293d26;font-size:22px}.brand-row{display:flex;align-items:center;gap:5px}.brand-title{font-size:14px;font-weight:700;letter-spacing:.2px}.brand-ver{font-size:9px;font-weight:700;padding:1px 5px;border-radius:5px;background:#1d3326;border:1px solid #3c5c43;color:#a8d982;letter-spacing:.3px}.brand-caption{display:block;font-size:10px;color:var(--muted);letter-spacing:1.1px;text-transform:uppercase}
-      #run-state{display:block;font-size:10px;font-weight:500;margin-top:2px}#run-state::before{content:'●';margin-right:5px;font-size:8px}
+      #drag-handle{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-shrink:0;padding:0 0 8px;cursor:grab;touch-action:none;user-select:none}
+      #drag-handle.dragging{cursor:grabbing}.brand{display:flex;align-items:center;gap:7px;min-width:0;flex:1}.brand-icon{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:#293d26;font-size:16px;overflow:hidden;flex:none}.brand-row{display:flex;align-items:center;gap:5px;min-width:0;flex-wrap:nowrap}.brand-title{font-size:13px;font-weight:700;letter-spacing:.2px;white-space:nowrap}.brand-ver{font-size:9px;font-weight:700;padding:1px 5px;border-radius:5px;background:#1d3326;border:1px solid #3c5c43;color:#a8d982;letter-spacing:.3px;flex:none}
+      #run-state{display:inline-flex;align-items:center;gap:4px;font-size:9.5px;font-weight:600;padding:1px 6px;border-radius:999px;background:#15251f;border:1px solid #2b4036;white-space:nowrap;flex:none}#run-state::before{content:'●';font-size:7px}
       button,input,select{font:inherit}button{cursor:pointer;border:1px solid var(--line);background:#22332e;color:var(--text);border-radius:8px;padding:7px 10px;margin:0;min-height:30px}button:hover{background:#30493c;border-color:#7c9c6e}button:disabled{opacity:.4;cursor:default}
-      .header-actions{display:flex;align-items:center;gap:4px;flex:none}#width-btn,#minimize-btn{flex:none;width:26px;height:26px;min-height:26px;padding:0;background:transparent;color:var(--muted)}#width-btn{font-size:13px}#minimize-btn{font-size:18px;color:var(--text)}
+      .header-actions{display:flex;align-items:center;gap:4px;flex:none}#mini-toggle-btn,#width-btn,#minimize-btn{flex:none;width:26px;height:26px;min-height:26px;padding:0;background:transparent;color:var(--muted)}#mini-toggle-btn{display:none;font-size:11px;font-weight:700;background:var(--accent);border-color:var(--accent);color:#182813}#mini-toggle-btn.is-running{background:#352726;border-color:#66433b;color:#ffc4b7}#mini-toggle-btn.is-confirming{background:#7f1d1d;border-color:#ef4444;color:#fff}#width-btn{font-size:13px}#minimize-btn{font-size:18px;color:var(--text)}
       #panel-controls{flex-shrink:0;padding-bottom:6px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}.actions button{font-weight:700;min-height:32px}#start{background:var(--accent);border-color:var(--accent);color:#182813}#stop{color:#ffc4b7;background:#352726;border-color:#66433b}
-      .panel-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#0b1515;padding:3px;border-radius:9px;margin-top:7px;gap:3px}.panel-nav button{position:relative;min-width:0;font-size:10.5px;padding:5px 2px;border:0;background:transparent;color:var(--muted);min-height:28px}.panel-nav button[aria-pressed=true]{background:#2b3f32;color:#daf4bc;box-shadow:0 1px 3px #0004}.panel-nav button.has-active::after{content:"";position:absolute;top:3px;right:4px;width:5px;height:5px;border-radius:50%;background:#4ade80;box-shadow:0 0 4px #4ade8099}
+      .panel-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#0b1515;padding:3px;border-radius:10px;margin-top:7px;gap:3px}.panel-nav button{position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 2px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--muted);min-height:38px;line-height:1.15}.panel-nav button:hover{background:#182924;color:var(--text);border-color:#2c4237}.panel-nav button[aria-pressed=true]{background:#253a2b;color:#e5fad0;border-color:#4b6e4e;box-shadow:0 1px 4px #0005;font-weight:650}.panel-nav .tab-icon{font-size:13px;line-height:1}.panel-nav .tab-label{font-size:9.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.panel-nav button.has-active::after{content:"";position:absolute;top:4px;right:5px;width:5px;height:5px;border-radius:50%;background:#4ade80;box-shadow:0 0 5px #4ade80b3}
       #panel-content{min-height:0;flex:1 1 auto;overflow:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#4c6252 transparent;overscroll-behavior:contain;padding-right:3px}.toolbar{padding:0}
       .panel-card{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:0 0 5px;padding:0 9px;transition:border-color .15s}.panel-card.card-on{border-color:#3d6346}.panel-card>summary{display:flex;align-items:center;gap:6px;min-height:33px;list-style:none;font-weight:650;color:#dce9db;cursor:pointer;user-select:none}.panel-card>summary::-webkit-details-marker{display:none}.panel-card>summary::after{content:'›';margin-left:4px;color:#8ba08b;font-size:17px;line-height:1;flex:none}.panel-card>summary:not(:has(.card-pill))::after{margin-left:auto}.panel-card[open]>summary{color:var(--accent);border-bottom:1px solid var(--line);margin-bottom:7px}.panel-card[open]>summary::after{transform:rotate(90deg)}.panel-card[open]{padding-bottom:8px}
       .card-pill{margin-left:auto;flex:none;min-height:19px;height:19px;padding:0 7px;border-radius:999px;font-size:9px;font-weight:700;letter-spacing:.4px;border:1px solid #593333;background:#2b1919;color:#f8b4b4;line-height:1}.card-pill:hover{border-color:#ef4444;background:#3d2020}.card-pill.on{border-color:#348249;background:#163822;color:#86efac}.card-pill.on:hover{border-color:#4ade80;background:#1d4a2d}
@@ -426,14 +470,14 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       .status-log-tools{display:flex;align-items:center;gap:4px;margin-bottom:4px;font-size:9px;color:var(--muted)}.status-log-tools span{margin-right:auto}.status-log-tools button{min-height:20px;padding:1px 6px;font-size:9px}
       #status-log-list{max-height:130px;overflow-y:auto;scrollbar-width:thin;display:flex;flex-direction:column;gap:2px;font-size:9.5px;line-height:1.35}
       .status-log-row{display:flex;gap:5px;color:#cfe0d0}.status-log-time{color:#8fb28b;font-variant-numeric:tabular-nums;flex:none}
-      :host([data-collapsed]) #panel-controls,:host([data-collapsed]) #status-wrap{display:none}:host([data-collapsed]) #drag-handle{padding-bottom:0}
+      :host([data-collapsed]) section{width:250px;padding:8px 10px}:host([data-collapsed]) #panel-controls,:host([data-collapsed]) #width-btn,:host([data-collapsed]) .brand-ver,:host([data-collapsed]) #status-head,:host([data-collapsed]) #status-log-panel{display:none}:host([data-collapsed]) #mini-toggle-btn{display:inline-grid;place-items:center}:host([data-collapsed]) #drag-handle{padding-bottom:0}:host([data-collapsed]) #status-wrap{margin:6px 0 0;padding:4px 7px}:host([data-collapsed]) #status{margin:0;max-height:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:10px;line-height:1.3}
       .cfg-btn-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:5px 0}.cfg-btn-grid button{min-height:28px;padding:4px 6px;font-size:10.5px}
       #cfg-json-box{width:100%;min-height:72px;resize:vertical;border:1px solid #40554a;border-radius:7px;background:#0f1d1a;color:var(--text);padding:6px 8px;margin-top:5px;font:10px/1.35 ui-monospace,Consolas,monospace;outline:none}
       #cfg-reset{width:100%;margin-top:6px;min-height:28px;font-size:10.5px;color:#fca5a5;background:#2a1919;border-color:#5a3333}#cfg-reset.confirming{background:#7f1d1d;border-color:#ef4444;color:#fff;font-weight:700}
       .toggles label{padding:6px 8px!important;border:1px solid var(--line);border-radius:7px;background:#10201b}.toggles label:has(input:checked){border-color:#64835a;background:#253b28}.toggles button{min-height:28px;border-radius:6px}
       #power-skills-list{display:grid;grid-template-columns:1fr 1fr;gap:6px}#power-skills-list label{padding:5px;border:1px solid var(--line);border-radius:7px}.item-picker{border:1px solid #40554a;background:#0f1d1a;border-radius:8px;margin:5px 0}.item-picker>summary{padding:7px 9px;font-size:11px;cursor:pointer;list-style:none}.item-current{display:inline-flex;gap:8px;align-items:center;vertical-align:middle}.item-options{display:flex;flex-direction:column;gap:4px;padding:5px;max-height:min(220px,32vh);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}.item-options button{display:flex;gap:8px;align-items:center;text-align:left;font-size:11px;background:#13241c}.item-options button[aria-pressed=true]{border-color:var(--accent);background:#2d4528;color:#e8ffd4}.item-picker img,.item-no-icon{width:24px;height:24px;object-fit:contain;image-rendering:pixelated;flex:none}.item-no-icon{display:inline-grid;place-items:center;color:var(--muted)}
       #apply-map-view{width:100%;margin-top:5px}#crop-seed-status,#fruit-seed-status{font-size:10px;color:#b5caa5}
-      @media(max-height:800px){section{padding:10px;width:308px;border-radius:13px}:host([data-wide]) section{width:388px}.panel-card>summary{min-height:33px}.brand-icon{width:30px;height:30px}#drag-handle{padding-bottom:6px}#status{max-height:44px}.panel-nav{margin-top:6px}}
+      @media(max-height:800px){section{padding:10px;width:308px;border-radius:13px}:host([data-wide]) section{width:388px}:host([data-collapsed]) section{width:250px;padding:8px 10px}.panel-card>summary{min-height:33px}.brand-icon{width:26px;height:26px}#drag-handle{padding-bottom:6px}#status{max-height:44px}.panel-nav{margin-top:6px}}
       .hen-schedule{border:1px solid #4a6045;background:#233523;border-radius:9px;padding:9px 10px;margin-bottom:10px}.hen-eyebrow{font-size:9px;letter-spacing:1px;font-weight:700;color:var(--accent)}.hen-schedule #hen-timing-status{color:#e0ead4;font-size:11px;margin:4px 0 0}
       .hen-block{background:#101e1a;border:1px solid #2e4337;border-radius:9px;padding:9px;margin-top:8px}#hen-settings .hen-option{display:flex;gap:8px;align-items:center;margin:0;min-height:34px}.hen-option-icon{display:grid;place-items:center;width:29px;height:29px;flex:none;background:#23362a;border-radius:8px;font-size:18px;color:var(--accent)}.hen-option-copy{flex:1;min-width:0}.hen-option-copy b{font-size:12px;font-weight:600}.hen-option-copy small{font-size:10px;margin:2px 0 0;color:#9caf9e}
       #hen-settings .hen-option>input{appearance:none;width:30px;height:18px;border-radius:12px;background:#2d3d35;position:relative;border:1px solid #52675a;display:block}#hen-settings .hen-option>input::after{content:'';position:absolute;width:12px;height:12px;left:2px;top:2px;border-radius:50%;background:#aec0b1}#hen-settings .hen-option>input:checked{background:var(--accent);border-color:var(--accent)}#hen-settings .hen-option>input:checked::after{left:14px;background:#21351d}
@@ -463,7 +507,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       #group-priorities .priority-tile-body{display:flex;align-items:center;gap:5px;min-width:0;font-size:11px;font-weight:600;color:#e5f0e2;line-height:1.2}
       #group-priorities .priority-tile-icon{font-size:13px;flex:none}
       #group-priorities .priority-tile-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-      .brand-icon{overflow:hidden;flex:none}.brand-icon img{width:30px;height:30px;object-fit:cover;object-position:center top;image-rendering:pixelated;pointer-events:none}
+      .brand-icon img{width:24px;height:24px;object-fit:cover;object-position:center top;image-rendering:pixelated;pointer-events:none}
       .flower-choices{display:grid;grid-template-columns:1fr 1fr;gap:6px;position:relative;margin:8px 0}
       .flower-choices>.field-card{min-width:0;margin:0;padding:7px}
       .flower-choices .item-picker{position:static;margin-bottom:0}
@@ -633,8 +677,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     </style>
     <section>
       <div id="drag-handle" title="Giữ và kéo để di chuyển bảng">
-        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><div><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.40"}</span></span><span class="brand-caption">Sunflower Land</span></div></div><span id="run-state">Đang tắt</span>
-        <div class="header-actions"><button id="width-btn" type="button" title="Đổi cỡ bảng: Gọn (320px) ↔ Rộng (400px)" aria-label="Mở rộng chiều ngang bảng">↔</button><button id="minimize-btn" type="button" title="Thu nhỏ / Mở rộng" aria-label="Thu nhỏ bảng" aria-expanded="true">−</button></div>
+        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.43"}</span></span></div><span id="run-state">Đang tắt</span>
+        <div class="header-actions"><button id="mini-toggle-btn" type="button" title="Bật Auto Farmer" aria-label="Bật Auto Farmer">▶</button><button id="width-btn" type="button" title="Đổi cỡ bảng: Gọn (320px) ↔ Rộng (400px)" aria-label="Mở rộng chiều ngang bảng">↔</button><button id="minimize-btn" type="button" title="Thu nhỏ / Mở rộng" aria-label="Thu nhỏ bảng" aria-expanded="true">−</button></div>
       </div>
       <div id="panel-controls">
         <div class="actions"><button id="start">▶ Bật</button><button id="stop">■ Tắt</button></div>
@@ -1360,6 +1404,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   let uiInitComplete = false;
   let seedInventory = null, seedBadgesDirty = false;
   const minimizeBtn = uiEl("minimize-btn");
+  const miniToggleBtn = uiEl("mini-toggle-btn");
   const widthBtn = uiEl("width-btn");
   const panelContent = uiEl("panel-content");
   let isMinimized = savedSettings.minimized === true;
@@ -1401,6 +1446,9 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     isMinimized = !isMinimized;
     renderMinimized();
     saveSettings();
+  });
+  miniToggleBtn?.addEventListener("click", () => {
+    (running || autoStartPending ? uiEl("stop") : uiEl("start"))?.click();
   });
   widthBtn?.addEventListener("click", () => {
     isWide = !isWide;
@@ -2246,20 +2294,20 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (typeof refreshDeliveryPrices === "function") refreshDeliveryPrices(true);
   });
   const panelTabs = [
-    ["farm", "Trồng trọt"],
-    ["mining", "Khai thác"],
-    ["care", "Chăm sóc"],
-    ["cooking", "Cooking"],
-    ["craft", "Craft"],
-    ["delivery", "Delivery"],
-    ["social", "Bạn bè"],
-    ["settings", "Cài đặt"],
+    ["farm", "🌱", "Trồng"],
+    ["mining", "⛏", "Khai thác"],
+    ["care", "🐾", "Chăm sóc"],
+    ["cooking", "🍳", "Bếp"],
+    ["craft", "🔨", "Craft"],
+    ["delivery", "📦", "Đơn"],
+    ["social", "🤝", "Bạn bè"],
+    ["settings", "⚙", "Cài đặt"],
   ];
-  for (const [tab, label] of panelTabs) {
+  for (const [tab, icon, label] of panelTabs) {
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.tab = tab;
-    button.textContent = label;
+    button.innerHTML = `<span class="tab-icon" aria-hidden="true">${icon}</span><span class="tab-label">${label}</span>`;
     button.addEventListener("click", () => { showPanelTab(tab); saveSettings(); });
     panelNav.append(button);
   }
@@ -2910,6 +2958,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     captchaConsecutiveFails = 0;
     sessionBreak = { runStartedAt: 0, breakUntil: 0 };
     if (typeof saltDeferUntil !== "undefined") saltDeferUntil.clear();
+    if (typeof failures !== "undefined") failures.clear();
     clearTimeout(timer);
     pending = null;
     power = null;
@@ -4250,23 +4299,46 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     "Badger Shrine": 7 * 86400000, "Mole Shrine": 7 * 86400000,
     "Moth Shrine": 7 * 86400000, "Bantam Shrine": 7 * 86400000, "Fox Shrine": 7 * 86400000,
   };
+  function mergeBoostWindows(windows) {
+    const valid = (windows || []).filter(w => Number.isFinite(w?.from) && Number.isFinite(w?.to) && w.to > w.from);
+    if (valid.length <= 1) return valid.map(w => ({ from: w.from, to: w.to, speed: w.speed }));
+    const sorted = valid.map(w => ({ from: w.from, to: w.to, speed: w.speed })).sort((a, b) => a.from - b.from || a.to - b.to);
+    const merged = [sorted[0]];
+    for (let i = 1; i < sorted.length; i++) {
+      const prev = merged[merged.length - 1], cur = sorted[i];
+      if (cur.from <= prev.to) prev.to = Math.max(prev.to, cur.to);
+      else merged.push(cur);
+    }
+    return merged;
+  }
+  const TOTEM_BOOST_NAMES = new Set(["Super Totem", "Time Warp Totem"]);
   function collectBoostWindows(game, speedMap, extra = []) {
     const windows = [...extra];
     const surfaces = [game.collectibles, game.home?.collectibles, game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles].filter(Boolean);
+    const totemRaw = [];
+    let totemSpeed = 2;
     for (const [name, speed] of Object.entries(speedMap)) {
       const dur = BOOST_EXPIRY_MS[name];
       if (!dur) continue;
+      const isTotem = TOTEM_BOOST_NAMES.has(name);
+      const bucket = isTotem ? totemRaw : [];
+      if (isTotem) totemSpeed = speed;
       for (const s of surfaces) {
         for (const item of s[name] || []) {
+          if (item?.coordinates === undefined && item?.removedAt === undefined) continue;
           if (!Number.isFinite(item?.createdAt)) continue;
           const exp = item.createdAt + dur + (item.extendedMs || 0);
           const to = item.removedAt !== undefined ? Math.min(exp, item.removedAt) : exp;
-          if (to > item.createdAt) windows.push({ from: item.createdAt, to, speed });
+          if (to > item.createdAt) bucket.push({ from: item.createdAt, to, speed });
         }
       }
       for (const w of game.boostHistory?.[name] || []) {
-        if (w?.to > w?.from) windows.push({ from: w.from, to: w.to, speed });
+        if (w?.to > w?.from) bucket.push({ from: w.from, to: w.to, speed });
       }
+      if (!isTotem && bucket.length) windows.push(...mergeBoostWindows(bucket));
+    }
+    if (totemRaw.length) {
+      windows.push(...mergeBoostWindows(totemRaw.map(w => ({ from: w.from, to: w.to, speed: totemSpeed }))));
     }
     return windows;
   }
@@ -4344,11 +4416,18 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const guardianNames = ["Spring Guardian", "Summer Guardian", "Autumn Guardian", "Winter Guardian"];
     const hasGuardian = guardianNames.some(g => surfaces.some(s => s?.[g]?.some(i => i?.coordinates)) || (game.boostHistory?.[g]?.length > 0));
     const hasShadeCloth = surfaces.some(s => s?.["Shade Cloth"]?.some(i => i?.coordinates)) || (game.boostHistory?.["Shade Cloth"]?.length > 0);
+    const hasSandbag = surfaces.some(s => s?.Sandbag?.some(i => i?.coordinates)) || (game.boostHistory?.Sandbag?.length > 0);
     const weatherForecast = Array.isArray(game.weather?.forecast) ? game.weather.forecast : [];
     const weatherSunshowers = weatherForecast.filter(ev => ev?.name === "sunshower" && Number.isFinite(ev.startAt) && Number.isFinite(ev.endAt) && ev.endAt > ev.startAt);
     for (const ev of weatherSunshowers) {
       const speed = hasGuardian && hasShadeCloth ? 2 : (hasGuardian || hasShadeCloth ? 1.6 : 1.3);
       extra.push({ from: ev.startAt, to: ev.endAt, speed });
+    }
+    if (!hasGuardian && !hasSandbag) {
+      const weatherFloods = weatherForecast.filter(ev => ev?.name === "flood" && Number.isFinite(ev.startAt) && Number.isFinite(ev.endAt) && ev.endAt > ev.startAt);
+      if (weatherFloods.length) {
+        extra.push(...mergeBoostWindows(weatherFloods.map(ev => ({ from: ev.startAt, to: ev.endAt, speed: 0.5 }))));
+      }
     }
     if (!weatherSunshowers.length) {
       const sunshowerAt = game.calendar?.sunshower?.startedAt;
@@ -4369,30 +4448,11 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       "Sparrow Shrine": 1.35, "Harvest Hourglass": 1.35, "Super Totem": 2, "Time Warp Totem": 2,
     }, extra);
   }
-  const HARVEST_READY_BUFFER_MS = 1200;
-  const harvestNotReadyUntil = new Map();
-  function isHarvestDeferred(key, before, now = Date.now()) {
-    const entry = harvestNotReadyUntil.get(key);
-    if (!entry) return false;
-    if (entry.before !== before || entry.until <= now) {
-      if (entry.until <= now || entry.before !== before) harvestNotReadyUntil.delete(key);
-      return false;
-    }
-    return true;
-  }
-  function deferHarvestTarget(key, before, now = Date.now()) {
-    const prev = harvestNotReadyUntil.get(key);
-    const strikes = prev && prev.before === before ? prev.strikes + 1 : 1;
-    const backoffMs = Math.min(15000, 2500 * (2 ** Math.min(strikes - 1, 3)));
-    harvestNotReadyUntil.set(key, { until: now + backoffMs, strikes, before });
-    return { strikes, backoffMs };
-  }
   function phaserCropReady(plot, game, now) {
     const crop = plot?.crop;
     if (!crop) return false;
     const baseMs = crop.baseDurationMs ?? (CROP_GROW_SECONDS[crop.name] || 60) * 1000;
-    const effectiveNow = Math.max(Number(crop.plantedAt || 0), now - HARVEST_READY_BUFFER_MS);
-    return workAccruedAt(crop.plantedAt, effectiveNow, phaserCropWindows(plot, game)) >= baseMs;
+    return workAccruedAt(crop.plantedAt, now, phaserCropWindows(plot, game)) >= baseMs;
   }
   function phaserFruitStage(patch, game, now) {
     const fruit = patch?.fruit;
@@ -4405,8 +4465,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const windows = collectBoostWindows(game, {
       "Super Totem": 2, "Time Warp Totem": 2, "Orchard Hourglass": 1.35, "Toucan Shrine": 1.35,
     }, extra);
-    const effectiveNow = Math.max(Number(startedAt || 0), now - HARVEST_READY_BUFFER_MS);
-    if (workAccruedAt(startedAt, effectiveNow, windows) < baseMs) return fruit.harvestedAt ? "Replenishing" : "Seedling";
+    if (workAccruedAt(startedAt, now, windows) < baseMs) return fruit.harvestedAt ? "Replenishing" : "Seedling";
     return "Replenished";
   }
   function phaserTreeReadyAt(tree, game) {
@@ -4797,15 +4856,12 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           requiredItem = null;
           if (plot.crop) {
             const slotFert = cropFertMap.get(plot.crop.name);
-            const plotFp = fingerprint(plot);
             if (phaserCropReady(plot, game, now)) {
-              if (!isHarvestDeferred(key, plotFp, now)) {
-                candidates.set(key, {
-                  key, kind: "crop", id: String(id), action: "thu hoạch", phaser: true, bridge, service,
-                  event: { type: "crop.harvested", index: String(id) },
-                  before: plotFp,
-                });
-              }
+              candidates.set(key, {
+                key, kind: "crop", id: String(id), action: "thu hoạch", phaser: true, bridge, service,
+                event: { type: "crop.harvested", index: String(id) },
+                before: fingerprint(plot),
+              });
             } else if (slotFert && !plot.fertiliser && requireItem(slotFert)) {
               candidates.set(key, {
                 key, kind: "crop", id: String(id), action: "bón phân crop", requiredItem, phaser: true, bridge, service,
@@ -4854,11 +4910,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           requiredItem = null;
           if (stage === "Replenished") {
             const key = `fruit:${id}`;
-            const patchFp = fingerprint(patch);
-            if (!candidates.has(key) && !isHarvestDeferred(key, patchFp, now)) candidates.set(key, {
+            if (!candidates.has(key)) candidates.set(key, {
               key, kind: "fruit", id: String(id), action: "thu hoạch", phaser: true, bridge, service,
               event: { type: "fruit.harvested", index: String(id) },
-              before: patchFp,
+              before: fingerprint(patch),
             });
           } else if (stage === "Dead") {
             if (!hasBeaver && !noAxeSkill && Number(game.inventory?.Axe || 0) < 1) {
@@ -5622,21 +5677,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           ? "Pickaxe"
           : (candidate.seedItem || candidate.requiredItem || null);
       if (toolOrItem) candidate.bridge?.selectItem?.(toolOrItem);
-      try {
-        dispatch(evt);
-      } catch (err) {
-        if (/not ready/i.test(String(err?.message || err))) {
-          const { strikes, backoffMs } = deferHarvestTarget(candidate.key, candidate.before);
-          preparedTarget = null;
-          lastClick = performance.now();
-          if (strikes === 1) {
-            log(`Bỏ qua tạm ${candidate.key}: game báo chưa chín (Not ready), chờ ${(backoffMs / 1000).toFixed(1)}s rồi thử lại.`, "warn");
-          }
-          return false;
-        }
-        throw err;
-      }
-      harvestNotReadyUntil.delete(candidate.key);
+      dispatch(evt);
       _snapTick = -1;
       lastClick = performance.now();
       log(`Đã gửi thao tác ${candidate.action}: ${candidate.key}; chờ xác nhận.`);
@@ -6063,17 +6104,22 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       saltTask = { ...work, stage: "open", at: Date.now() };
     }
     const task = saltTask, snapshot = errorDialogSnapshot();
-    if (snapshot.blocked) { task.at = Date.now(); task.captchaInterrupted = true; return true; }
+    if (taskGuardCaptcha(task, snapshot.blocked)) return true;
     if (task.stage === "ferm") {
       const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
       const state = context?.gameService?.getSnapshot?.() ?? context?.gameService?.state;
       const game = state?.context?.state;
       if (!game || !state.matches?.("playing")) return true;
-      if (Date.now() - task.at > 15000) {
+      const fermTimeout = taskEvaluateTimeout(task, Date.now(), {
+        timeoutMs: 15000,
+        hasPendingAction: true,
+        autoRecover: typeof uiEl === "function" && Boolean(uiEl("auto-recover")?.checked),
+      });
+      if (fermTimeout.action !== "none") {
         saltTask = null;
-        if (typeof uiEl === "function" && uiEl("auto-recover")?.checked) {
-          log(`Fermentation: quá thời gian xác nhận ${task.action === "Collect" ? "thu mẻ chín" : task.recipe}; tự phục hồi sau 60s.`, "warn");
-          nextSaltCheck = Date.now() + 60000;
+        if (fermTimeout.action === "recover" || fermTimeout.action === "recover-keep-pending") {
+          log(`Fermentation: quá thời gian xác nhận ${task.action === "Collect" ? "thu mẻ chín" : task.recipe}; tự phục hồi sau 30s.`, "warn");
+          nextSaltCheck = Date.now() + fermTimeout.deferMs;
           return false;
         }
         stop(`Fermentation: chưa xác nhận ${task.action === "Collect" ? "thu mẻ chín" : task.recipe}; đã dừng để tránh gửi lặp.`);
@@ -6127,9 +6173,17 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (!game || !state.matches?.("playing")) return true;
     const jobs = game.agingShed?.racks?.[task.rack || "spice"] || [];
     const dialog = (task.dialog && snapshot.dialogs.includes(task.dialog)) ? task.dialog : snapshot.dialogs[0];
-    if (Date.now() - task.at > 20000) {
-      if (task.stage !== "verify" || !dialog) {
-        log(`Aging Shed: quá thời gian ở bước ${task.stage}; thử lại sau.`, "warn");
+    const saltPending = task.stage === "verify" && Boolean(dialog);
+    const saltTimeout = taskEvaluateTimeout(task, Date.now(), {
+      timeoutMs: 20000,
+      hasPendingAction: saltPending,
+      autoRecover: (typeof uiEl === "function" && Boolean(uiEl("auto-recover")?.checked)) || !saltPending,
+    });
+    if (saltTimeout.action !== "none") {
+      if (saltTimeout.action === "recover" || saltTimeout.action === "recover-keep-pending") {
+        log(saltTimeout.action === "recover-keep-pending"
+          ? "Aging Shed: quá thời gian xác nhận; đóng hộp thoại và tự phục hồi sau 30s."
+          : `Aging Shed: quá thời gian ở bước ${task.stage}; thử lại sau 30s.`, "warn");
         if (dialog) {
           const icons = [...dialog.querySelectorAll("img")].filter(el => /close|cross/i.test(`${el.getAttribute("src")} ${el.alt}`))
             .map(clickableElement).filter(el => el && hitPoint(el));
@@ -6139,21 +6193,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         if (task.deliveryItem && typeof deliveryCookBlocked !== "undefined") deliveryCookBlocked.set(task.deliveryItem, Date.now() + 60000);
         if (typeof deliverySaltRequest !== "undefined" && deliverySaltRequest) deliverySaltRequest = null;
         saltTask = null;
-        nextSaltCheck = Date.now() + 30000;
-        return false;
-      }
-      if (typeof uiEl === "function" && uiEl("auto-recover")?.checked) {
-        log("Aging Shed: quá thời gian xác nhận; tự phục hồi sau 60s.", "warn");
-        if (dialog) {
-          const icons = [...dialog.querySelectorAll("img")].filter(el => /close|cross/i.test(`${el.getAttribute("src")} ${el.alt}`))
-            .map(clickableElement).filter(el => el && hitPoint(el));
-          const close = powerCloseButton(dialog) || ([...new Set(icons)].length === 1 ? icons[0] : null);
-          if (close) compostClick(close);
-        }
-        if (task.deliveryItem && typeof deliveryCookBlocked !== "undefined") deliveryCookBlocked.set(task.deliveryItem, Date.now() + 60000);
-        if (typeof deliverySaltRequest !== "undefined" && deliverySaltRequest) deliverySaltRequest = null;
-        saltTask = null;
-        nextSaltCheck = Date.now() + 60000;
+        nextSaltCheck = Date.now() + saltTimeout.deferMs;
         return false;
       }
       stop("Aging Shed: chưa xác nhận thao tác; hãy kiểm tra cửa sổ Spice."); return true;
@@ -6165,7 +6205,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       return false;
     })?.stateNode;
     const send = (el, stage) => {
-      if (el && compostClick(el)) { task.stage = stage; task.at = Date.now(); return true; }
+      if (el && compostClick(el)) { taskAdvance(task, stage); return true; }
       return false;
     };
     if (task.stage === "open") {
@@ -6249,11 +6289,9 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           task.deliveryItem = next.deliveryItem;
           delete task.before;
         }
-      } else if (task.captchaInterrupted && Date.now() - task.at > 4000) {
-        delete task.captchaInterrupted;
+      } else if (taskShouldRetryPostCaptcha(task, Date.now(), 4000, true)) {
         delete task.before;
-        task.stage = "select";
-        task.at = Date.now();
+        taskAdvance(task, "select");
         log("Aging Shed: tiếp tục lại thao tác sau khi giải CAPTCHA.");
       }
       return true;
@@ -6414,7 +6452,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     }
     const task = compostTask;
     const snapshot = errorDialogSnapshot();
-    if (snapshot.blocked || snapshot.dialogs.length > 1) { task.at = Date.now(); return true; }
+    if (taskGuardCaptcha(task, snapshot.blocked)) return true;
+    if (snapshot.dialogs.length > 1) { task.at = Date.now(); return true; }
     const dialog = snapshot.dialogs.length === 1 ? snapshot.dialogs[0] : null;
     if (!task.service) {
       const nodes = sharedNodes || fibers(reactRoot());
@@ -6422,11 +6461,11 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     }
     const state = task.service?.getSnapshot?.() ?? task.service?.state;
     const building = state?.context?.state?.buildings?.[task.name]?.find(item => item.id === task.id);
-    const finish = () => {
+    const finish = (deferMs = 30000) => {
       if (state?.context?.actions?.length > 0 && !saving)
         saving = { started: Date.now(), clicked: false };
       compostRetry.set(task.name, building?.producing?.readyAt > Date.now()
-        ? Number(building.producing.readyAt) + 1000 : Date.now() + 60000);
+        ? Number(building.producing.readyAt) + 1000 : Date.now() + deferMs);
       compostTask = null;
     };
     if (!dialog) {
@@ -6439,25 +6478,44 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       finish();
       return true;
     }
-    if (!building) { task.stage = "close"; }
+    if (!building) { taskAdvance(task, "close"); }
     if (task.stage === "collect") {
-      if (!building?.producing) { task.stage = "open"; task.at = Date.now(); }
-      else if (Date.now() - task.at < 15000) return true;
-      else task.stage = "close";
+      if (!building?.producing && (!task.before || taskHasChanged(task.before, building?.producing || null))) {
+        delete task.captchaInterrupted;
+        taskAdvance(task, "open");
+      } else if (taskShouldRetryPostCaptcha(task, Date.now(), 4000, true)) {
+        taskAdvance(task, "open");
+        log(`${task.name}: tiếp tục lại sau khi giải CAPTCHA.`);
+      } else {
+        const compTimeout = taskEvaluateTimeout(task, Date.now(), { timeoutMs: 15000, hasPendingAction: true, autoRecover: true });
+        if (compTimeout.action === "none") return true;
+        compostRetry.set(task.name, Date.now() + compTimeout.deferMs);
+        taskAdvance(task, "close");
+      }
     }
     if (task.stage === "compost") {
-      if (building?.producing?.readyAt > Date.now()) task.stage = "close";
-      else if (Date.now() - task.at < 15000) return true;
-      else task.stage = "close";
+      if (building?.producing?.readyAt > Date.now() && (!task.before || taskHasChanged(task.before, building.producing))) {
+        delete task.captchaInterrupted;
+        taskAdvance(task, "close");
+      } else if (taskShouldRetryPostCaptcha(task, Date.now(), 4000, true)) {
+        taskAdvance(task, "open");
+        log(`${task.name}: tiếp tục lại sau khi giải CAPTCHA.`);
+      } else {
+        const compTimeout = taskEvaluateTimeout(task, Date.now(), { timeoutMs: 15000, hasPendingAction: true, autoRecover: true });
+        if (compTimeout.action === "none") return true;
+        compostRetry.set(task.name, Date.now() + compTimeout.deferMs);
+        taskAdvance(task, "close");
+      }
     }
     if (task.stage === "open") {
-      if (!building) { task.stage = "close"; return true; }
+      if (!building) { taskAdvance(task, "close"); return true; }
       const action = building.producing ? "Collect" : "Compost";
-      if (building.producing?.readyAt > Date.now()) task.stage = "close";
+      if (building.producing?.readyAt > Date.now()) taskAdvance(task, "close");
       else {
         const button = powerButton(dialog, action);
         if (button && compostClick(button)) {
-          task.stage = action.toLowerCase(); task.at = Date.now();
+          task.before = taskSnapshotBefore(building.producing || null);
+          taskAdvance(task, action.toLowerCase());
           log(`${task.name}: đã bấm ${action}; chờ xác nhận.`);
           return true;
         }
@@ -6473,7 +6531,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
             .find(req => Object.keys(req.resources).length && !requirementsAvailable(req, currentGame));
           if (requirements) compostBlocked.set(task.name, requirements);
         }
-        task.stage = "close";
+        taskAdvance(task, "close");
       }
     }
     if (task.stage === "close") {
@@ -6598,7 +6656,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     }
     const task = axeRestockTask;
     const snapshot = errorDialogSnapshot();
-    if (snapshot.blocked) { task.at = Date.now(); task.captchaInterrupted = true; return true; }
+    if (taskGuardCaptcha(task, snapshot.blocked)) return true;
     const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
     const state = context?.gameService?.getSnapshot?.() ?? context?.gameService?.state;
     const game = state?.context?.state;
@@ -6956,7 +7014,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     }
     const task = seedBuyTask;
     const snapshot = errorDialogSnapshot();
-    if (snapshot.blocked) { task.at = Date.now(); task.captchaInterrupted = true; return true; }
+    if (taskGuardCaptcha(task, snapshot.blocked)) return true;
     const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
     const state = context?.gameService?.getSnapshot?.() ?? context?.gameService?.state;
     const game = state?.context?.state;
@@ -6981,7 +7039,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       }
       if (shop) {
         task.batchBought = batchBought;
-        task.stage = "close"; task.at = Date.now();
+        taskAdvance(task, "close");
         return;
       }
       if (batchBought) {
@@ -6991,18 +7049,23 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       seedBuyTask = null;
     };
     const dialog = snapshot.dialogs.find(el => el.contains(task.shop)) || snapshot.dialogs[0];
-    if (Date.now() - task.at > 20000) {
-      if (task.stage === "close" || !dialog) {
-        log(`Mua ${task.name}: quá thời gian chờ; thử lại sau.`, "warn");
+    const seedPending = task.stage === "verify";
+    const seedTimeout = taskEvaluateTimeout(task, Date.now(), {
+      timeoutMs: 20000,
+      hasPendingAction: seedPending,
+      autoRecover: (typeof uiEl === "function" && Boolean(uiEl("auto-recover")?.checked)) || task.stage === "close" || !dialog,
+    });
+    if (seedTimeout.action !== "none") {
+      if (seedTimeout.action === "recover" || seedTimeout.action === "recover-keep-pending") {
+        log(seedTimeout.action === "recover-keep-pending"
+          ? `Mua ${task.name}: quá thời gian xác nhận; đóng Market và hoãn 30s để tránh mua trùng.`
+          : `Mua ${task.name}: quá thời gian chờ; thử lại sau 30s.`, "warn");
+        if (dialog) {
+          const closeBtn = powerCloseButton(dialog);
+          if (closeBtn) compostClick(closeBtn);
+        }
         finish();
-        return false;
-      }
-      if (typeof uiEl === "function" && uiEl("auto-recover")?.checked) {
-        log(`Mua ${task.name}: quá thời gian xác nhận; tự phục hồi sau 60s.`, "warn");
-        const closeBtn = powerCloseButton(dialog);
-        if (closeBtn) compostClick(closeBtn);
-        finish();
-        seedBuyRetry.set(task.name, Date.now() + 60000);
+        seedBuyRetry.set(task.name, Date.now() + seedTimeout.deferMs);
         return false;
       }
       stop(`Mua ${task.name}: chưa xác nhận thao tác; hãy kiểm tra Market.`);
@@ -7018,7 +7081,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         return false;
       })?.stateNode;
       if (!(host ? compostClick(host) : openPhaserModal(nodes, "market"))) { finish(); return true; }
-      task.stage = "select"; task.at = Date.now();
+      taskAdvance(task, "select");
       return true;
     }
     if (task.stage === "close") {
@@ -7035,7 +7098,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (!dialog) return true;
     if (!selectedBuySeeds(task.kind, game).includes(task.name) && task.stage !== "verify") {
       task.shop ||= dialog;
-      task.stage = "close"; task.at = Date.now(); return true;
+      taskAdvance(task, "close"); return true;
     }
     if (task.stage === "select") {
       task.shop = dialog;
@@ -7048,17 +7111,18 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       if (box && !hitPoint(box)) {
         box.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
       }
-      if (box && compostClick(box)) { task.stage = "buy"; task.at = Date.now(); return true; }
+      if (box && compostClick(box)) { taskAdvance(task, "buy"); return true; }
       if (Date.now() - task.at > 3000) {
         log(`Bỏ qua ${task.name}: không thấy ô hạt có thể chọn trong Market.`);
-        task.stage = "close"; task.at = Date.now();
+        taskAdvance(task, "close");
       }
       return true;
     }
     if (task.stage === "verify") {
-      if (Number(game.inventory[task.name] || 0) > task.before) {
+      const currentCount = Number(game.inventory[task.name] || 0);
+      if ((task.beforeSnap ? taskHasChanged(task.beforeSnap, currentCount) : true) && currentCount > task.before) {
         delete task.captchaInterrupted;
-        task.bought = true; task.stage = "buy"; task.at = Date.now();
+        task.bought = true; taskAdvance(task, "buy");
         log(`Đã nhận ${task.name} vào kho.`, "success");
         return true;
       }
@@ -7068,9 +7132,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         const button = powerButton(confirmation, task.label);
         if (button && compostClick(button)) task.confirmed = true;
       } else if (task.captchaInterrupted && Date.now() - task.at > 4000) {
-        delete task.captchaInterrupted;
-        task.stage = "buy"; task.at = Date.now();
-        log(`Market: tiếp tục lại mua ${task.name} sau khi giải CAPTCHA.`);
+        taskShouldRetryPostCaptcha(task, Date.now(), 4000, false);
+        log(`Market: phát hiện CAPTCHA sau khi bấm mua ${task.name}; đóng và hoãn 30s để tránh mua trùng.`, "warn");
+        seedBuyRetry.set(task.name, Date.now() + 30000);
+        taskAdvance(task, "close");
       }
       return true;
     }
@@ -7094,9 +7159,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         const button = powerButton(dialog, offer.text);
         if (!button || !hitPoint(button)) continue;
         task.before = Number(game.inventory[task.name] || 0);
+        task.beforeSnap = taskSnapshotBefore(task.before);
         if (!compostClick(button)) continue;
         task.amount = offer.amount; task.label = offer.text; task.confirmed = false;
-        task.stage = "verify"; task.at = Date.now();
+        taskAdvance(task, "verify");
         log(`Mua ${offer.amount} ${task.name}; chờ xác nhận.`);
         return true;
       }
@@ -7809,7 +7875,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (c.visitorId !== undefined || c.farmId !== task.farmId || location.href !== task.url) {
       stop(`${name}: farm đã thay đổi; đã dừng.`); return true;
     }
-    if (dialogs.blocked) { task.at = Date.now(); task.captchaInterrupted = true; return true; }
+    if (taskGuardCaptcha(task, dialogs.blocked)) return true;
     if (dialogs.dialogs.length > 1) { task.at = Date.now(); return true; }
     if (!snapshot.matches("playing")) return true;
     const building = game.buildings?.[name]?.find(b => b.id === task.buildingId);
@@ -7819,30 +7885,25 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       f.memoizedProps.buildingId === task.buildingId && Array.isArray(f.memoizedProps.recipes) &&
       typeof f.memoizedProps.setSelected === "function");
     const recipes = recipesNode?.memoizedProps;
-    if (Date.now() - task.at > 20000) {
-      if (task.stage !== "verify" || !dialog) {
-        log(`${name}: quá thời gian ở bước ${task.stage}; thử lại sau.`, "warn");
-        if (task.stage === "verify" && plan.pending) {
-          delete plan.pending;
-          writeCookingPlan(task.key, plan);
-        }
+    const hasPendingCook = task.stage === "verify" && Boolean(plan.pending);
+    const cookTimeout = taskEvaluateTimeout(task, Date.now(), {
+      timeoutMs: 20000,
+      hasPendingAction: hasPendingCook,
+      autoRecover: (typeof uiEl === "function" && Boolean(uiEl("auto-recover")?.checked)) || !hasPendingCook,
+    });
+    if (cookTimeout.action !== "none") {
+      if (cookTimeout.action === "recover" || cookTimeout.action === "recover-keep-pending") {
+        log(cookTimeout.action === "recover-keep-pending"
+          ? `${name}: quá thời gian xác nhận; đóng hộp thoại, giữ nguyên tiến độ chờ và thử lại sau 30s.`
+          : `${name}: quá thời gian ở bước ${task.stage}; thử lại sau 30s.`, "warn");
         if (dialog && task.stage !== "open") {
           if (recipes && typeof recipes.onClose === "function") recipes.onClose();
           else { const close = workbenchCloseButton(dialog); if (close) workbenchClick(close); }
         }
-        cookingNextCheck.set(task.kind, Date.now() + 30000);
-        cookingTask = null;
-        return false;
-      }
-      if (typeof uiEl === "function" && uiEl("auto-recover")?.checked) {
-        log(`${name}: quá thời gian xác nhận; tự phục hồi sau 60s.`, "warn");
-        if (plan.pending) { delete plan.pending; writeCookingPlan(task.key, plan); }
-        if (dialog) {
-          if (recipes && typeof recipes.onClose === "function") recipes.onClose();
-          else { const close = workbenchCloseButton(dialog); if (close) workbenchClick(close); }
+        if (cookTimeout.action === "recover-keep-pending" && plan.slotRank === 0 && typeof deliveryCookRequest !== "undefined" && deliveryCookRequest?.kind === task.kind) {
+          deliveryCookRequest = null;
         }
-        if (plan.slotRank === 0 && typeof deliveryCookRequest !== "undefined" && deliveryCookRequest?.kind === task.kind) deliveryCookRequest = null;
-        cookingNextCheck.set(task.kind, Date.now() + 60000);
+        cookingNextCheck.set(task.kind, Date.now() + cookTimeout.deferMs);
         cookingTask = null;
         return false;
       }
@@ -7851,7 +7912,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (Array.isArray(recipes?.recipes)) {
       cookingRecipeCache.set(`${task.kind}:${task.buildingId}`, recipes.recipes);
     }
-    const advance = stage => { task.stage = stage; task.at = Date.now(); };
+    const advance = stage => taskAdvance(task, stage);
     label.textContent = `${plan.food}: đã nấu ${plan.done}/${plan.target} lượt · ${task.stage}`;
     if (task.stage === "verify") {
       if (cookingConfirmed(plan, game, building)) {
@@ -7878,10 +7939,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           plan.food === slotFood && slotAmt > 0 &&
           plan.done < plan.target && buildingJobs(building).length < cookingCapacity(game, Date.now(), task.kind);
         advance(refill ? "select" : "close");
-      } else if (task.captchaInterrupted && Date.now() - task.at > 4000) {
-        delete task.captchaInterrupted;
-        delete plan.pending;
-        writeCookingPlan(task.key, plan);
+      } else if (taskShouldRetryPostCaptcha(task, Date.now(), 4000, !plan.pending)) {
         advance("select");
         log(`${name}: tiếp tục lại thao tác sau khi giải CAPTCHA.`);
       }
@@ -10345,6 +10403,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (!running) return;
     _tickId++;
     let nextDelay = MIN_DELAY + Math.floor(Math.random() * (MAX_DELAY - MIN_DELAY + 1));
+    let lastAttemptedKey = null;
     try {
       const tickNow = Date.now();
       if (!tick._lastPruneAt) tick._lastPruneAt = tickNow;
@@ -10361,6 +10420,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           typeof compostBlocked !== "undefined" ? compostBlocked : null,
           typeof saltNodeCooldown !== "undefined" ? saltNodeCooldown : null,
           typeof saltDeferUntil !== "undefined" ? saltDeferUntil : null,
+          typeof failures !== "undefined" ? failures : null,
           typeof nextToolBuyCheck !== "undefined" ? nextToolBuyCheck : null,
           typeof seedBuyRetry !== "undefined" ? seedBuyRetry : null,
           typeof seedBuyBlocked !== "undefined" ? seedBuyBlocked : null,
@@ -10377,7 +10437,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         const pauseTaskTimers = () => {
           const now = Date.now();
           for (const t of [cookingTask, flowerPlantTask, petTask, saltTask, saltNodeTask, socialTask, craftingTask, deliveryTask, giantFruitTask, axeRestockTask, seedBuyTask, henTask, henTask?.mix, henTask?.pending, henTask?.selecting, compostTask, honeyTask]) {
-            if (t) t.at = now;
+            if (t) {
+              if (typeof taskGuardCaptcha === "function") taskGuardCaptcha(t, true, now);
+              else { t.at = now; t.captchaInterrupted = true; }
+            }
           }
           if (power) power.started = now;
           if (saving) saving.started = now;
@@ -10425,6 +10488,12 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       if (applyMapView()) { nextDelay = 200; return; }
       const tickNodes = getTickNodes();
       const { candidates, tables, game, context, recoveringTrees, saveState, waiting } = scan(tickNodes);
+      if (typeof failures !== "undefined" && failures.size) {
+        for (const [key, retryAfter] of failures) {
+          if (retryAfter > tickNow) candidates.delete(key);
+          else failures.delete(key);
+        }
+      }
       tick._errCount = 0;
       const autoRecover = typeof uiEl === "function" && Boolean(uiEl("auto-recover")?.checked);
       if (game) {
@@ -10521,10 +10590,13 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
               saveState.unsaved === 0 && !power && !saving?.clicked &&
               (fresh.phaser || !fresh.requiredItem || context.selectedItem === fresh.requiredItem) &&
               (fresh.phaser || hitPoint(fresh.el));
-            if (elapsed >= retryDelay && canRetry && click(fresh)) {
-              pending = { ...fresh, before: pending.before,
-                retries: (pending.retries || 0) + 1, sentAt: performance.now() };
-              log(`Thử lại ${pending.action} (${pending.key}), lần ${pending.retries}; chờ xác nhận.`);
+            if (elapsed >= retryDelay && canRetry) {
+              lastAttemptedKey = fresh.key;
+              if (click(fresh)) {
+                pending = { ...fresh, before: pending.before,
+                  retries: (pending.retries || 0) + 1, sentAt: performance.now() };
+                log(`Thử lại ${pending.action} (${pending.key}), lần ${pending.retries}; chờ xác nhận.`);
+              }
             } else if (elapsed > 10000) {
               const pendingKind = pending.kind === "fruitStump" ? "fruit" : pending.kind;
               status.textContent = !enabled[pendingKind]
@@ -10708,17 +10780,23 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         const interval = Math.max(10, speed.interval / speed.clicks);
         nextDelay = interval;
         const before = pending?.before ?? target.before;
-        if (performance.now() - lastClick >= interval && click(target)) {
-          pending = { ...target, before, sentAt: performance.now() };
-          preparedTarget = null;
+        if (performance.now() - lastClick >= interval) {
+          lastAttemptedKey = target.key;
+          if (click(target)) {
+            pending = { ...target, before, sentAt: performance.now() };
+            preparedTarget = null;
+          }
         }
       } else if (target) {
         const interval = actionInterval(target);
         const remaining = interval - (performance.now() - lastClick);
         nextDelay = Math.max(10, remaining > 0 ? remaining : interval);
-        if (remaining <= 0 && click(target)) {
-          pending = { ...target, sentAt: performance.now() };
-          preparedTarget = null;
+        if (remaining <= 0) {
+          lastAttemptedKey = target.key;
+          if (click(target)) {
+            pending = { ...target, sentAt: performance.now() };
+            preparedTarget = null;
+          }
         }
       } else if (!target) {
         nextDelay = Math.min(15000, 2000 + ++idleScans * 1000);
@@ -10727,21 +10805,20 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           : "Chưa có tài nguyên sẵn sàng trên bản đồ ";
       }
     } catch (error) {
-      if (/not ready/i.test(String(error?.message || error))) {
-        if (pending?.key) deferHarvestTarget(pending.key, pending.before);
-        else if (preparedTarget?.key) deferHarvestTarget(preparedTarget.key, preparedTarget.before);
+      console.error("[AutoBot]", error);
+      let deferredNote = "";
+      if (lastAttemptedKey && typeof failures !== "undefined") {
+        failures.set(lastAttemptedKey, Date.now() + 30000);
+        deferredNote = ` — tạm bỏ qua ${lastAttemptedKey} 30s`;
+      }
+      tick._errCount = (tick._errCount || 0) + 1;
+      if (typeof uiEl === "function" && uiEl("auto-recover")?.checked && tick._errCount < 5) {
+        log(`Tự phục hồi sau lỗi (${tick._errCount}/4): ${error.message}${deferredNote}`, "warn");
         pending = null; preparedTarget = null; itemSelection = null;
-        nextDelay = 1500;
+        if (lastAttemptedKey) { activeKind = null; activeKindEmptySince = null; }
+        nextDelay = 5000;
       } else {
-        console.error("[AutoBot]", error);
-        tick._errCount = (tick._errCount || 0) + 1;
-        if (typeof uiEl === "function" && uiEl("auto-recover")?.checked && tick._errCount < 5) {
-          log(`Tự phục hồi sau lỗi (${tick._errCount}/4): ${error.message}`, "warn");
-          pending = null; preparedTarget = null; itemSelection = null;
-          nextDelay = 5000;
-        } else {
-          stop(`Dừng an toàn: ${error.message}`);
-        }
+        stop(`Dừng an toàn: ${error.message}${deferredNote}`);
       }
     } finally {
       if (running) {
@@ -10761,6 +10838,15 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     stopArmTimer = 0;
     const stopBtn = uiEl("stop");
     if (stopBtn) stopBtn.textContent = "■ Tắt";
+    const miniBtn = uiEl("mini-toggle-btn");
+    if (miniBtn) {
+      miniBtn.classList.remove("is-confirming");
+      const active = running || autoStartPending;
+      miniBtn.textContent = active ? "■" : "▶";
+      miniBtn.classList.toggle("is-running", active);
+      miniBtn.title = active ? "Tắt Auto Farmer (bấm 2 lần)" : "Bật Auto Farmer";
+      miniBtn.setAttribute("aria-label", miniBtn.title);
+    }
   }
   uiEl("start").addEventListener("click", () => {
     uiEl("start").blur();
@@ -10797,6 +10883,13 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if ((running || autoStartPending) && Date.now() > stopArmUntil) {
       stopArmUntil = Date.now() + 2000;
       uiEl("stop").textContent = "■ Bấm lại để tắt";
+      const miniBtn = uiEl("mini-toggle-btn");
+      if (miniBtn) {
+        miniBtn.classList.add("is-confirming");
+        miniBtn.textContent = "!";
+        miniBtn.title = "Bấm lại trong 2s để xác nhận tắt";
+        miniBtn.setAttribute("aria-label", miniBtn.title);
+      }
       log("Đã bấm Tắt (1/2) — bấm lại trong 2s để xác nhận dừng.", "warn");
       clearTimeout(stopArmTimer);
       stopArmTimer = window.setTimeout(resetStopConfirm, 2000);
