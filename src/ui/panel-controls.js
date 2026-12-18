@@ -943,6 +943,7 @@
     "auto-recover": ["🛡️", "Tự phục hồi 24/7", "Cooldown 60s khi kẹt + tự reload an toàn khi treo >3 phút"],
     "auto-continue-disaster": ["☀", "Tiếp tục sự kiện", "Xử lý thông báo thời tiết và chuyển mùa"],
     "auto-close-dialog": ["×", "Tự đóng hộp thoại", "Bấm bên ngoài hoặc nút đóng"],
+    "auto-daily-reward": ["🎁", "Auto Daily Reward", "Tự mở LetterBox nhận thưởng ngày mới sau 00:00 UTC (trễ 15–60s)"],
     "auto-solve-captcha": ["🧩", "Tự giải CAPTCHA", "Rotate, Drag Crop & Jigsaw khi đang chạy"],
     "anti-ban-jitter": ["🎲", "Humanize Jitter ±20%", "Dao động ngẫu nhiên độ trễ thao tác để tránh nhịp cố định"],
     "anti-ban-break": ["☕", "Nghỉ giải lao định kỳ", "Tạm nghỉ theo chu kỳ Chạy / Nghỉ và đếm ngược trên trạng thái"],

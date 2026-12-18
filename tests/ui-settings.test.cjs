@@ -140,3 +140,12 @@ test("v1.5.42 panel shell UI: compact 1-row header, 4x2 icon tabs, and 250px Min
     assert.ok(source.includes(`["${tab}", "${icon}", "${label}"]`), `panelTabs must include ${icon} ${label}`);
   }
 });
+
+test("Auto Daily Reward setting #auto-daily-reward defaults to checked and persists in backups", () => {
+  assert.ok(source.includes('<input id="auto-daily-reward" type="checkbox" checked>'));
+  assert.ok(source.includes('"auto-daily-reward": ["🎁"'));
+  const backup = parseSettingsBackup(JSON.stringify({ controls: { "auto-daily-reward": false } }));
+  assert.equal(backup.controls["auto-daily-reward"], false);
+  const oldBackup = parseSettingsBackup(JSON.stringify({ controls: { "auto-close-dialog": true } }));
+  assert.equal("auto-daily-reward" in oldBackup.controls, false);
+});

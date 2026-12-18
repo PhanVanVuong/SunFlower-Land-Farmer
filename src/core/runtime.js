@@ -197,6 +197,8 @@
     deliveryTask = null;
     saltNodeTask = null;
     giantFruitTask = null;
+    if (typeof dailyRewardTask !== "undefined") dailyRewardTask = null;
+    if (typeof dailyRewardScheduler !== "undefined") dailyRewardScheduler.nextCheck = 0;
     honeyTask = null;
     compostTask = null;
     stopKeepAlive();

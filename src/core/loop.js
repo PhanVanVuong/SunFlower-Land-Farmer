@@ -35,7 +35,7 @@
         const capSnap = errorDialogSnapshot();
         const pauseTaskTimers = () => {
           const now = Date.now();
-          for (const t of [cookingTask, flowerPlantTask, petTask, saltTask, saltNodeTask, socialTask, craftingTask, deliveryTask, giantFruitTask, axeRestockTask, seedBuyTask, henTask, henTask?.mix, henTask?.pending, henTask?.selecting, compostTask, honeyTask]) {
+          for (const t of [cookingTask, flowerPlantTask, petTask, saltTask, saltNodeTask, socialTask, craftingTask, deliveryTask, giantFruitTask, axeRestockTask, seedBuyTask, henTask, henTask?.mix, henTask?.pending, henTask?.selecting, compostTask, honeyTask, typeof dailyRewardTask !== "undefined" ? dailyRewardTask : null]) {
             if (t) {
               if (typeof taskGuardCaptcha === "function") taskGuardCaptcha(t, true, now);
               else { t.at = now; t.captchaInterrupted = true; }
@@ -52,7 +52,7 @@
         const breakEnabled = typeof uiEl === "function" && Boolean(uiEl("anti-ban-break")?.checked);
         const busyModal = Boolean(cookingTask || flowerPlantTask || petTask || saltTask ||
           (typeof craftingTask !== "undefined" && craftingTask) || (typeof deliveryTask !== "undefined" && deliveryTask) ||
-          giantFruitTask || axeRestockTask || seedBuyTask || henTask || compostTask || honeyTask ||
+          giantFruitTask || (typeof dailyRewardTask !== "undefined" && dailyRewardTask) || axeRestockTask || seedBuyTask || henTask || compostTask || honeyTask ||
           saltNodeTask || socialTask || saving || pending || power || woodRow);
         if (sessionBreak.breakUntil > 0 || !busyModal) {
           const runMins = Number(uiEl("anti-ban-run-mins")?.value || 45);
@@ -79,6 +79,7 @@
       if (typeof craftingTask !== "undefined" && craftingTask && tickCraftingBox(null, getTickNodes())) { nextDelay = 500; return; }
       if (typeof deliveryTask !== "undefined" && deliveryTask && tickDelivery(null, getTickNodes())) { nextDelay = 500; return; }
       if (giantFruitTask && tickGiantFruit(null, getTickNodes())) { nextDelay = 500; return; }
+      if (typeof dailyRewardTask !== "undefined" && dailyRewardTask && tickDailyReward(null, getTickNodes())) { nextDelay = 500; return; }
       if (axeRestockTask && tickAxeRestock(null, getTickNodes())) { nextDelay = 500; return; }
       if (seedBuyTask && tickSeedBuy(null, null, getTickNodes())) { nextDelay = 500; return; }
       if (henTask && tickHen(null, getTickNodes())) { nextDelay = henTask?.stage === "work" ? 100 : 500; return; }
@@ -117,6 +118,7 @@
       if (tickAxeRestock(game, tickNodes)) { nextDelay = 500; return; }
       if (saltNodeTask && tickSaltNode(game, tickNodes, saveState)) { nextDelay = 500; return; }
       if (tickGiantFruit(game, tickNodes)) { nextDelay = 500; return; }
+      if (typeof tickDailyReward === "function" && tickDailyReward(game, tickNodes)) { nextDelay = 500; return; }
       if (honeyTask && tickHoney(game, saveState, tickNodes)) { nextDelay = 500; return; }
       if (candidates.size || pending || preparedTarget || power || itemSelection) idleScans = 0;
       if (preparedTarget) {

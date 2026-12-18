@@ -10,19 +10,24 @@
     if (!tryErrorRefresh(snapshot) && !tryConnectionAgain(snapshot) && !tryCloseDialog(true, snapshot) &&
       !tryOpenRewardBox(snapshot) && !tryContinueDisaster(snapshot)) tryCloseDialog(false, snapshot);
   }
-  const openedRewardBoxes = new WeakSet();
+  const openedRewardBoxes = new WeakMap();
   function tryOpenRewardBox(snapshot) {
     if (snapshot.blocked || power || (!running && !autoStartPending) || snapshot.dialogs.length !== 1) return false;
     const dialog = snapshot.dialogs[0];
     const text = (dialog.textContent || "").replace(/\s+/g, " ").trim();
     if (/Reward\s*Discovered/i.test(text)) return false; // Existing Claim flow.
-    if (openedRewardBoxes.has(dialog)) return true; // Wait for the reveal.
     // A whole modal can have exactly this text too. Start from the leaf
     // label, then find the chest image and its shared clickable container.
     const isOpenLabel = el => /^Tap\s+to\s+open$/i.test((el.textContent || "").trim());
     const label = [...dialog.querySelectorAll("span,p,div")].find(el =>
       isOpenLabel(el) && ![...el.children].some(isOpenLabel) && visible(el));
     if (!label) return false;
+    const attempt = openedRewardBoxes.get(dialog);
+    if (attempt && Date.now() - attempt.at < 5000) return true;
+    if (attempt?.count >= 3) {
+      status.textContent = "Mở rương: chưa có phản hồi sau 3 lần; hãy bấm thủ công.";
+      return true;
+    }
     let point = null;
     for (let parent = label.parentElement; parent && dialog.contains(parent); parent = parent.parentElement) {
       for (const icon of parent.querySelectorAll("img")) {
@@ -35,10 +40,17 @@
       if (point || parent === dialog) break;
     }
     if (!point) {
+      const opener = clickableElement(label);
+      point = (opener && (opener === dialog || dialog.contains(opener)) && hitPoint(opener)) ||
+        hitPoint(label) || findRewardTapPoint(label, null, dialog);
+    }
+    if (!point) {
       status.textContent = "Đã nhận diện Tap to open; chưa tìm được vùng rương có thể bấm.";
       return true;
     }
-    if (!simClick(point, dialog, () => running || autoStartPending, () => openedRewardBoxes.add(dialog))) return true;
+    if (!simClick(point, dialog, () => running || autoStartPending, () => {
+      openedRewardBoxes.set(dialog, { at: Date.now(), count: (attempt?.count || 0) + 1 });
+    })) return true;
     log("Đã bấm mở rương; chờ hiện phần thưởng để nhận.");
     return true;
   }
@@ -191,6 +203,26 @@
 
   const dialogCloseAttempts = new WeakMap();
   const dailyRewardActions = new WeakMap();
+  function findRewardLeafLabel(root, pattern) {
+    if (!root || typeof root.querySelectorAll !== "function") return null;
+    const matches = el => pattern.test((el.textContent || "").trim());
+    return [...root.querySelectorAll("span,p,div,button")].find(el =>
+      matches(el) && ![...(el.children || [])].some(matches) && visible(el)) || null;
+  }
+  function findRewardTapPoint(label, panel, dialog) {
+    const inside = el => Boolean(el && (el === dialog || dialog.contains(el)));
+    const clickTarget = clickableElement(label);
+    if (inside(clickTarget)) {
+      const pt = hitPoint(clickTarget);
+      if (pt) return pt;
+    }
+    for (let cur = label; inside(cur); cur = cur.parentElement) {
+      const pt = hitPoint(cur);
+      if (pt) return pt;
+      if (cur === dialog) break;
+    }
+    return (panel && hitPoint(panel)) || hitPoint(dialog) || null;
+  }
   function tryCloseDialog(rewardOnly = false, snapshot = errorDialogSnapshot()) {
     if ((!running && !autoStartPending) || power) return false;
     if (snapshot.blocked || snapshot.dialogs.length !== 1) return false;
@@ -206,25 +238,41 @@
         return true;
       }
     }
+    const dailyReward = /daily\s*reward/i.test(dialog.textContent);
+    const hasRewardCanvas = Boolean(typeof dialog.querySelector === "function" && dialog.querySelector("canvas"));
+    const dailyAlreadyClaimed = dailyReward && !hasRewardCanvas &&
+      /come\s*back\s*tomorrow|return\s*tomorrow/i.test(dialog.textContent || "");
     const rewardDiscovered = /reward\s*discovered/i.test(dialog.textContent);
     const marketplaceSold = /item\s*sold/i.test(dialog.textContent) &&
       /your\s*item\(s\)\s*sold\s*while\s*you\s*were\s*away/i.test(dialog.textContent);
     const giftReceived = /sent\s*you\s*a\s*gift|gift\s*received/i.test(dialog.textContent);
     const beeSwarm = /bee\s*swarm/i.test(dialog.textContent);
-    if (/daily\s*reward/i.test(dialog.textContent) || rewardDiscovered || marketplaceSold || giftReceived || beeSwarm) {
+    const collectLabel = !marketplaceSold
+      ? findRewardLeafLabel(panel || dialog, /^Tap\s+to\s+collect$/i) ||
+        (panel && panel !== dialog ? findRewardLeafLabel(dialog, /^Tap\s+to\s+collect$/i) : null)
+      : null;
+    if ((dailyReward && !dailyAlreadyClaimed) || rewardDiscovered || marketplaceSold || giftReceived || beeSwarm || collectLabel) {
       const claimButton = powerButton(panel || dialog, "Claim");
       const continueButton = !marketplaceSold && !claimButton ? powerButton(panel || dialog, "Continue") : null;
       const closeRewardBtn = !marketplaceSold && !claimButton && !continueButton && (giftReceived || beeSwarm)
         ? powerButton(panel || dialog, "Close") : null;
       const button = claimButton || continueButton || closeRewardBtn;
-      const action = claimButton ? "Claim" : closeRewardBtn ? "Close" : "Continue";
-      const stage = marketplaceSold ? "Marketplace" : rewardDiscovered ? "Reward Discovered" : giftReceived ? "Gift" : beeSwarm ? "Bee Swarm" : "Daily Reward";
+      const openLabel = !button && !collectLabel
+        ? findRewardLeafLabel(panel || dialog, /^Tap\s+to\s+open$/i) ||
+          (panel && panel !== dialog ? findRewardLeafLabel(dialog, /^Tap\s+to\s+open$/i) : null)
+        : null;
+      // Let tryOpenRewardBox handle the "Tap to open" chest step even when titled "Daily Reward".
+      if (openLabel) return false;
+      const action = claimButton ? "Claim" : closeRewardBtn ? "Close" : continueButton ? "Continue" : "Tap to collect";
+      const stage = marketplaceSold ? "Marketplace" : rewardDiscovered ? "Reward Discovered" : giftReceived ? "Gift" : beeSwarm ? "Bee Swarm" : dailyReward ? "Daily Reward" : "Reward";
       const actionKey = `${stage}:${action}`;
       const previous = dailyRewardActions.get(dialog);
       const attempt = previous?.actionKey === actionKey ? previous : null;
-      // Wait for the reward response rather than closing the panel prematurely.
-      if (!button) {
-        status.textContent = `${stage}: đang chờ nút Claim / Continue.`;
+      // Wait for the reward animation/response rather than closing the panel prematurely.
+      if (!button && !collectLabel) {
+        status.textContent = dailyReward && hasRewardCanvas
+          ? "Daily Reward: đang chờ hộp thưởng mở xong (Tap to collect)."
+          : `${stage}: đang chờ nút Claim / Continue / Tap to collect.`;
         return true;
       }
       if (attempt && Date.now() - attempt.at < 5000) return true;
@@ -232,9 +280,12 @@
         status.textContent = `${stage}: chưa có phản hồi sau 3 lần; hãy nhận thưởng thủ công.`;
         return true;
       }
-      const point = hitPoint(button);
+      const point = button ? hitPoint(button) : findRewardTapPoint(collectLabel, panel, dialog);
       if (!point) return true;
-      if (simClick(point, dialog, () => running || autoStartPending)) {
+      const clicked = button
+        ? simClick(point, dialog, () => running || autoStartPending)
+        : simPointerClick(point, dialog, () => running || autoStartPending);
+      if (clicked) {
         dailyRewardActions.set(dialog, { actionKey, at: Date.now(), count: (attempt?.count || 0) + 1 });
         log(`${stage}: đã bấm ${action}; chờ game phản hồi.`);
       }

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.43
+// @version      1.5.44
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -677,7 +677,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     </style>
     <section>
       <div id="drag-handle" title="Giữ và kéo để di chuyển bảng">
-        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.43"}</span></span></div><span id="run-state">Đang tắt</span>
+        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.44"}</span></span></div><span id="run-state">Đang tắt</span>
         <div class="header-actions"><button id="mini-toggle-btn" type="button" title="Bật Auto Farmer" aria-label="Bật Auto Farmer">▶</button><button id="width-btn" type="button" title="Đổi cỡ bảng: Gọn (320px) ↔ Rộng (400px)" aria-label="Mở rộng chiều ngang bảng">↔</button><button id="minimize-btn" type="button" title="Thu nhỏ / Mở rộng" aria-label="Thu nhỏ bảng" aria-expanded="true">−</button></div>
       </div>
       <div id="panel-controls">
@@ -1026,6 +1026,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           <label><input id="auto-recover" type="checkbox" checked> 🛡️ Tự phục hồi &amp; chống treo 24/7 (cooldown 60s + tự reload an toàn)</label>
           <label><input id="auto-continue-disaster" type="checkbox" checked> Tiếp tục sự kiện / chuyển mùa</label>
           <label><input id="auto-close-dialog" type="checkbox" checked> Tự đóng hộp thoại (bấm ngoài / X)</label>
+          <label><input id="auto-daily-reward" type="checkbox" checked> Tự nhận Daily Reward mỗi ngày (qua 00:00 UTC)</label>
           <label><input id="auto-solve-captcha" type="checkbox"> Tự động giải CAPTCHA (Rotate, Drag Crop &amp; Jigsaw)</label>
           <label class="field-card">Dừng sau N lỗi CAPTCHA liên tiếp<input id="captcha-max-fails" type="number" min="1" max="10" step="1" value="3"></label>
           <label><input id="anti-ban-jitter" type="checkbox" checked> Dao động nhịp thao tác ±20% (Humanize Jitter)</label>
@@ -2011,6 +2012,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     "auto-recover": ["🛡️", "Tự phục hồi 24/7", "Cooldown 60s khi kẹt + tự reload an toàn khi treo >3 phút"],
     "auto-continue-disaster": ["☀", "Tiếp tục sự kiện", "Xử lý thông báo thời tiết và chuyển mùa"],
     "auto-close-dialog": ["×", "Tự đóng hộp thoại", "Bấm bên ngoài hoặc nút đóng"],
+    "auto-daily-reward": ["🎁", "Auto Daily Reward", "Tự mở LetterBox nhận thưởng ngày mới sau 00:00 UTC (trễ 15–60s)"],
     "auto-solve-captcha": ["🧩", "Tự giải CAPTCHA", "Rotate, Drag Crop & Jigsaw khi đang chạy"],
     "anti-ban-jitter": ["🎲", "Humanize Jitter ±20%", "Dao động ngẫu nhiên độ trễ thao tác để tránh nhịp cố định"],
     "anti-ban-break": ["☕", "Nghỉ giải lao định kỳ", "Tạm nghỉ theo chu kỳ Chạy / Nghỉ và đếm ngược trên trạng thái"],
@@ -2935,6 +2937,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     deliveryTask = null;
     saltNodeTask = null;
     giantFruitTask = null;
+    if (typeof dailyRewardTask !== "undefined") dailyRewardTask = null;
+    if (typeof dailyRewardScheduler !== "undefined") dailyRewardScheduler.nextCheck = 0;
     honeyTask = null;
     compostTask = null;
     stopKeepAlive();
@@ -3804,19 +3808,24 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (!tryErrorRefresh(snapshot) && !tryConnectionAgain(snapshot) && !tryCloseDialog(true, snapshot) &&
       !tryOpenRewardBox(snapshot) && !tryContinueDisaster(snapshot)) tryCloseDialog(false, snapshot);
   }
-  const openedRewardBoxes = new WeakSet();
+  const openedRewardBoxes = new WeakMap();
   function tryOpenRewardBox(snapshot) {
     if (snapshot.blocked || power || (!running && !autoStartPending) || snapshot.dialogs.length !== 1) return false;
     const dialog = snapshot.dialogs[0];
     const text = (dialog.textContent || "").replace(/\s+/g, " ").trim();
     if (/Reward\s*Discovered/i.test(text)) return false; // Existing Claim flow.
-    if (openedRewardBoxes.has(dialog)) return true; // Wait for the reveal.
     // A whole modal can have exactly this text too. Start from the leaf
     // label, then find the chest image and its shared clickable container.
     const isOpenLabel = el => /^Tap\s+to\s+open$/i.test((el.textContent || "").trim());
     const label = [...dialog.querySelectorAll("span,p,div")].find(el =>
       isOpenLabel(el) && ![...el.children].some(isOpenLabel) && visible(el));
     if (!label) return false;
+    const attempt = openedRewardBoxes.get(dialog);
+    if (attempt && Date.now() - attempt.at < 5000) return true;
+    if (attempt?.count >= 3) {
+      status.textContent = "Mở rương: chưa có phản hồi sau 3 lần; hãy bấm thủ công.";
+      return true;
+    }
     let point = null;
     for (let parent = label.parentElement; parent && dialog.contains(parent); parent = parent.parentElement) {
       for (const icon of parent.querySelectorAll("img")) {
@@ -3829,10 +3838,17 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       if (point || parent === dialog) break;
     }
     if (!point) {
+      const opener = clickableElement(label);
+      point = (opener && (opener === dialog || dialog.contains(opener)) && hitPoint(opener)) ||
+        hitPoint(label) || findRewardTapPoint(label, null, dialog);
+    }
+    if (!point) {
       status.textContent = "Đã nhận diện Tap to open; chưa tìm được vùng rương có thể bấm.";
       return true;
     }
-    if (!simClick(point, dialog, () => running || autoStartPending, () => openedRewardBoxes.add(dialog))) return true;
+    if (!simClick(point, dialog, () => running || autoStartPending, () => {
+      openedRewardBoxes.set(dialog, { at: Date.now(), count: (attempt?.count || 0) + 1 });
+    })) return true;
     log("Đã bấm mở rương; chờ hiện phần thưởng để nhận.");
     return true;
   }
@@ -3985,6 +4001,26 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
 
   const dialogCloseAttempts = new WeakMap();
   const dailyRewardActions = new WeakMap();
+  function findRewardLeafLabel(root, pattern) {
+    if (!root || typeof root.querySelectorAll !== "function") return null;
+    const matches = el => pattern.test((el.textContent || "").trim());
+    return [...root.querySelectorAll("span,p,div,button")].find(el =>
+      matches(el) && ![...(el.children || [])].some(matches) && visible(el)) || null;
+  }
+  function findRewardTapPoint(label, panel, dialog) {
+    const inside = el => Boolean(el && (el === dialog || dialog.contains(el)));
+    const clickTarget = clickableElement(label);
+    if (inside(clickTarget)) {
+      const pt = hitPoint(clickTarget);
+      if (pt) return pt;
+    }
+    for (let cur = label; inside(cur); cur = cur.parentElement) {
+      const pt = hitPoint(cur);
+      if (pt) return pt;
+      if (cur === dialog) break;
+    }
+    return (panel && hitPoint(panel)) || hitPoint(dialog) || null;
+  }
   function tryCloseDialog(rewardOnly = false, snapshot = errorDialogSnapshot()) {
     if ((!running && !autoStartPending) || power) return false;
     if (snapshot.blocked || snapshot.dialogs.length !== 1) return false;
@@ -4000,25 +4036,41 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         return true;
       }
     }
+    const dailyReward = /daily\s*reward/i.test(dialog.textContent);
+    const hasRewardCanvas = Boolean(typeof dialog.querySelector === "function" && dialog.querySelector("canvas"));
+    const dailyAlreadyClaimed = dailyReward && !hasRewardCanvas &&
+      /come\s*back\s*tomorrow|return\s*tomorrow/i.test(dialog.textContent || "");
     const rewardDiscovered = /reward\s*discovered/i.test(dialog.textContent);
     const marketplaceSold = /item\s*sold/i.test(dialog.textContent) &&
       /your\s*item\(s\)\s*sold\s*while\s*you\s*were\s*away/i.test(dialog.textContent);
     const giftReceived = /sent\s*you\s*a\s*gift|gift\s*received/i.test(dialog.textContent);
     const beeSwarm = /bee\s*swarm/i.test(dialog.textContent);
-    if (/daily\s*reward/i.test(dialog.textContent) || rewardDiscovered || marketplaceSold || giftReceived || beeSwarm) {
+    const collectLabel = !marketplaceSold
+      ? findRewardLeafLabel(panel || dialog, /^Tap\s+to\s+collect$/i) ||
+        (panel && panel !== dialog ? findRewardLeafLabel(dialog, /^Tap\s+to\s+collect$/i) : null)
+      : null;
+    if ((dailyReward && !dailyAlreadyClaimed) || rewardDiscovered || marketplaceSold || giftReceived || beeSwarm || collectLabel) {
       const claimButton = powerButton(panel || dialog, "Claim");
       const continueButton = !marketplaceSold && !claimButton ? powerButton(panel || dialog, "Continue") : null;
       const closeRewardBtn = !marketplaceSold && !claimButton && !continueButton && (giftReceived || beeSwarm)
         ? powerButton(panel || dialog, "Close") : null;
       const button = claimButton || continueButton || closeRewardBtn;
-      const action = claimButton ? "Claim" : closeRewardBtn ? "Close" : "Continue";
-      const stage = marketplaceSold ? "Marketplace" : rewardDiscovered ? "Reward Discovered" : giftReceived ? "Gift" : beeSwarm ? "Bee Swarm" : "Daily Reward";
+      const openLabel = !button && !collectLabel
+        ? findRewardLeafLabel(panel || dialog, /^Tap\s+to\s+open$/i) ||
+          (panel && panel !== dialog ? findRewardLeafLabel(dialog, /^Tap\s+to\s+open$/i) : null)
+        : null;
+      // Let tryOpenRewardBox handle the "Tap to open" chest step even when titled "Daily Reward".
+      if (openLabel) return false;
+      const action = claimButton ? "Claim" : closeRewardBtn ? "Close" : continueButton ? "Continue" : "Tap to collect";
+      const stage = marketplaceSold ? "Marketplace" : rewardDiscovered ? "Reward Discovered" : giftReceived ? "Gift" : beeSwarm ? "Bee Swarm" : dailyReward ? "Daily Reward" : "Reward";
       const actionKey = `${stage}:${action}`;
       const previous = dailyRewardActions.get(dialog);
       const attempt = previous?.actionKey === actionKey ? previous : null;
-      // Wait for the reward response rather than closing the panel prematurely.
-      if (!button) {
-        status.textContent = `${stage}: đang chờ nút Claim / Continue.`;
+      // Wait for the reward animation/response rather than closing the panel prematurely.
+      if (!button && !collectLabel) {
+        status.textContent = dailyReward && hasRewardCanvas
+          ? "Daily Reward: đang chờ hộp thưởng mở xong (Tap to collect)."
+          : `${stage}: đang chờ nút Claim / Continue / Tap to collect.`;
         return true;
       }
       if (attempt && Date.now() - attempt.at < 5000) return true;
@@ -4026,9 +4078,12 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         status.textContent = `${stage}: chưa có phản hồi sau 3 lần; hãy nhận thưởng thủ công.`;
         return true;
       }
-      const point = hitPoint(button);
+      const point = button ? hitPoint(button) : findRewardTapPoint(collectLabel, panel, dialog);
       if (!point) return true;
-      if (simClick(point, dialog, () => running || autoStartPending)) {
+      const clicked = button
+        ? simClick(point, dialog, () => running || autoStartPending)
+        : simPointerClick(point, dialog, () => running || autoStartPending);
+      if (clicked) {
         dailyRewardActions.set(dialog, { actionKey, at: Date.now(), count: (attempt?.count || 0) + 1 });
         log(`${stage}: đã bấm ${action}; chờ game phản hồi.`);
       }
@@ -10399,6 +10454,260 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     return sendNext(work);
   }
 
+  const DAILY_REWARD_LEVEL_3_XP = 22;
+  const DAILY_REWARD_ROLLOVER_MIN_MS = 15000;
+  const DAILY_REWARD_ROLLOVER_MAX_MS = 60000;
+  const DAILY_REWARD_RETRY_MS = 15000;
+  const DAILY_REWARD_FAIL_BACKOFF_MS = 300000;
+  const DAILY_REWARD_MAX_FAILS = 3;
+
+  let dailyRewardTask = null;
+  let dailyRewardScheduler = { lastUtcDay: "", readyAt: 0, nextCheck: 0, failCount: 0 };
+
+  function utcDayKey(ms = Date.now()) {
+    return new Date(ms).toISOString().slice(0, 10);
+  }
+
+  function isDailyRewardReady(game, now = Date.now()) {
+    if (!game || typeof game !== "object") return false;
+    const ascensionLevel = Number(game.island?.ascensionLevel ?? 0) || 0;
+    const bumpkinExperience = Number(game.bumpkin?.experience ?? 0) || 0;
+    const isUnlocked = ascensionLevel >= 1 || bumpkinExperience >= DAILY_REWARD_LEVEL_3_XP;
+    if (!isUnlocked) return false;
+    if (!game.dailyRewards) return true;
+    const collectedAt = Number(game.dailyRewards.chest?.collectedAt ?? 0) || 0;
+    if (collectedAt <= 0) return true;
+    return utcDayKey(collectedAt) !== utcDayKey(now);
+  }
+
+  function evaluateDailyRewardSchedule(scheduler, ready, now = Date.now(), rng = Math.random) {
+    const today = utcDayKey(now);
+    const prev = scheduler && typeof scheduler === "object" ? scheduler : {};
+    const state = {
+      lastUtcDay: typeof prev.lastUtcDay === "string" ? prev.lastUtcDay : "",
+      readyAt: Number.isFinite(prev.readyAt) ? prev.readyAt : 0,
+      nextCheck: Number.isFinite(prev.nextCheck) ? prev.nextCheck : 0,
+      failCount: Number.isFinite(prev.failCount) ? Math.max(0, Math.floor(prev.failCount)) : 0,
+    };
+    const pickJitter = () => {
+      const r = Math.min(0.999999, Math.max(0, Number(rng())));
+      return DAILY_REWARD_ROLLOVER_MIN_MS + Math.floor(r * (DAILY_REWARD_ROLLOVER_MAX_MS - DAILY_REWARD_ROLLOVER_MIN_MS + 1));
+    };
+    if (!state.lastUtcDay) {
+      state.lastUtcDay = today;
+      const d = new Date(now);
+      const utcMidnight = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+      const msIntoDay = now - utcMidnight;
+      state.readyAt = msIntoDay < DAILY_REWARD_ROLLOVER_MIN_MS ? utcMidnight + pickJitter() : 0;
+    } else if (state.lastUtcDay !== today) {
+      state.lastUtcDay = today;
+      state.failCount = 0;
+      state.nextCheck = 0;
+      state.readyAt = now + pickJitter();
+    }
+    const shouldRun = Boolean(ready && now >= state.readyAt && now >= state.nextCheck);
+    return { shouldRun, state };
+  }
+
+  function recordDailyRewardFailure(scheduler, now = Date.now()) {
+    const prev = scheduler && typeof scheduler === "object" ? scheduler : {};
+    const nextFailCount = (Number.isFinite(prev.failCount) ? Math.max(0, Math.floor(prev.failCount)) : 0) + 1;
+    const backedOff = nextFailCount >= DAILY_REWARD_MAX_FAILS;
+    const waitMs = backedOff ? DAILY_REWARD_FAIL_BACKOFF_MS : DAILY_REWARD_RETRY_MS;
+    const state = {
+      lastUtcDay: typeof prev.lastUtcDay === "string" ? prev.lastUtcDay : utcDayKey(now),
+      readyAt: Number.isFinite(prev.readyAt) ? prev.readyAt : 0,
+      nextCheck: now + waitMs,
+      failCount: backedOff ? 0 : nextFailCount,
+    };
+    return { backedOff, waitMs, failCount: nextFailCount, state };
+  }
+
+  function isDailyRewardAlreadyClaimedText(text) {
+    return /come\s*back\s*tomorrow|return\s*tomorrow/i.test(text || "");
+  }
+
+  function findMailboxOpener() {
+    const imgs = [...document.querySelectorAll("img")].filter(el =>
+      visible(el) && /(?:letter[-_ ]?box|mail[-_ ]?box)/i.test(
+        [el.currentSrc, el.getAttribute("src"), el.alt, el.title, el.getAttribute("aria-label")].filter(Boolean).join(" ")
+      )
+    );
+    for (const img of imgs) {
+      const opener = clickableElement(img) || img;
+      if (visible(opener) && hitPoint(opener)) return opener;
+    }
+    return null;
+  }
+
+  function findDailyGiftTab(dialog) {
+    if (!dialog) return null;
+    const byText = powerButton(dialog, "Daily Gift");
+    if (byText) return byText;
+    const giftImg = [...dialog.querySelectorAll("img")].find(el =>
+      visible(el) && /(?:^|\/)gift\.(?:png|webp)/i.test(el.currentSrc || el.getAttribute("src") || "")
+    );
+    if (giftImg) {
+      const opener = clickableElement(giftImg);
+      if (opener && dialog.contains(opener) && visible(opener) && hitPoint(opener)) return opener;
+    }
+    return null;
+  }
+
+  function tickDailyReward(startGame = null, sharedNodes = null) {
+    const now = Date.now();
+    if (!dailyRewardTask) {
+      if (!startGame || !uiEl("auto-daily-reward")?.checked) return false;
+      if (activeKind || pending || preparedTarget || itemSelection || saving || power ||
+        henTask || compostTask || honeyTask || seedBuyTask || axeRestockTask || saltTask ||
+        cookingTask || flowerPlantTask || socialTask || giantFruitTask || saltNodeTask ||
+        (typeof craftingTask !== "undefined" && craftingTask) ||
+        (typeof deliveryTask !== "undefined" && deliveryTask)) return false;
+      const snap = errorDialogSnapshot();
+      if (snap.blocked || snap.dialogs.length) return false;
+      const ready = isDailyRewardReady(startGame, now);
+      const sched = evaluateDailyRewardSchedule(dailyRewardScheduler, ready, now);
+      dailyRewardScheduler = sched.state;
+      if (!sched.shouldRun) return false;
+      dailyRewardTask = {
+        stage: "open",
+        at: now,
+        beforeCollectedAt: startGame.dailyRewards?.chest?.collectedAt ?? null,
+        utcDay: utcDayKey(now),
+        closeSent: false,
+      };
+    }
+
+    const task = dailyRewardTask;
+    const snapshot = errorDialogSnapshot();
+    if (snapshot.blocked) {
+      if (typeof taskGuardCaptcha === "function") taskGuardCaptcha(task, true, now);
+      else { task.at = now; task.captchaInterrupted = true; }
+      return true;
+    }
+
+    const nodes = sharedNodes || fibers(reactRoot());
+    const context = gameContext(nodes);
+    const state = context?.gameService?.getSnapshot?.() ?? context?.gameService?.state;
+    const game = state?.context?.state;
+    if (state?.matches?.("visiting")) {
+      dailyRewardTask = null;
+      return false;
+    }
+    if (!game || (!state?.matches?.("playing") && !state?.matches?.("autosaving"))) return true;
+
+    const dialog = snapshot.dialogs[snapshot.dialogs.length - 1] || null;
+    const timeout = typeof taskEvaluateTimeout === "function"
+      ? taskEvaluateTimeout(task, now, { timeoutMs: 20000, autoRecover: true })
+      : { action: now - task.at > 20000 ? "recover" : "none" };
+    if (timeout.action !== "none") {
+      if (dialog) {
+        const closeBtn = (typeof workbenchCloseButton === "function" && workbenchCloseButton(dialog)) ||
+          powerCloseButton(dialog) || powerButton(dialog, "Close");
+        const closePt = closeBtn && hitPoint(closeBtn);
+        if (closePt) simClick(closePt, dialog, () => running);
+      }
+      const fail = recordDailyRewardFailure(dailyRewardScheduler, now);
+      dailyRewardScheduler = fail.state;
+      dailyRewardTask = null;
+      log(fail.backedOff
+        ? `Daily Reward: quá thời gian ở bước ${task.stage} (3 lần liên tiếp); tạm giãn cách 5 phút.`
+        : `Daily Reward: quá thời gian ở bước ${task.stage}; sẽ thử lại sau 15 giây.`, "warn");
+      return false;
+    }
+
+    if (task.stage === "open") {
+      if (dialog) {
+        dailyRewardTask = null;
+        dailyRewardScheduler.nextCheck = now + 5000;
+        return false;
+      }
+      let opened = openPhaserModal(nodes, "letterBox");
+      if (!opened) {
+        const mailbox = findMailboxOpener();
+        const pt = mailbox && hitPoint(mailbox);
+        if (pt) opened = simClick(pt, null, () => running);
+      }
+      if (!opened) {
+        const fail = recordDailyRewardFailure(dailyRewardScheduler, now);
+        dailyRewardScheduler = fail.state;
+        dailyRewardTask = null;
+        log(fail.backedOff
+          ? "Daily Reward: không mở được LetterBox sau 3 lần thử; tạm giãn cách 5 phút."
+          : "Daily Reward: chưa mở được LetterBox; sẽ thử lại sau.", "warn");
+        return false;
+      }
+      if (typeof taskAdvance === "function") taskAdvance(task, "tab", now);
+      else { task.stage = "tab"; task.at = now; }
+      log("Daily Reward: đã mở LetterBox; đang chuyển sang tab Daily Gift.");
+      return true;
+    }
+
+    if (task.stage === "tab") {
+      if (!dialog) return true;
+      if (powerButton(dialog, "Claim") || isDailyRewardAlreadyClaimedText(dialog.textContent)) {
+        if (typeof taskAdvance === "function") taskAdvance(task, "claim", now);
+        else { task.stage = "claim"; task.at = now; }
+        return true;
+      }
+      const tabBtn = findDailyGiftTab(dialog);
+      const pt = tabBtn && hitPoint(tabBtn);
+      if (pt && simClick(pt, dialog, () => running)) {
+        if (typeof taskAdvance === "function") taskAdvance(task, "claim", now);
+        else { task.stage = "claim"; task.at = now; }
+        log("Daily Reward: đã chọn tab Daily Gift.");
+      }
+      return true;
+    }
+
+    if (task.stage === "claim") {
+      if (!dialog) return true;
+      if (!isDailyRewardReady(game, now) || isDailyRewardAlreadyClaimedText(dialog.textContent)) {
+        if (typeof taskAdvance === "function") taskAdvance(task, "close", now);
+        else { task.stage = "close"; task.at = now; }
+        log("Daily Reward: hôm nay đã nhận thưởng rồi; đang đóng LetterBox.");
+        return true;
+      }
+      const claimBtn = powerButton(dialog, "Claim");
+      const pt = claimBtn && hitPoint(claimBtn);
+      if (pt && simClick(pt, dialog, () => running)) {
+        if (typeof taskAdvance === "function") taskAdvance(task, "verify", now);
+        else { task.stage = "verify"; task.at = now; }
+        log("Daily Reward: đã bấm Claim; chờ mở hộp thưởng.");
+      }
+      return true;
+    }
+
+    if (task.stage === "verify") {
+      const currentCollectedAt = game.dailyRewards?.chest?.collectedAt ?? null;
+      if (currentCollectedAt !== task.beforeCollectedAt || !isDailyRewardReady(game, now)) {
+        dailyRewardScheduler.failCount = 0;
+        dailyRewardScheduler.nextCheck = now + 10000;
+        dailyRewardTask = null;
+        log("Daily Reward: đã xác nhận nhận thưởng ngày mới; chuyển sang thu hộp thưởng.", "success");
+        return false;
+      }
+      return true;
+    }
+
+    if (task.stage === "close") {
+      if (!dialog) {
+        dailyRewardScheduler.failCount = 0;
+        dailyRewardScheduler.nextCheck = now + 10000;
+        dailyRewardTask = null;
+        return true;
+      }
+      if (!task.closeSent) {
+        const closeBtn = (typeof workbenchCloseButton === "function" && workbenchCloseButton(dialog)) ||
+          powerCloseButton(dialog) || powerButton(dialog, "Close");
+        const pt = closeBtn && hitPoint(closeBtn);
+        if (pt && simClick(pt, dialog, () => running)) task.closeSent = true;
+      }
+      return true;
+    }
+
+    return false;
+  }
   function tick() {
     if (!running) return;
     _tickId++;
@@ -10436,7 +10745,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         const capSnap = errorDialogSnapshot();
         const pauseTaskTimers = () => {
           const now = Date.now();
-          for (const t of [cookingTask, flowerPlantTask, petTask, saltTask, saltNodeTask, socialTask, craftingTask, deliveryTask, giantFruitTask, axeRestockTask, seedBuyTask, henTask, henTask?.mix, henTask?.pending, henTask?.selecting, compostTask, honeyTask]) {
+          for (const t of [cookingTask, flowerPlantTask, petTask, saltTask, saltNodeTask, socialTask, craftingTask, deliveryTask, giantFruitTask, axeRestockTask, seedBuyTask, henTask, henTask?.mix, henTask?.pending, henTask?.selecting, compostTask, honeyTask, typeof dailyRewardTask !== "undefined" ? dailyRewardTask : null]) {
             if (t) {
               if (typeof taskGuardCaptcha === "function") taskGuardCaptcha(t, true, now);
               else { t.at = now; t.captchaInterrupted = true; }
@@ -10453,7 +10762,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         const breakEnabled = typeof uiEl === "function" && Boolean(uiEl("anti-ban-break")?.checked);
         const busyModal = Boolean(cookingTask || flowerPlantTask || petTask || saltTask ||
           (typeof craftingTask !== "undefined" && craftingTask) || (typeof deliveryTask !== "undefined" && deliveryTask) ||
-          giantFruitTask || axeRestockTask || seedBuyTask || henTask || compostTask || honeyTask ||
+          giantFruitTask || (typeof dailyRewardTask !== "undefined" && dailyRewardTask) || axeRestockTask || seedBuyTask || henTask || compostTask || honeyTask ||
           saltNodeTask || socialTask || saving || pending || power || woodRow);
         if (sessionBreak.breakUntil > 0 || !busyModal) {
           const runMins = Number(uiEl("anti-ban-run-mins")?.value || 45);
@@ -10480,6 +10789,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       if (typeof craftingTask !== "undefined" && craftingTask && tickCraftingBox(null, getTickNodes())) { nextDelay = 500; return; }
       if (typeof deliveryTask !== "undefined" && deliveryTask && tickDelivery(null, getTickNodes())) { nextDelay = 500; return; }
       if (giantFruitTask && tickGiantFruit(null, getTickNodes())) { nextDelay = 500; return; }
+      if (typeof dailyRewardTask !== "undefined" && dailyRewardTask && tickDailyReward(null, getTickNodes())) { nextDelay = 500; return; }
       if (axeRestockTask && tickAxeRestock(null, getTickNodes())) { nextDelay = 500; return; }
       if (seedBuyTask && tickSeedBuy(null, null, getTickNodes())) { nextDelay = 500; return; }
       if (henTask && tickHen(null, getTickNodes())) { nextDelay = henTask?.stage === "work" ? 100 : 500; return; }
@@ -10518,6 +10828,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       if (tickAxeRestock(game, tickNodes)) { nextDelay = 500; return; }
       if (saltNodeTask && tickSaltNode(game, tickNodes, saveState)) { nextDelay = 500; return; }
       if (tickGiantFruit(game, tickNodes)) { nextDelay = 500; return; }
+      if (typeof tickDailyReward === "function" && tickDailyReward(game, tickNodes)) { nextDelay = 500; return; }
       if (honeyTask && tickHoney(game, saveState, tickNodes)) { nextDelay = 500; return; }
       if (candidates.size || pending || preparedTarget || power || itemSelection) idleScans = 0;
       if (preparedTarget) {
