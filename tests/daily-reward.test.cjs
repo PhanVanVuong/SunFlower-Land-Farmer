@@ -5,7 +5,7 @@ const path = require("node:path");
 
 const source = fs.readFileSync(path.join(__dirname, "..", "sunflower_land_auto_farmer.js"), "utf8");
 const start = source.indexOf("  const DAILY_REWARD_LEVEL_3_XP =");
-const end = source.indexOf("  function tick() {", start);
+const end = source.indexOf("  const GIFT_ROLLOVER_MIN_MS =", start);
 assert.ok(start > 0 && end > start, "daily-reward module slice must exist in bundled script");
 const moduleBody = source.slice(start, end);
 

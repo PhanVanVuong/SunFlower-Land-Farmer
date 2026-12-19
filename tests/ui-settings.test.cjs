@@ -149,3 +149,16 @@ test("Auto Daily Reward setting #auto-daily-reward defaults to checked and persi
   const oldBackup = parseSettingsBackup(JSON.stringify({ controls: { "auto-close-dialog": true } }));
   assert.equal("auto-daily-reward" in oldBackup.controls, false);
 });
+
+test("Player Gifts settings (#auto-gift-claim, #auto-gift-send, #gift-target-farm) exist in social tab and persist in backups", () => {
+  assert.ok(source.includes('<input id="auto-gift-claim" type="checkbox" checked>'));
+  assert.ok(source.includes('<input id="auto-gift-send" type="checkbox">'));
+  assert.ok(source.includes('id="gift-target-farm"'));
+  assert.ok(source.includes('"auto-gift-claim": ["🎀"'));
+  assert.ok(source.includes('"auto-gift-send": ["💌"'));
+  const backup = parseSettingsBackup(JSON.stringify({
+    controls: { "auto-gift-claim": true, "auto-gift-send": true, "gift-target-farm": "12345" },
+  }));
+  assert.equal(backup.controls["auto-gift-send"], true);
+  assert.equal(backup.controls["gift-target-farm"], "12345");
+});

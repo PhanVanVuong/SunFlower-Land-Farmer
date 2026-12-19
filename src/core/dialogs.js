@@ -245,14 +245,14 @@
     const rewardDiscovered = /reward\s*discovered/i.test(dialog.textContent);
     const marketplaceSold = /item\s*sold/i.test(dialog.textContent) &&
       /your\s*item\(s\)\s*sold\s*while\s*you\s*were\s*away/i.test(dialog.textContent);
-    const giftReceived = /sent\s*you\s*a\s*gift|gift\s*received/i.test(dialog.textContent);
+    const giftReceived = /sent\s*you\s*a\s*gift|gift\s*received|a\s*gift\s*for\s*you|gift\s*opened!/i.test(dialog.textContent);
     const beeSwarm = /bee\s*swarm/i.test(dialog.textContent);
     const collectLabel = !marketplaceSold
       ? findRewardLeafLabel(panel || dialog, /^Tap\s+to\s+collect$/i) ||
         (panel && panel !== dialog ? findRewardLeafLabel(dialog, /^Tap\s+to\s+collect$/i) : null)
       : null;
     if ((dailyReward && !dailyAlreadyClaimed) || rewardDiscovered || marketplaceSold || giftReceived || beeSwarm || collectLabel) {
-      const claimButton = powerButton(panel || dialog, "Claim");
+      const claimButton = powerButton(panel || dialog, "Claim") || (giftReceived ? powerButton(panel || dialog, "Open gift") : null);
       const continueButton = !marketplaceSold && !claimButton ? powerButton(panel || dialog, "Continue") : null;
       const closeRewardBtn = !marketplaceSold && !claimButton && !continueButton && (giftReceived || beeSwarm)
         ? powerButton(panel || dialog, "Close") : null;

@@ -944,6 +944,8 @@
     "auto-continue-disaster": ["☀", "Tiếp tục sự kiện", "Xử lý thông báo thời tiết và chuyển mùa"],
     "auto-close-dialog": ["×", "Tự đóng hộp thoại", "Bấm bên ngoài hoặc nút đóng"],
     "auto-daily-reward": ["🎁", "Auto Daily Reward", "Tự mở LetterBox nhận thưởng ngày mới sau 00:00 UTC (trễ 15–60s)"],
+    "auto-gift-claim": ["🎀", "Tự nhận quà chờ", "Tự mở nút hộp quà trên nút Chat, bấm Open gift và đóng ngay"],
+    "auto-gift-send": ["💌", "Tự gửi quà VIP mỗi ngày", "Gửi 1 quà miễn phí/ngày UTC tới đúng Farm ID mutual đã nhập"],
     "auto-solve-captcha": ["🧩", "Tự giải CAPTCHA", "Rotate, Drag Crop & Jigsaw khi đang chạy"],
     "anti-ban-jitter": ["🎲", "Humanize Jitter ±20%", "Dao động ngẫu nhiên độ trễ thao tác để tránh nhịp cố định"],
     "anti-ban-break": ["☕", "Nghỉ giải lao định kỳ", "Tạm nghỉ theo chu kỳ Chạy / Nghỉ và đếm ngược trên trạng thái"],
@@ -1094,6 +1096,7 @@
     ["crafting-settings", ["auto-crafting"]],
     ["delivery-settings", ["auto-delivery"]],
     ["social-settings", ["social-help", "social-cheer"]],
+    ["gift-settings", ["auto-gift-claim", "auto-gift-send"]],
     ["power-settings", ["power"]],
   ]) {
     const card = ui.getElementById(cardId);
@@ -1253,7 +1256,7 @@
       cooking: Boolean(enabled.firepit || enabled.kitchen || enabled.bakery || enabled.deli || enabled.smoothie || enabled.fishmarket || enabled.salt),
       craft: Boolean(enabled.crafting),
       delivery: Boolean(enabled.delivery),
-      social: Boolean(uiEl("social-help")?.checked || uiEl("social-cheer")?.checked),
+      social: Boolean(uiEl("social-help")?.checked || uiEl("social-cheer")?.checked || uiEl("auto-gift-send")?.checked),
       settings: Boolean(uiEl("power")?.checked),
     };
     for (const btn of panelNav.querySelectorAll("button[data-tab]")) {

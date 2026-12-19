@@ -199,6 +199,9 @@
     giantFruitTask = null;
     if (typeof dailyRewardTask !== "undefined") dailyRewardTask = null;
     if (typeof dailyRewardScheduler !== "undefined") dailyRewardScheduler.nextCheck = 0;
+    if (typeof giftTask !== "undefined") giftTask = null;
+    if (typeof giftClaimNextCheck !== "undefined") giftClaimNextCheck = 0;
+    if (typeof giftSendScheduler !== "undefined") giftSendScheduler.nextCheck = 0;
     honeyTask = null;
     compostTask = null;
     stopKeepAlive();
