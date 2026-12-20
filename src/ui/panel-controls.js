@@ -230,6 +230,9 @@
       if (typeof value === "boolean") input.checked = value;
     } else if (input.id === "social-farms") {
       if (typeof value === "string") input.value = value.trim().split(/[\s,;]+/).filter(Boolean).join("\n");
+    } else if (input.id === "gift-target-farm") {
+      const cleaned = typeof value === "string" || typeof value === "number" ? String(value).trim() : "";
+      input.value = /^\d+$/.test(cleaned) && Number(cleaned) > 0 && Number.isSafeInteger(Number(cleaned)) ? cleaned : "";
     } else if (input.id === "delivery-blacklist") {
       if (typeof value === "string") input.value = value;
     } else if (input.id === "delivery-max-coins") {

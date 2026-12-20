@@ -156,9 +156,10 @@ test("Player Gifts settings (#auto-gift-claim, #auto-gift-send, #gift-target-far
   assert.ok(source.includes('id="gift-target-farm"'));
   assert.ok(source.includes('"auto-gift-claim": ["🎀"'));
   assert.ok(source.includes('"auto-gift-send": ["💌"'));
+  assert.ok(source.includes('else if (input.id === "gift-target-farm")'), "gift-target-farm must have its own restore branch so Farm IDs > 60000 are not clamped to 60000");
   const backup = parseSettingsBackup(JSON.stringify({
-    controls: { "auto-gift-claim": true, "auto-gift-send": true, "gift-target-farm": "12345" },
+    controls: { "auto-gift-claim": true, "auto-gift-send": true, "gift-target-farm": "123456789" },
   }));
   assert.equal(backup.controls["auto-gift-send"], true);
-  assert.equal(backup.controls["gift-target-farm"], "12345");
+  assert.equal(backup.controls["gift-target-farm"], "123456789");
 });
