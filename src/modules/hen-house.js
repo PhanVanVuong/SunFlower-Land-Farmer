@@ -146,22 +146,62 @@
   function henFeedShortfall(needed, owned) {
     return Math.max(0, Math.ceil(Number(needed) - Number(owned || 0)));
   }
+  function henDialogFibers(dialog, nodes) {
+    const out = Array.isArray(nodes) ? [...nodes] : [];
+    if (!dialog || typeof dialog !== "object") return out;
+    const seen = new Set(out);
+    const kids = dialog.children && typeof dialog.children[Symbol.iterator] === "function" ? [...dialog.children] : [];
+    for (const el of [dialog, ...kids]) {
+      if (!el || typeof el !== "object") continue;
+      const fk = Object.keys(el).find(k => k.startsWith("__reactFiber$") || k.startsWith("__reactContainer$"));
+      if (!fk || !el[fk]) continue;
+      const stack = [el[fk]];
+      let walked = 0;
+      while (stack.length && walked++ < 4000) {
+        const f = stack.pop();
+        if (!f || seen.has(f)) continue;
+        seen.add(f);
+        out.push(f);
+        if (f.sibling) stack.push(f.sibling);
+        if (f.child) stack.push(f.child);
+      }
+    }
+    return out;
+  }
+  function henCloseMixerDialog(dialog, nodes) {
+    let closed = false;
+    if (dialog) {
+      const closeBtn = (typeof workbenchCloseButton === "function" && workbenchCloseButton(dialog)) ||
+        (typeof powerCloseButton === "function" && powerCloseButton(dialog));
+      if (closeBtn && compostClick(closeBtn)) closed = true;
+    }
+    if (typeof gameBridge === "function") {
+      const modal = gameBridge(nodes)?.animalHouseModal;
+      if (typeof modal?.set === "function") {
+        modal.set(null);
+        closed = true;
+      }
+    }
+    return closed;
+  }
   function tickHenMix(task, game, nodes, snapshot) {
     const mix = task.mix;
-    if (Date.now() - mix.at > 20000) {
+    const dialog = snapshot.dialogs.find(el => el === mix.dialog) || snapshot.dialogs[0];
+    if (mix.stage !== "close" && Date.now() - mix.at > 20000) {
       if (typeof uiEl === "function" && uiEl("auto-recover")?.checked) {
-        log(`Hen House: quá thời gian làm ${mix.item}; bỏ qua tạm 60s.`, "warn");
-        const d = snapshot.dialogs.find(el => el === mix.dialog) || snapshot.dialogs[0];
-        const closeBtn = d && powerCloseButton(d);
-        if (closeBtn) compostClick(closeBtn);
-        task.mix = null;
-        henBlockedMeals.set(mix.item, Date.now() + 60000);
+        log(`Hen House: quá thời gian làm ${mix.item}; đóng máy trộn và bỏ qua gà này.`, "warn");
+        if (mix.id != null) task.skipped?.add?.(mix.id);
+        mix.dialog = dialog || mix.dialog || null;
+        mix.stage = "close";
+        mix.at = Date.now();
+        mix.closeSent = false;
+        mix.timedOut = true;
+        if (henCloseMixerDialog(dialog, nodes)) mix.closeSent = true;
         return;
       }
       stop(`Hen House: chưa xác nhận làm ${mix.item}; kiểm tra máy trộn thức ăn.`);
       return;
     }
-    const dialog = snapshot.dialogs.find(el => el === mix.dialog) || snapshot.dialogs[0];
     if (mix.stage === "open") {
       if (dialog) return;
       const icons = [...document.querySelectorAll("img")].filter(el =>
@@ -169,7 +209,7 @@
       const opener = icons.map(clickableElement).find(el => el && hitPoint(el));
       if (opener && compostClick(opener)) { mix.stage = "select"; mix.at = Date.now(); }
       else {
-        const bridge = gameBridge(nodes);
+        const bridge = typeof gameBridge === "function" ? gameBridge(nodes) : null;
         if (bridge?.animalHouseModal?.set) {
           bridge.animalHouseModal.set("feeder");
           mix.stage = "select"; mix.at = Date.now();
@@ -179,23 +219,37 @@
     }
     if (mix.stage === "close") {
       if (!dialog) { task.mix = null; task.at = Date.now(); return; }
-      if (dialog !== mix.dialog || mix.closeSent) return;
-      const close = workbenchCloseButton(dialog);
-      if (close && compostClick(close)) { mix.closeSent = true; gameBridge(nodes)?.animalHouseModal?.set?.(null); }
+      if (mix.timedOut && Date.now() - mix.at > 5000) {
+        henCloseMixerDialog(dialog, nodes);
+        task.mix = null;
+        task.at = Date.now();
+        return;
+      }
+      if (mix.dialog && dialog !== mix.dialog) return;
+      if (!mix.closeSent && henCloseMixerDialog(dialog, nodes)) mix.closeSent = true;
       return;
     }
     if (!dialog) return;
     if (mix.stage === "select") {
-      const box = nodes.find(node => {
+      const allNodes = henDialogFibers(dialog, nodes);
+      const box = allNodes.find(node => {
         if (!(node.stateNode instanceof HTMLElement) || !dialog.contains(node.stateNode) ||
           typeof node.memoizedProps?.onClick !== "function") return false;
         for (let p = node; p; p = p.return)
           if ((p.key === mix.item || p.key?.endsWith(`$${mix.item}`)) && typeof p.memoizedProps?.isSelected === "boolean") return true;
         return false;
       })?.stateNode;
-      if (!box) return;
-      if (!hitPoint(box)) box.scrollIntoView({ block: "nearest", inline: "nearest" });
-      if (compostClick(box)) { mix.dialog = dialog; mix.stage = "mix"; mix.at = Date.now(); }
+      if (box) {
+        if (!hitPoint(box)) box.scrollIntoView({ block: "nearest", inline: "nearest" });
+        if (compostClick(box)) { mix.dialog = dialog; mix.stage = "mix"; mix.at = Date.now(); }
+        return;
+      }
+      const hasItemHeading = (dialog.textContent || "").toLowerCase().includes(mix.item.toLowerCase());
+      if (hasItemHeading && powerButton(dialog, "Mix 1")) {
+        mix.dialog = dialog;
+        mix.stage = "mix";
+        mix.at = Date.now();
+      }
       return;
     }
     if (dialog !== mix.dialog) return;
@@ -218,7 +272,8 @@
       !uiEl(`${henFoodControls[mix.item]}`).checked) {
       mix.stage = "close"; mix.at = Date.now(); return;
     }
-    const recipe = nodes.find(node => node.memoizedProps?.details?.item === mix.item &&
+    const allNodes = henDialogFibers(dialog, nodes);
+    const recipe = allNodes.find(node => node.memoizedProps?.details?.item === mix.item &&
       node.memoizedProps?.requirements?.resources)?.memoizedProps.requirements;
     if (!recipe) return;
     if (Object.entries(recipe.resources).some(([item, count]) => Number(game.inventory[item] || 0) < Number(count) * missing) ||
@@ -326,9 +381,19 @@
       if (task.pending) task.pending.at = now;
       if (task.selecting) task.selecting.at = now;
       if (task.mix) task.mix.at = now;
-      status.textContent = "Hen House: đang chờ hộp thoại đóng; xử lý thủ công nếu cần.";
+      if (!task.dialogStuckAt) task.dialogStuckAt = now;
+      if (!task.mix && typeof uiEl === "function" && uiEl("auto-recover")?.checked && now - task.dialogStuckAt > 10000) {
+        const nodes = sharedNodes || fibers(reactRoot());
+        const d = snapshot.dialogs[snapshot.dialogs.length - 1];
+        henCloseMixerDialog(d, nodes);
+        task.dialogStuckAt = now;
+        log("Hen House: hộp thoại tồn đọng quá 10 giây; đã tự gửi lệnh đóng để tiếp tục.", "warn");
+      } else {
+        status.textContent = "Hen House: đang chờ hộp thoại đóng; xử lý thủ công nếu cần.";
+      }
       return true;
     }
+    task.dialogStuckAt = 0;
     const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
     const state = context?.gameService?.getSnapshot?.() ?? context?.gameService?.state;
     const game = state?.context?.state;
