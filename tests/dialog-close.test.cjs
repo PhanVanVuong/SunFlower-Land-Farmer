@@ -241,3 +241,113 @@ test('v3.1.6 InventoryBox Tap to open works without chest img (canvas-based BoxO
   assert.equal(tryOpen({ blocked: false, dialogs: [dialog] }), true);
   assert.deepEqual(events, ['click']);
 });
+
+test('InventoryBox animating (Bronze Love Box + OpeningCanvas, no Tap to collect yet) waits without closing', () => {
+  const events = [];
+  const hit = { isConnected: true, closest: () => null, dispatchEvent: e => events.push(e.type) };
+  const canvas = {};
+  const panel = {
+    contains: () => false,
+    querySelectorAll: () => [],
+    getBoundingClientRect: () => ({ left: 100, right: 400, top: 100, bottom: 400, width: 300, height: 300 }),
+  };
+  const dialog = {
+    textContent: 'Bronze Love Box',
+    querySelector: sel => (sel === 'canvas' || sel.includes('pointer-events-none')) ? canvas : panel,
+    querySelectorAll: () => [],
+    contains: el => el === panel,
+  };
+  const status = {};
+  const deps = {
+    running: true, autoStartPending: false, power: null,
+    ui: { querySelector: () => ({ checked: true }) },
+    uiEl: id => ({ checked: true }),
+    status, continuedDisasters: new WeakMap(),
+    errorDialogSnapshot: () => ({ blocked: false, dialogs: [dialog] }),
+    simClick: (pt, dlg, guard) => { if (guard && !guard()) return false; events.push('click'); return true; },
+    simPointerClick: (pt, dlg, guard) => { if (guard && !guard()) return false; events.push('pointerclick'); return true; },
+    document: { querySelectorAll: () => [dialog], elementFromPoint: () => hit },
+    visible: () => true, powerButton: () => null, powerCloseButton: () => null,
+    clickableElement: el => el, hitPoint: () => ({ hit, x: 10, y: 10 }),
+    innerWidth: 1366, innerHeight: 768, window: {}, log: () => {},
+    PointerEvent: class { constructor(type) { this.type = type; } },
+    MouseEvent: class { constructor(type) { this.type = type; } },
+  };
+  const close = new Function(...Object.keys(deps), `${body}; return tryCloseDialog;`)(...Object.values(deps));
+  assert.equal(close(false), true);
+  assert.equal(events.length, 0);
+  assert.match(status.textContent, /đang chờ hộp thưởng mở xong/);
+});
+
+test('ClaimReward with custom title on top of stacked dialogs clicks Claim instead of Close', () => {
+  const events = [];
+  const hit = { isConnected: true, closest: () => null, dispatchEvent: e => events.push(e.type) };
+  const claimBtn = { textContent: 'Claim' };
+  const bgDialog = { textContent: 'Background Modal', querySelector: () => null, querySelectorAll: () => [], contains: () => false };
+  const topDialog = {
+    textContent: 'Special Airdrop Bonus 50 Coins Claim Close',
+    querySelector: sel => sel.includes('treasure_chest') ? {} : null,
+    querySelectorAll: () => [],
+    contains: () => true,
+  };
+  const deps = {
+    running: true, autoStartPending: false, power: null,
+    ui: { querySelector: () => ({ checked: true }) },
+    uiEl: () => ({ checked: true }),
+    status: {}, continuedDisasters: new WeakMap(),
+    errorDialogSnapshot: () => ({ blocked: false, dialogs: [bgDialog, topDialog] }),
+    simClick: (pt, dlg, guard) => { if (guard && !guard()) return false; events.push(pt.hit.textContent || 'click'); return true; },
+    simPointerClick: () => true,
+    document: { querySelectorAll: () => [bgDialog, topDialog], elementFromPoint: () => hit },
+    visible: () => true,
+    powerButton: (root, text) => (root === topDialog && text === 'Claim') ? claimBtn : null,
+    powerCloseButton: () => null,
+    clickableElement: el => el,
+    hitPoint: el => ({ hit: el, x: 10, y: 10 }),
+    innerWidth: 1366, innerHeight: 768, window: {}, log: () => {},
+    PointerEvent: class { constructor(type) { this.type = type; } },
+    MouseEvent: class { constructor(type) { this.type = type; } },
+  };
+  const close = new Function(...Object.keys(deps), `${body}; return tryCloseDialog;`)(...Object.values(deps));
+  assert.equal(close(true), true);
+  assert.deepEqual(events, ['Claim']);
+});
+
+test('Unchecking #auto-reward-box blocks generic reward popups but keeps Daily Reward & Gift active', () => {
+  const events = [];
+  const claimBtn = { textContent: 'Claim' };
+  const makeDialog = text => ({
+    textContent: text,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    contains: () => true,
+  });
+  let currentDialog = makeDialog('Reward Discovered 10 Wood Claim');
+  const deps = {
+    running: true, autoStartPending: false, power: null,
+    ui: { querySelector: () => ({ checked: true }) },
+    uiEl: id => ({ checked: id !== 'auto-reward-box' }),
+    status: {}, continuedDisasters: new WeakMap(),
+    errorDialogSnapshot: () => ({ blocked: false, dialogs: [currentDialog] }),
+    simClick: (pt, dlg, guard) => { if (guard && !guard()) return false; events.push('click'); return true; },
+    simPointerClick: () => { events.push('pointer'); return true; },
+    document: { querySelectorAll: () => [currentDialog], elementFromPoint: () => claimBtn },
+    visible: () => true,
+    powerButton: (_, text) => text === 'Claim' ? claimBtn : null,
+    powerCloseButton: () => null,
+    clickableElement: el => el,
+    hitPoint: el => ({ hit: el, x: 10, y: 10 }),
+    innerWidth: 1366, innerHeight: 768, window: {}, log: () => {},
+    PointerEvent: class { constructor(type) { this.type = type; } },
+    MouseEvent: class { constructor(type) { this.type = type; } },
+  };
+  const close = new Function(...Object.keys(deps), `${body}; return tryCloseDialog;`)(...Object.values(deps));
+  // Generic Reward Discovered is skipped when #auto-reward-box is unchecked
+  assert.equal(close(false), false);
+  assert.equal(events.length, 0);
+
+  // Daily Reward still works when #auto-reward-box is unchecked
+  currentDialog = makeDialog('Daily Reward Claim');
+  assert.equal(close(true), true);
+  assert.deepEqual(events, ['click']);
+});

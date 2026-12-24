@@ -106,7 +106,9 @@
         henTask || compostTask || honeyTask || seedBuyTask || axeRestockTask || saltTask ||
         cookingTask || flowerPlantTask || socialTask || giantFruitTask || saltNodeTask ||
         (typeof craftingTask !== "undefined" && craftingTask) ||
-        (typeof deliveryTask !== "undefined" && deliveryTask)) return false;
+        (typeof deliveryTask !== "undefined" && deliveryTask) ||
+        (typeof giftTask !== "undefined" && giftTask) ||
+        (typeof rewardBoxTask !== "undefined" && rewardBoxTask)) return false;
       const snap = errorDialogSnapshot();
       if (snap.blocked || snap.dialogs.length) return false;
       const ready = isDailyRewardReady(startGame, now);

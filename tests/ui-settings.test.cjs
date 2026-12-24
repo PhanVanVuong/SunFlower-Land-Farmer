@@ -163,3 +163,12 @@ test("Player Gifts settings (#auto-gift-claim, #auto-gift-send, #gift-target-far
   assert.equal(backup.controls["auto-gift-send"], true);
   assert.equal(backup.controls["gift-target-farm"], "123456789");
 });
+
+test("Auto Reward Box setting #auto-reward-box defaults to checked, has description, and persists in backups", () => {
+  assert.ok(source.includes('<input id="auto-reward-box" type="checkbox" checked>'));
+  assert.ok(source.includes('"auto-reward-box": ["📦"'));
+  const backup = parseSettingsBackup(JSON.stringify({ controls: { "auto-reward-box": false } }));
+  assert.equal(backup.controls["auto-reward-box"], false);
+  const oldBackup = parseSettingsBackup(JSON.stringify({ controls: { "auto-close-dialog": true } }));
+  assert.equal("auto-reward-box" in oldBackup.controls, false);
+});

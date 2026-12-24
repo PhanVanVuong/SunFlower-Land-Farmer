@@ -218,7 +218,8 @@
         cookingTask || flowerPlantTask || socialTask || giantFruitTask || saltNodeTask ||
         (typeof craftingTask !== "undefined" && craftingTask) ||
         (typeof deliveryTask !== "undefined" && deliveryTask) ||
-        (typeof dailyRewardTask !== "undefined" && dailyRewardTask)) return false;
+        (typeof dailyRewardTask !== "undefined" && dailyRewardTask) ||
+        (typeof rewardBoxTask !== "undefined" && rewardBoxTask)) return false;
       const snap = errorDialogSnapshot();
       if (snap.blocked || snap.dialogs.length) return false;
 

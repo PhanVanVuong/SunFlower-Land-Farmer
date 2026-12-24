@@ -35,6 +35,7 @@ const MANIFEST = [
   "src/modules/crafting-box.js",
   "src/modules/daily-reward.js",
   "src/modules/player-gifts.js",
+  "src/modules/reward-box.js",
   "src/core/loop.js",
 ];
 

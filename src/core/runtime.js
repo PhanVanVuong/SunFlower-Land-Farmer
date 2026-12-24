@@ -202,6 +202,10 @@
     if (typeof giftTask !== "undefined") giftTask = null;
     if (typeof giftClaimNextCheck !== "undefined") giftClaimNextCheck = 0;
     if (typeof giftSendScheduler !== "undefined") giftSendScheduler.nextCheck = 0;
+    if (typeof rewardBoxTask !== "undefined") rewardBoxTask = null;
+    if (typeof rewardBoxNextCheck !== "undefined") rewardBoxNextCheck = 0;
+    if (typeof rewardBoxFailCount !== "undefined") rewardBoxFailCount = 0;
+    if (typeof rewardBoxSkippedIds !== "undefined") rewardBoxSkippedIds.clear();
     honeyTask = null;
     compostTask = null;
     stopKeepAlive();

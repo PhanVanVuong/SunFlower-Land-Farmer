@@ -947,6 +947,7 @@
     "auto-continue-disaster": ["☀", "Tiếp tục sự kiện", "Xử lý thông báo thời tiết và chuyển mùa"],
     "auto-close-dialog": ["×", "Tự đóng hộp thoại", "Bấm bên ngoài hoặc nút đóng"],
     "auto-daily-reward": ["🎁", "Auto Daily Reward", "Tự mở LetterBox nhận thưởng ngày mới sau 00:00 UTC (trễ 15–60s)"],
+    "auto-reward-box": ["📦", "Tự nhận hộp quà / Airdrop", "Tự mở rương Airdrop rơi trên đảo và bấm trọn luồng popup hộp thưởng"],
     "auto-gift-claim": ["🎀", "Tự nhận quà chờ", "Tự mở nút hộp quà trên nút Chat, bấm Open gift và đóng ngay"],
     "auto-gift-send": ["💌", "Tự gửi quà VIP mỗi ngày", "Gửi 1 quà miễn phí/ngày UTC tới đúng Farm ID mutual đã nhập"],
     "auto-solve-captcha": ["🧩", "Tự giải CAPTCHA", "Rotate, Drag Crop & Jigsaw khi đang chạy"],
