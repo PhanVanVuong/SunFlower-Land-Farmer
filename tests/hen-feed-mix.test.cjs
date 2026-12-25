@@ -181,3 +181,266 @@ test('tickHen auto-closes a lingering non-CAPTCHA dialog after 10s when auto-rec
   assert.deepEqual(modalCalls, [null]);
   assert.ok(logs.some(m => /hộp thoại tồn đọng quá 10 giây/.test(m)));
 });
+
+function createBulkEnv(opts = {}) {
+  let tab = opts.initialTab || 'food';
+  let bulkDoneText = opts.bulkDoneText || '';
+  let bulkDisabled = Boolean(opts.bulkDisabled);
+  const rowsState = (opts.rows || []).map(r => ({ ...r }));
+  const clicks = [];
+  const logs = [];
+  const uiState = {
+    'auto-hen': true,
+    'hen-feed': true,
+    'hen-food-kernel': true,
+    'hen-food-hay': true,
+    'hen-food-barley': true,
+    'hen-food-mixed': true,
+    'hen-cure': false,
+    'auto-recover': true,
+    ...(opts.ui || {}),
+  };
+  let clock = opts.clock ?? 100000;
+  const RealDate = Date;
+  const MockDate = class extends RealDate { static now() { return clock; } };
+  const makeCheckboxEl = r => ({
+    label: `checkbox:${r.item}`,
+    getAttribute: attr => {
+      if (attr === 'aria-label') return r.item;
+      if (attr === 'aria-checked') return String(Boolean(r.checked));
+      if (attr === 'aria-disabled') return r.disabled ? 'true' : null;
+      return null;
+    },
+    _row: r,
+  });
+  const dialog = {
+    get textContent() {
+      if (tab === 'bulk') return bulkDoneText || 'Select foods to mix Bulk Mix';
+      return opts.foodText || 'Food Kernel Blend Mix 1 Mix 10';
+    },
+    contains: () => false,
+    querySelectorAll: sel => {
+      if (tab !== 'bulk') return [];
+      if (sel.includes('role="checkbox"')) return bulkDoneText ? [] : rowsState.map(makeCheckboxEl);
+      if (sel.includes('button')) {
+        if (bulkDoneText) return [];
+        return [{
+          textContent: 'Bulk Mix',
+          disabled: bulkDisabled,
+          getAttribute: attr => (attr === 'aria-disabled' && bulkDisabled ? 'true' : null),
+          closest: () => null,
+        }];
+      }
+      return [];
+    },
+  };
+  const game = { coins: 100, inventory: { ...(opts.inventory || {}) } };
+  const task = {
+    skipped: new Set(),
+    mix: { id: 'c1', item: opts.item || 'Kernel Blend', needed: opts.needed ?? 4, stage: opts.stage || 'open', at: clock, dialog: opts.stage === 'open' ? null : dialog },
+  };
+  const modalCalls = [];
+  const deps = {
+    Date: MockDate,
+    HTMLElement: class {},
+    document: { querySelectorAll: () => [] },
+    clickableElement: el => el,
+    hitPoint: () => null,
+    fingerprint: JSON.stringify,
+    henBlockedMeals: new Map(),
+    henFoodControls: { 'Kernel Blend': 'hen-food-kernel', Hay: 'hen-food-hay', NutriBarley: 'hen-food-barley', 'Mixed Grain': 'hen-food-mixed' },
+    uiEl: id => ({ checked: Boolean(uiState[id]) }),
+    henInterval: () => 0,
+    log: msg => logs.push(msg),
+    stop: () => assert.fail('Unexpected stop'),
+    workbenchCloseButton: () => ({ label: 'X' }),
+    powerCloseButton: () => null,
+    gameBridge: () => ({ animalHouseModal: { set: v => modalCalls.push(v) } }),
+    powerButton: (_, label) => {
+      if (label === 'Bulk Mixer') return opts.hideBulkTab ? null : { label: 'Bulk Mixer' };
+      if (label === 'Food') return { label: 'Food' };
+      if (label === 'Bulk Mix') return (tab === 'bulk' && !bulkDoneText && !bulkDisabled) ? { label: 'Bulk Mix' } : null;
+      if (label === 'Mix 1') return tab === 'food' ? { label: 'Mix 1' } : null;
+      return null;
+    },
+    compostClick: el => {
+      clicks.push(el.label);
+      if (el.label === 'Bulk Mixer') tab = 'bulk';
+      else if (el.label === 'Food') tab = 'food';
+      else if (el._row && !el._row.disabled) {
+        el._row.checked = !el._row.checked;
+        if (typeof opts.onCheckboxToggle === 'function') {
+          bulkDisabled = Boolean(opts.onCheckboxToggle(rowsState));
+        }
+      }
+      return true;
+    },
+  };
+  const run = new Function(...Object.keys(deps), `${body}; return tickHenMix;`)(...Object.values(deps));
+  return {
+    dialog, game, task, clicks, logs, modalCalls, rowsState,
+    setTab: v => { tab = v; },
+    setDoneText: v => { bulkDoneText = v; },
+    setBulkDisabled: v => { bulkDisabled = v; },
+    advance: ms => { clock += ms; },
+    tick: (dialogs = [dialog], nodes = opts.nodes || []) => run(task, game, nodes, { dialogs }),
+  };
+}
+
+test('US1: Bulk Mixer opens via bridge, switches tab, mixes multiple foods once, verifies inventory and closes on covered state', () => {
+  const env = createBulkEnv({
+    inventory: { 'Kernel Blend': 0, Hay: 1 },
+    rows: [
+      { item: 'Kernel Blend', checked: true, disabled: false },
+      { item: 'Hay', checked: true, disabled: false },
+    ],
+  });
+  // open -> bulk-tab via bridge.animalHouseModal.set('feeder')
+  env.tick([]);
+  assert.equal(env.task.mix.stage, 'bulk-tab');
+  assert.deepEqual(env.modalCalls, ['feeder']);
+  // bulk-tab clicks Bulk Mixer tab
+  env.tick();
+  assert.deepEqual(env.clicks, ['Bulk Mixer']);
+  // bulk-tab detects active Bulk Mixer -> bulk-prepare
+  env.tick();
+  assert.equal(env.task.mix.stage, 'bulk-prepare');
+  // bulk-prepare clicks Bulk Mix -> bulk-verify
+  env.tick();
+  assert.equal(env.task.mix.stage, 'bulk-verify');
+  assert.deepEqual(env.clicks, ['Bulk Mixer', 'Bulk Mix']);
+  // Inventory updates -> confirmed, returns to bulk-prepare
+  env.game.inventory['Kernel Blend'] = 4;
+  env.game.inventory.Hay = 3;
+  env.tick();
+  assert.equal(env.task.mix.stage, 'bulk-prepare');
+  assert.ok(env.logs.some(m => /Bulk Mixer.*Kernel Blend \+4.*Hay \+2/.test(m)));
+  // Game shows All requests covered -> closes modal
+  env.setDoneText('All requests covered');
+  env.tick();
+  assert.equal(env.task.mix.stage, 'close');
+});
+
+test('US1: Bulk Mixer unchecks foods disabled on panel and Barn Delight when #hen-cure is off before clicking Bulk Mix', () => {
+  const env = createBulkEnv({
+    stage: 'bulk-prepare',
+    initialTab: 'bulk',
+    ui: { 'hen-food-hay': false, 'hen-cure': false },
+    inventory: { 'Kernel Blend': 0, Hay: 0, 'Barn Delight': 0 },
+    rows: [
+      { item: 'Kernel Blend', checked: true, disabled: false },
+      { item: 'Hay', checked: true, disabled: false },
+      { item: 'Barn Delight', checked: true, disabled: false },
+    ],
+  });
+  env.tick(); // unchecks Hay
+  env.tick(); // unchecks Barn Delight
+  env.tick(); // clicks Bulk Mix
+  assert.deepEqual(env.clicks, ['checkbox:Hay', 'checkbox:Barn Delight', 'Bulk Mix']);
+  assert.equal(env.task.mix.stage, 'bulk-verify');
+  assert.deepEqual(Object.keys(env.task.mix.bulkBefore), ['Kernel Blend']);
+});
+
+test('US1: Capped Bulk Mix clicks a second batch in the same modal before closing', () => {
+  const env = createBulkEnv({
+    stage: 'bulk-prepare',
+    initialTab: 'bulk',
+    inventory: { 'Kernel Blend': 0 },
+    rows: [{ item: 'Kernel Blend', checked: true, disabled: false }],
+  });
+  env.tick(); // batch 1
+  assert.equal(env.task.mix.stage, 'bulk-verify');
+  env.game.inventory['Kernel Blend'] = 100;
+  env.tick(); // verify batch 1 -> bulk-prepare
+  assert.equal(env.task.mix.stage, 'bulk-prepare');
+  assert.equal(env.task.mix.bulkBatches, 1);
+  env.tick(); // batch 2
+  assert.equal(env.task.mix.stage, 'bulk-verify');
+  env.game.inventory['Kernel Blend'] = 120;
+  env.tick(); // verify batch 2 -> bulk-prepare
+  assert.equal(env.task.mix.bulkBatches, 2);
+  env.setDoneText('All requests covered');
+  env.tick(); // closes
+  assert.equal(env.task.mix.stage, 'close');
+  assert.deepEqual(env.clicks, ['Bulk Mix', 'Bulk Mix']);
+});
+
+test('US2: Shared-ingredient conflict drops secondary checked feed while preserving primary mix.item', () => {
+  const env = createBulkEnv({
+    stage: 'bulk-prepare',
+    initialTab: 'bulk',
+    item: 'Kernel Blend',
+    bulkDisabled: true,
+    inventory: { 'Kernel Blend': 0, Hay: 0 },
+    rows: [
+      { item: 'Kernel Blend', checked: true, disabled: false },
+      { item: 'Hay', checked: true, disabled: false },
+    ],
+    onCheckboxToggle: rows => rows.filter(r => r.checked).length > 1,
+  });
+  env.tick(); // unchecks secondary Hay
+  assert.deepEqual(env.clicks, ['checkbox:Hay']);
+  env.tick(); // Bulk Mix now enabled -> clicks Bulk Mix
+  assert.deepEqual(env.clicks, ['checkbox:Hay', 'Bulk Mix']);
+  assert.equal(env.task.mix.stage, 'bulk-verify');
+  assert.deepEqual(Object.keys(env.task.mix.bulkBefore), ['Kernel Blend']);
+});
+
+test('US2: Partial-ingredient shortfall (primary row disabled in Bulk Mixer) falls back to Food tab Mix 1', () => {
+  const recipeNode = { memoizedProps: { details: { item: 'Kernel Blend' }, requirements: { resources: { Corn: 1 } } } };
+  const env = createBulkEnv({
+    stage: 'bulk-prepare',
+    initialTab: 'bulk',
+    item: 'Kernel Blend',
+    needed: 1,
+    bulkDisabled: true,
+    inventory: { 'Kernel Blend': 0, Corn: 2 },
+    rows: [{ item: 'Kernel Blend', checked: false, disabled: true }],
+    nodes: [recipeNode],
+  });
+  env.tick(); // transitions to food-tab
+  assert.equal(env.task.mix.stage, 'food-tab');
+  env.tick(); // clicks Food tab
+  assert.deepEqual(env.clicks, ['Food']);
+  env.tick(); // Food tab active -> select
+  assert.equal(env.task.mix.stage, 'select');
+  env.tick(); // DOM fallback sees Kernel Blend + Mix 1 -> mix
+  assert.equal(env.task.mix.stage, 'mix');
+  env.tick(); // clicks Mix 1 -> verify
+  assert.equal(env.task.mix.stage, 'verify');
+  assert.deepEqual(env.clicks, ['Food', 'Mix 1']);
+});
+
+test('US3: Missing Bulk Mixer tab falls back immediately to Food tab select stage', () => {
+  const env = createBulkEnv({
+    stage: 'bulk-tab',
+    initialTab: 'food',
+    hideBulkTab: true,
+    inventory: { 'Kernel Blend': 0, Corn: 10 },
+  });
+  env.tick();
+  assert.equal(env.task.mix.stage, 'select');
+});
+
+test('US3: CAPTCHA interruption during bulk-verify resumes bulk-prepare after 4s and 20s timeout closes cleanly', () => {
+  const env = createBulkEnv({
+    stage: 'bulk-verify',
+    initialTab: 'bulk',
+    inventory: { 'Kernel Blend': 0 },
+    rows: [{ item: 'Kernel Blend', checked: true, disabled: false }],
+  });
+  env.task.mix.bulkBefore = { 'Kernel Blend': 0 };
+  env.task.mix.captchaInterrupted = true;
+  env.advance(4500);
+  env.tick();
+  assert.equal(env.task.mix.stage, 'bulk-prepare');
+  assert.equal(env.task.mix.captchaInterrupted, undefined);
+  // Now simulate 20s timeout in bulk-prepare
+  env.advance(21000);
+  env.tick();
+  assert.equal(env.task.mix.stage, 'close');
+  assert.equal(env.task.mix.timedOut, true);
+  assert.ok(env.task.skipped.has('c1'));
+  assert.ok(env.clicks.includes('X'));
+  assert.ok(env.modalCalls.includes(null));
+});

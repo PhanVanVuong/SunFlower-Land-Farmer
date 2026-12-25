@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.48
+// @version      1.5.49
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -677,7 +677,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     </style>
     <section>
       <div id="drag-handle" title="Giữ và kéo để di chuyển bảng">
-        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.48"}</span></span></div><span id="run-state">Đang tắt</span>
+        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.49"}</span></span></div><span id="run-state">Đang tắt</span>
         <div class="header-actions"><button id="mini-toggle-btn" type="button" title="Bật Auto Farmer" aria-label="Bật Auto Farmer">▶</button><button id="width-btn" type="button" title="Đổi cỡ bảng: Gọn (320px) ↔ Rộng (400px)" aria-label="Mở rộng chiều ngang bảng">↔</button><button id="minimize-btn" type="button" title="Thu nhỏ / Mở rộng" aria-label="Thu nhỏ bảng" aria-expanded="true">−</button></div>
       </div>
       <div id="panel-controls">
@@ -7463,6 +7463,48 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     }
     return closed;
   }
+  const HEN_BULK_MAX_BATCHES = 10;
+  function henBulkItemAllowed(item) {
+    if (!item || typeof uiEl !== "function") return false;
+    if (henFoodControls[item]) return Boolean(uiEl(henFoodControls[item])?.checked);
+    if (item === "Barn Delight") return Boolean(uiEl("hen-cure")?.checked);
+    return false;
+  }
+  function henBulkMixerRows(dialog) {
+    if (!dialog || typeof dialog.querySelectorAll !== "function") return [];
+    return [...dialog.querySelectorAll('[role="checkbox"][aria-label]')].map(el => {
+      const item = (el.getAttribute?.("aria-label") || "").trim();
+      return {
+        item,
+        el,
+        checked: el.getAttribute?.("aria-checked") === "true",
+        disabled: el.getAttribute?.("aria-disabled") === "true",
+        allowed: henBulkItemAllowed(item),
+      };
+    }).filter(row => row.item);
+  }
+  function henIsBulkMixerDone(dialog) {
+    const text = dialog?.textContent || "";
+    return /all\s+requests\s+covered|free\s+feeding\s+active|no\s+requests\s+right\s+now/i.test(text);
+  }
+  function henBulkMixDisabled(dialog) {
+    if (!dialog || typeof dialog.querySelectorAll !== "function") return false;
+    if (typeof powerButton === "function" && powerButton(dialog, "Bulk Mix")) return false;
+    const norm = v => (v || "").normalize("NFKC").replace(/[\s\u200B-\u200D\uFEFF]+/g, "").toLowerCase();
+    return [...dialog.querySelectorAll('button,[role="button"]')].some(el =>
+      norm(el.textContent) === "bulkmix" &&
+      (el.disabled || el.getAttribute?.("aria-disabled") === "true" ||
+        (typeof el.closest === "function" && Boolean(el.closest('[disabled],[aria-disabled="true"],[inert]'))))
+    );
+  }
+  function henIsBulkMixerActive(dialog) {
+    if (!dialog) return false;
+    if (henBulkMixerRows(dialog).length > 0) return true;
+    if (henIsBulkMixerDone(dialog)) return true;
+    if (typeof powerButton === "function" && powerButton(dialog, "Bulk Mix")) return true;
+    if (henBulkMixDisabled(dialog)) return true;
+    return /select\s+foods\s+to\s+mix/i.test(dialog.textContent || "");
+  }
   function tickHenMix(task, game, nodes, snapshot) {
     const mix = task.mix;
     const dialog = snapshot.dialogs.find(el => el === mix.dialog) || snapshot.dialogs[0];
@@ -7486,12 +7528,13 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       const icons = [...document.querySelectorAll("img")].filter(el =>
         /(?:feeder[_-]?machine|grinder)/i.test(el.getAttribute("src") || ""));
       const opener = icons.map(clickableElement).find(el => el && hitPoint(el));
-      if (opener && compostClick(opener)) { mix.stage = "select"; mix.at = Date.now(); }
-      else {
+      if (opener && compostClick(opener)) {
+        mix.stage = "bulk-tab"; mix.at = Date.now(); mix.bulkTabClicked = false; mix.bulkBatches = 0;
+      } else {
         const bridge = typeof gameBridge === "function" ? gameBridge(nodes) : null;
         if (bridge?.animalHouseModal?.set) {
           bridge.animalHouseModal.set("feeder");
-          mix.stage = "select"; mix.at = Date.now();
+          mix.stage = "bulk-tab"; mix.at = Date.now(); mix.bulkTabClicked = false; mix.bulkBatches = 0;
         }
       }
       return;
@@ -7509,6 +7552,111 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       return;
     }
     if (!dialog) return;
+    if (mix.stage === "bulk-tab") {
+      mix.dialog = dialog;
+      if (henIsBulkMixerActive(dialog)) {
+        mix.stage = "bulk-prepare"; mix.at = Date.now();
+        return;
+      }
+      if (!mix.bulkTabClicked) {
+        const tab = typeof powerButton === "function" ? powerButton(dialog, "Bulk Mixer") : null;
+        if (tab && compostClick(tab)) {
+          mix.bulkTabClicked = true; mix.at = Date.now();
+          return;
+        }
+        mix.stage = "select"; mix.at = Date.now();
+        return;
+      }
+      if (Date.now() - mix.at > 2000) {
+        mix.stage = "select"; mix.at = Date.now();
+      }
+      return;
+    }
+    if (mix.stage === "food-tab") {
+      mix.dialog = dialog;
+      if (!henIsBulkMixerActive(dialog)) {
+        mix.stage = "select"; mix.at = Date.now();
+        return;
+      }
+      if (!mix.foodTabClicked) {
+        const tab = typeof powerButton === "function" ? powerButton(dialog, "Food") : null;
+        if (tab && compostClick(tab)) {
+          mix.foodTabClicked = true; mix.at = Date.now();
+          return;
+        }
+        mix.stage = "select"; mix.at = Date.now();
+        return;
+      }
+      if (Date.now() - mix.at > 2000) {
+        mix.stage = "select"; mix.at = Date.now();
+      }
+      return;
+    }
+    if (mix.stage === "bulk-verify") {
+      if (dialog !== mix.dialog) return;
+      const gained = [];
+      for (const [name, before] of Object.entries(mix.bulkBefore || {})) {
+        const after = Number(game.inventory?.[name] || 0);
+        if (after > before) gained.push(`${name} +${Number((after - before).toFixed(2))}`);
+      }
+      if (gained.length) {
+        delete mix.captchaInterrupted;
+        mix.bulkBefore = null;
+        mix.bulkBatches = (mix.bulkBatches || 0) + 1;
+        mix.stage = mix.bulkBatches >= HEN_BULK_MAX_BATCHES ? "close" : "bulk-prepare";
+        mix.at = Date.now();
+        log(`Hen House (Bulk Mixer): đã trộn ${gained.join(", ")}.`, "success");
+      } else if (mix.captchaInterrupted && Date.now() - mix.at > 4000) {
+        delete mix.captchaInterrupted;
+        mix.bulkBefore = null;
+        mix.stage = "bulk-prepare";
+        mix.at = Date.now();
+        log("Hen House (Bulk Mixer): tiếp tục kiểm tra sau khi giải CAPTCHA.");
+      }
+      return;
+    }
+    if (mix.stage === "bulk-prepare") {
+      if (dialog !== mix.dialog) return;
+      if (Date.now() - mix.at < henInterval()) return;
+      if (!uiEl("auto-hen")?.checked || !uiEl("hen-feed")?.checked || !henBulkItemAllowed(mix.item)) {
+        mix.stage = "close"; mix.at = Date.now(); return;
+      }
+      if (henIsBulkMixerDone(dialog)) {
+        mix.stage = "close"; mix.at = Date.now(); return;
+      }
+      const rows = henBulkMixerRows(dialog);
+      const disallowed = rows.find(r => !r.allowed && r.checked && !r.disabled);
+      if (disallowed) {
+        if (compostClick(disallowed.el)) mix.at = Date.now();
+        return;
+      }
+      const checkedAllowed = rows.filter(r => r.allowed && r.checked && !r.disabled);
+      const bulkBtn = typeof powerButton === "function" ? powerButton(dialog, "Bulk Mix") : null;
+      if (checkedAllowed.length > 0 && bulkBtn) {
+        mix.bulkBefore = Object.fromEntries(checkedAllowed.map(r => [r.item, Number(game.inventory?.[r.item] || 0)]));
+        if (compostClick(bulkBtn)) {
+          mix.stage = "bulk-verify"; mix.at = Date.now();
+        }
+        return;
+      }
+      if (checkedAllowed.length >= 2 && henBulkMixDisabled(dialog)) {
+        const drop = [...checkedAllowed].reverse().find(r => r.item !== mix.item);
+        if (drop && compostClick(drop.el)) {
+          mix.at = Date.now();
+          return;
+        }
+      }
+      const ownedMain = Number(game.inventory?.[mix.item] || 0);
+      const mainStillShort = henFeedShortfall(mix.needed, ownedMain) > 0;
+      const targetRow = rows.find(r => r.item === mix.item);
+      if (mainStillShort && (!targetRow || targetRow.disabled || !checkedAllowed.length)) {
+        log(`Hen House (Bulk Mixer): chưa đủ nguyên liệu trộn cả đàn cho ${mix.item}; chuyển sang thẻ Food để trộn lẻ.`);
+        mix.stage = "food-tab"; mix.foodTabClicked = false; mix.at = Date.now();
+        return;
+      }
+      mix.stage = "close"; mix.at = Date.now();
+      return;
+    }
     if (mix.stage === "select") {
       const allNodes = henDialogFibers(dialog, nodes);
       const box = allNodes.find(node => {

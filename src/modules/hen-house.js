@@ -184,6 +184,48 @@
     }
     return closed;
   }
+  const HEN_BULK_MAX_BATCHES = 10;
+  function henBulkItemAllowed(item) {
+    if (!item || typeof uiEl !== "function") return false;
+    if (henFoodControls[item]) return Boolean(uiEl(henFoodControls[item])?.checked);
+    if (item === "Barn Delight") return Boolean(uiEl("hen-cure")?.checked);
+    return false;
+  }
+  function henBulkMixerRows(dialog) {
+    if (!dialog || typeof dialog.querySelectorAll !== "function") return [];
+    return [...dialog.querySelectorAll('[role="checkbox"][aria-label]')].map(el => {
+      const item = (el.getAttribute?.("aria-label") || "").trim();
+      return {
+        item,
+        el,
+        checked: el.getAttribute?.("aria-checked") === "true",
+        disabled: el.getAttribute?.("aria-disabled") === "true",
+        allowed: henBulkItemAllowed(item),
+      };
+    }).filter(row => row.item);
+  }
+  function henIsBulkMixerDone(dialog) {
+    const text = dialog?.textContent || "";
+    return /all\s+requests\s+covered|free\s+feeding\s+active|no\s+requests\s+right\s+now/i.test(text);
+  }
+  function henBulkMixDisabled(dialog) {
+    if (!dialog || typeof dialog.querySelectorAll !== "function") return false;
+    if (typeof powerButton === "function" && powerButton(dialog, "Bulk Mix")) return false;
+    const norm = v => (v || "").normalize("NFKC").replace(/[\s\u200B-\u200D\uFEFF]+/g, "").toLowerCase();
+    return [...dialog.querySelectorAll('button,[role="button"]')].some(el =>
+      norm(el.textContent) === "bulkmix" &&
+      (el.disabled || el.getAttribute?.("aria-disabled") === "true" ||
+        (typeof el.closest === "function" && Boolean(el.closest('[disabled],[aria-disabled="true"],[inert]'))))
+    );
+  }
+  function henIsBulkMixerActive(dialog) {
+    if (!dialog) return false;
+    if (henBulkMixerRows(dialog).length > 0) return true;
+    if (henIsBulkMixerDone(dialog)) return true;
+    if (typeof powerButton === "function" && powerButton(dialog, "Bulk Mix")) return true;
+    if (henBulkMixDisabled(dialog)) return true;
+    return /select\s+foods\s+to\s+mix/i.test(dialog.textContent || "");
+  }
   function tickHenMix(task, game, nodes, snapshot) {
     const mix = task.mix;
     const dialog = snapshot.dialogs.find(el => el === mix.dialog) || snapshot.dialogs[0];
@@ -207,12 +249,13 @@
       const icons = [...document.querySelectorAll("img")].filter(el =>
         /(?:feeder[_-]?machine|grinder)/i.test(el.getAttribute("src") || ""));
       const opener = icons.map(clickableElement).find(el => el && hitPoint(el));
-      if (opener && compostClick(opener)) { mix.stage = "select"; mix.at = Date.now(); }
-      else {
+      if (opener && compostClick(opener)) {
+        mix.stage = "bulk-tab"; mix.at = Date.now(); mix.bulkTabClicked = false; mix.bulkBatches = 0;
+      } else {
         const bridge = typeof gameBridge === "function" ? gameBridge(nodes) : null;
         if (bridge?.animalHouseModal?.set) {
           bridge.animalHouseModal.set("feeder");
-          mix.stage = "select"; mix.at = Date.now();
+          mix.stage = "bulk-tab"; mix.at = Date.now(); mix.bulkTabClicked = false; mix.bulkBatches = 0;
         }
       }
       return;
@@ -230,6 +273,111 @@
       return;
     }
     if (!dialog) return;
+    if (mix.stage === "bulk-tab") {
+      mix.dialog = dialog;
+      if (henIsBulkMixerActive(dialog)) {
+        mix.stage = "bulk-prepare"; mix.at = Date.now();
+        return;
+      }
+      if (!mix.bulkTabClicked) {
+        const tab = typeof powerButton === "function" ? powerButton(dialog, "Bulk Mixer") : null;
+        if (tab && compostClick(tab)) {
+          mix.bulkTabClicked = true; mix.at = Date.now();
+          return;
+        }
+        mix.stage = "select"; mix.at = Date.now();
+        return;
+      }
+      if (Date.now() - mix.at > 2000) {
+        mix.stage = "select"; mix.at = Date.now();
+      }
+      return;
+    }
+    if (mix.stage === "food-tab") {
+      mix.dialog = dialog;
+      if (!henIsBulkMixerActive(dialog)) {
+        mix.stage = "select"; mix.at = Date.now();
+        return;
+      }
+      if (!mix.foodTabClicked) {
+        const tab = typeof powerButton === "function" ? powerButton(dialog, "Food") : null;
+        if (tab && compostClick(tab)) {
+          mix.foodTabClicked = true; mix.at = Date.now();
+          return;
+        }
+        mix.stage = "select"; mix.at = Date.now();
+        return;
+      }
+      if (Date.now() - mix.at > 2000) {
+        mix.stage = "select"; mix.at = Date.now();
+      }
+      return;
+    }
+    if (mix.stage === "bulk-verify") {
+      if (dialog !== mix.dialog) return;
+      const gained = [];
+      for (const [name, before] of Object.entries(mix.bulkBefore || {})) {
+        const after = Number(game.inventory?.[name] || 0);
+        if (after > before) gained.push(`${name} +${Number((after - before).toFixed(2))}`);
+      }
+      if (gained.length) {
+        delete mix.captchaInterrupted;
+        mix.bulkBefore = null;
+        mix.bulkBatches = (mix.bulkBatches || 0) + 1;
+        mix.stage = mix.bulkBatches >= HEN_BULK_MAX_BATCHES ? "close" : "bulk-prepare";
+        mix.at = Date.now();
+        log(`Hen House (Bulk Mixer): đã trộn ${gained.join(", ")}.`, "success");
+      } else if (mix.captchaInterrupted && Date.now() - mix.at > 4000) {
+        delete mix.captchaInterrupted;
+        mix.bulkBefore = null;
+        mix.stage = "bulk-prepare";
+        mix.at = Date.now();
+        log("Hen House (Bulk Mixer): tiếp tục kiểm tra sau khi giải CAPTCHA.");
+      }
+      return;
+    }
+    if (mix.stage === "bulk-prepare") {
+      if (dialog !== mix.dialog) return;
+      if (Date.now() - mix.at < henInterval()) return;
+      if (!uiEl("auto-hen")?.checked || !uiEl("hen-feed")?.checked || !henBulkItemAllowed(mix.item)) {
+        mix.stage = "close"; mix.at = Date.now(); return;
+      }
+      if (henIsBulkMixerDone(dialog)) {
+        mix.stage = "close"; mix.at = Date.now(); return;
+      }
+      const rows = henBulkMixerRows(dialog);
+      const disallowed = rows.find(r => !r.allowed && r.checked && !r.disabled);
+      if (disallowed) {
+        if (compostClick(disallowed.el)) mix.at = Date.now();
+        return;
+      }
+      const checkedAllowed = rows.filter(r => r.allowed && r.checked && !r.disabled);
+      const bulkBtn = typeof powerButton === "function" ? powerButton(dialog, "Bulk Mix") : null;
+      if (checkedAllowed.length > 0 && bulkBtn) {
+        mix.bulkBefore = Object.fromEntries(checkedAllowed.map(r => [r.item, Number(game.inventory?.[r.item] || 0)]));
+        if (compostClick(bulkBtn)) {
+          mix.stage = "bulk-verify"; mix.at = Date.now();
+        }
+        return;
+      }
+      if (checkedAllowed.length >= 2 && henBulkMixDisabled(dialog)) {
+        const drop = [...checkedAllowed].reverse().find(r => r.item !== mix.item);
+        if (drop && compostClick(drop.el)) {
+          mix.at = Date.now();
+          return;
+        }
+      }
+      const ownedMain = Number(game.inventory?.[mix.item] || 0);
+      const mainStillShort = henFeedShortfall(mix.needed, ownedMain) > 0;
+      const targetRow = rows.find(r => r.item === mix.item);
+      if (mainStillShort && (!targetRow || targetRow.disabled || !checkedAllowed.length)) {
+        log(`Hen House (Bulk Mixer): chưa đủ nguyên liệu trộn cả đàn cho ${mix.item}; chuyển sang thẻ Food để trộn lẻ.`);
+        mix.stage = "food-tab"; mix.foodTabClicked = false; mix.at = Date.now();
+        return;
+      }
+      mix.stage = "close"; mix.at = Date.now();
+      return;
+    }
     if (mix.stage === "select") {
       const allNodes = henDialogFibers(dialog, nodes);
       const box = allNodes.find(node => {
