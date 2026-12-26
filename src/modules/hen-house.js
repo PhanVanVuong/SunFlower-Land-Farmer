@@ -287,6 +287,47 @@
     if (animal?.feedBuff?.name === "Honey Treat") qty *= 0.75;
     return qty;
   }
+  function henXpUntilReady(xp) {
+    const levels = typeof CHICKEN_LEVEL_XP !== "undefined"
+      ? CHICKEN_LEVEL_XP
+      : [0, 60, 120, 240, 360, 480, 660, 840, 1020, 1200, 1440, 1680, 1920, 2160, 2400, 2720];
+    const cur = Math.max(0, Number(xp || 0));
+    const maxXp = levels[levels.length - 1];
+    if (cur < maxXp) {
+      let lvl = 0;
+      for (let i = 0; i < levels.length; i++) {
+        if (cur >= levels[i]) lvl = i;
+        else break;
+      }
+      return levels[lvl + 1] - cur;
+    }
+    const cycleXp = maxXp - levels[levels.length - 2];
+    return cycleXp - ((cur - maxXp) % cycleXp);
+  }
+  function henFeedBatchSize(game, animal) {
+    const levels = typeof CHICKEN_LEVEL_XP !== "undefined"
+      ? CHICKEN_LEVEL_XP
+      : [0, 60, 120, 240, 360, 480, 660, 840, 1020, 1200, 1440, 1680, 1920, 2160, 2400, 2720];
+    const cur = Math.max(0, Number(animal?.experience || 0));
+    let lvl = 0;
+    for (let i = 0; i < levels.length; i++) {
+      if (cur >= levels[i]) lvl = i;
+      else break;
+    }
+    let foodXp = lvl >= 10 ? 80 : 60;
+    const chonkyLvl = henSkillLevel(game?.bumpkin?.skills, "Chonky Feed");
+    if (chonkyLvl) foodXp *= [2, 2.5, 3][chonkyLvl - 1];
+    const equipped = [
+      ...Object.values(game?.bumpkin?.equipped || {}),
+      ...Object.values(game?.farmHands?.bumpkins || {}).flatMap(h => Object.values(h?.equipped || {})),
+    ];
+    if (equipped.includes("Pig Onesie")) foodXp *= 1.05;
+    if (Number(animal?.mud?.harvestsRemaining || 0) > 0) foodXp *= 1.25;
+    return Math.max(1, Math.ceil((henXpUntilReady(cur) - 1e-9) / foodXp));
+  }
+  function henFeedBatchCost(game, animal, now = Date.now()) {
+    return henFeedUnitCost(game, animal, now) * henFeedBatchSize(game, animal);
+  }
   function henFeedableIds(game) {
     const animals = game?.henHouse?.animals || {};
     const entries = Object.entries(animals);
@@ -641,7 +682,7 @@
         nextHenCheck = schedule.next;
         return false;
       }
-      henTask = { stage: "enter", at: now, home: location.href, pending: null, skipped: new Set(), bulkCovered: new Set() };
+      henTask = { stage: "enter", at: now, home: location.href, pending: null, skipped: new Set(), bulkCovered: new Set(), mixFallbackIds: new Set() };
     }
     const task = henTask;
     const snapshot = errorDialogSnapshot();
@@ -909,17 +950,37 @@
         const xp = Number(animal.experience || 0);
         const fav = favChickenFood(xp);
         if (!uiEl(`${henFoodControls[fav]}`)?.checked) continue;
-        const unitCost = henFeedUnitCost(game, animal, now);
+        const batchCost = henFeedBatchCost(game, animal, now);
         const owned = Number(game.inventory[fav] || 0);
-        if (!task.bulkCovered?.has(fav) && owned + 1e-9 < unitCost) {
-          const needed = Math.max(1, Math.ceil(unitCost));
+        if (!task.bulkCovered?.has(fav) && owned + 1e-9 < batchCost) {
+          const needed = Math.max(1, Math.ceil(batchCost));
           task.mix = { id, item: fav, needed, stage: "open", at: Date.now() };
-          log(`Hen House (Phaser): thiếu ${fav} (cần ${Number(unitCost.toFixed(3))}); chuẩn bị trộn thức ăn cho gà ${id}.`);
+          log(`Hen House (Phaser): thiếu ${fav} (cần ${Number(batchCost.toFixed(3))}); chuẩn bị trộn thức ăn cho gà ${id}.`);
           return true;
         }
         bridge.selectItem?.(fav);
-        task.pending = { id, before: fingerprint(animal), at: Date.now(), mode: "idle" };
-        bridge.dispatch({ type: "animal.fed", animal: "Chicken", id, item: fav });
+        const before = fingerprint(animal);
+        try {
+          bridge.dispatch({ type: "animal.fed", animal: "Chicken", id, item: fav });
+        } catch (err) {
+          const msg = String(err?.message || err || "");
+          task.pending = null;
+          if (/not (?:have )?enough/i.test(msg)) {
+            task.bulkCovered?.delete?.(fav);
+            if (!task.mixFallbackIds) task.mixFallbackIds = new Set();
+            if (!task.mixFallbackIds.has(id)) {
+              task.mixFallbackIds.add(id);
+              const needed = Math.max(1, Math.ceil(batchCost));
+              task.mix = { id, item: fav, needed, stage: "open", at: Date.now() };
+              log(`Hen House (Phaser): game báo thiếu ${fav} (${msg}); chuyển sang trộn thức ăn cho gà ${id}.`, "warn");
+              return true;
+            }
+          }
+          task.skipped.add(id);
+          log(`Hen House (Phaser): không thể cho gà ${id} ăn ${fav} (${msg}); bỏ qua trong lượt này.`, "warn");
+          return true;
+        }
+        task.pending = { id, before, at: Date.now(), mode: "idle" };
         log(`Hen House (Phaser): cho gà ${id} ăn ${fav}.`);
         return true;
       }

@@ -494,7 +494,7 @@ test('005-US1 & US2: Phaser tickHen feeds directly with 0.68 Mixed Grain under b
     henHouse: {
       level: 1,
       animals: {
-        '44fd741a': { id: '44fd741a', type: 'Chicken', state: 'idle', experience: 1500, awakeAt: 0, createdAt: 100 },
+        '44fd741a': { id: '44fd741a', type: 'Chicken', state: 'idle', experience: 1620, awakeAt: 0, createdAt: 100 },
       },
     },
   };
@@ -527,7 +527,7 @@ test('005-US1 & US2: Phaser tickHen feeds directly with 0.68 Mixed Grain under b
   assert.deepEqual(dispatched, [{ type: 'animal.fed', animal: 'Chicken', id: '44fd741a', item: 'Mixed Grain' }]);
   // Confirm pending clears bulkCovered
   task.bulkCovered.add('Mixed Grain');
-  game.henHouse.animals['44fd741a'].experience = 1580;
+  game.henHouse.animals['44fd741a'].experience = 1680;
   assert.equal(runTickHen(null, []), true);
   assert.equal(task.pending, null);
   assert.equal(task.bulkCovered.size, 0);
@@ -666,4 +666,140 @@ test('007-US2: henSchedule matches tickHen for Gold Egg, over-capacity, disabled
     henHouse: { animals: { 1: { state: 'ready', asleepAt: 0, awakeAt: 0, reward: { items: [{ name: 'Gold Egg', amount: 1 }] } } } },
   };
   assert.equal(schedReward(rewardGame, now).ready, false);
+});
+
+test('008-US1: henFeedBatchCost computes multi-feed batch cost (Lv5 Hay x1.425 vs 0.93 opens mixer, Lv10+ 80XP, Lv15 320XP cycle, Chonky Feed, Pig Onesie, Mud)', () => {
+  const helpers = new Function(`${body}; return { henXpUntilReady, henFeedBatchSize, henFeedBatchCost };`)();
+  const now = 10_000_000;
+
+  // XP until ready across levels and max-level 320 XP cycle
+  assert.equal(helpers.henXpUntilReady(540), 120);
+  assert.equal(helpers.henXpUntilReady(2720), 320);
+  assert.equal(helpers.henXpUntilReady(2800), 240);
+  assert.equal(helpers.henXpUntilReady(3040), 320);
+
+  // Lv5 chicken (xp=540 -> 120 XP to Lv6 = 2 feeds of Hay) with Cluckulator (0.75) + Bantam Shrine (0.95) -> 0.7125 * 2 = 1.425
+  const lv5Game = {
+    collectibles: {
+      Cluckulator: [{ coordinates: { x: 0, y: 0 } }],
+      'Bantam Shrine': [{ coordinates: { x: 1, y: 0 }, createdAt: now - 1000 }],
+    },
+    inventory: { Hay: 0.93 },
+    henHouse: {
+      level: 1,
+      animals: {
+        c5: { id: 'c5', type: 'Chicken', state: 'idle', experience: 540, awakeAt: 0, createdAt: 100 },
+      },
+    },
+  };
+  assert.equal(helpers.henFeedBatchSize(lv5Game, lv5Game.henHouse.animals.c5), 2);
+  assert.ok(Math.abs(helpers.henFeedBatchCost(lv5Game, lv5Game.henHouse.animals.c5, now) - 1.425) < 1e-9);
+
+  // Phaser tickHen with 0.93 Hay (< 1.425) opens mixer instead of dispatching animal.fed
+  const tickHenStart = source.indexOf('  function tickHen(startGame');
+  const tickHenEnd = source.indexOf('  let cookingTask = null;', tickHenStart);
+  const fullBody = source.slice(source.indexOf('  function henFeedShortfall('), tickHenEnd);
+  const dispatched = [];
+  const task = { stage: 'work', at: 0, skipped: new Set(), bulkCovered: new Set(), mixFallbackIds: new Set(), mix: null, pending: null };
+  const deps = {
+    henTask: task,
+    henAwakeAt: () => 0,
+    henCareAt: () => Infinity,
+    henTools: new Set(['Petting Hand', 'Brush', 'Music Box']),
+    henFoodControls: { 'Kernel Blend': 'hen-food-kernel', Hay: 'hen-food-hay', NutriBarley: 'hen-food-barley', 'Mixed Grain': 'hen-food-mixed' },
+    henInterval: () => 0,
+    fingerprint: JSON.stringify,
+    status: {},
+    location: { hash: '#/hen-house', pathname: '/hen-house', href: 'https://sunflower-land.com/#/hen-house' },
+    document: { querySelector: () => null, getElementById: () => null },
+    uiEl: () => ({ checked: true }),
+    errorDialogSnapshot: () => ({ blocked: false, dialogs: [] }),
+    fibers: () => [],
+    reactRoot: () => null,
+    gameContext: () => ({ gameService: { getSnapshot: () => ({ matches: () => true, context: { state: lv5Game, actions: [] } }) } }),
+    gameBridge: () => ({ selectItem: () => {}, dispatch: evt => dispatched.push(evt) }),
+    log: () => {},
+    stop: msg => assert.fail(`Unexpected stop: ${msg}`),
+    tickSave: () => false,
+  };
+  const runTickHen = new Function(...Object.keys(deps), `${fullBody}; return tickHen;`)(...Object.values(deps));
+  assert.equal(runTickHen(null, []), true);
+  assert.equal(dispatched.length, 0);
+  assert.equal(task.mix?.item, 'Hay');
+  assert.equal(task.mix?.needed, 2);
+  assert.equal(task.mix?.stage, 'open');
+
+  // Lv10 Mixed Grain (80 XP/feed): 240 XP -> 3 feeds; Chonky Feed rank 1 (2x -> 160 XP) -> 2 feeds
+  assert.equal(helpers.henFeedBatchSize({}, { experience: 1440 }), 3);
+  assert.equal(helpers.henFeedBatchSize({ bumpkin: { skills: { 'Chonky Feed': 1 } } }, { experience: 1440 }), 2);
+
+  // Pig Onesie (1.05x) + Mud (1.25x) -> 80 * 1.05 * 1.25 = 105 XP/feed
+  const onesieMudGame = { farmHands: { bumpkins: { 1: { equipped: { onesie: 'Pig Onesie' } } } } };
+  assert.equal(helpers.henFeedBatchSize(onesieMudGame, { experience: 1440, mud: { harvestsRemaining: 1 } }), 3);
+  // Exact multiple: 1680 - 1470 = 210 XP / 105 XP = exactly 2 (float-safe)
+  assert.equal(helpers.henFeedBatchSize(onesieMudGame, { experience: 1470, mud: { harvestsRemaining: 1 } }), 2);
+});
+
+test('008-US2: Phaser tickHen catches synchronous animal.fed errors without crashing or hanging pending, falls back to mixer once, then skips', () => {
+  const tickHenStart = source.indexOf('  function tickHen(startGame');
+  const tickHenEnd = source.indexOf('  let cookingTask = null;', tickHenStart);
+  const fullBody = source.slice(source.indexOf('  function henFeedShortfall('), tickHenEnd);
+  let throwMsg = 'Player does not have enough Hay';
+  const game = {
+    inventory: { Hay: 0.93 },
+    henHouse: {
+      level: 1,
+      animals: {
+        c5: { id: 'c5', type: 'Chicken', state: 'idle', experience: 540, awakeAt: 0, createdAt: 100 },
+        c6: { id: 'c6', type: 'Chicken', state: 'idle', experience: 540, awakeAt: 0, createdAt: 200 },
+      },
+    },
+  };
+  const task = { stage: 'work', at: 0, skipped: new Set(), bulkCovered: new Set(['Hay']), mix: null, pending: null };
+  const deps = {
+    henTask: task,
+    henAwakeAt: () => 0,
+    henCareAt: () => Infinity,
+    henTools: new Set(['Petting Hand', 'Brush', 'Music Box']),
+    henFoodControls: { 'Kernel Blend': 'hen-food-kernel', Hay: 'hen-food-hay', NutriBarley: 'hen-food-barley', 'Mixed Grain': 'hen-food-mixed' },
+    henInterval: () => 0,
+    fingerprint: JSON.stringify,
+    status: {},
+    location: { hash: '#/hen-house', pathname: '/hen-house', href: 'https://sunflower-land.com/#/hen-house' },
+    document: { querySelector: () => null, getElementById: () => null },
+    uiEl: () => ({ checked: true }),
+    errorDialogSnapshot: () => ({ blocked: false, dialogs: [] }),
+    fibers: () => [],
+    reactRoot: () => null,
+    gameContext: () => ({ gameService: { getSnapshot: () => ({ matches: () => true, context: { state: game, actions: [] } }) } }),
+    gameBridge: () => ({ selectItem: () => {}, dispatch: () => { throw new Error(throwMsg); } }),
+    log: () => {},
+    stop: msg => assert.fail(`Unexpected stop: ${msg}`),
+    tickSave: () => false,
+  };
+  const runTickHen = new Function(...Object.keys(deps), `${fullBody}; return tickHen;`)(...Object.values(deps));
+
+  // Call 1: Player does not have enough Hay -> caught, pending=null, clears bulkCovered, opens mixer once
+  assert.equal(runTickHen(null, []), true);
+  assert.equal(task.pending, null);
+  assert.equal(task.bulkCovered.has('Hay'), false);
+  assert.equal(task.mixFallbackIds.has('c5'), true);
+  assert.equal(task.mix?.item, 'Hay');
+  assert.equal(task.mix?.stage, 'open');
+
+  // Call 2: after mixer closes without solving it, second throw skips c5 cleanly (no infinite loop)
+  task.mix = null;
+  task.bulkCovered.add('Hay');
+  assert.equal(runTickHen(null, []), true);
+  assert.equal(task.pending, null);
+  assert.equal(task.mix, null);
+  assert.equal(task.skipped.has('c5'), true);
+
+  // Call 3: non-shortfall error on c6 -> caught, pending=null, skips c6 without opening mixer
+  throwMsg = 'Building disabled';
+  task.bulkCovered.add('Hay');
+  assert.equal(runTickHen(null, []), true);
+  assert.equal(task.pending, null);
+  assert.equal(task.mix, null);
+  assert.equal(task.skipped.has('c6'), true);
 });
