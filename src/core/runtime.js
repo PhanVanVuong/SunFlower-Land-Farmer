@@ -192,6 +192,8 @@
     axeRestockTask = null;
     seedBuyTask = null;
     henTask = null;
+    if (typeof tickHen === "function") tickHen._cooldownUntil = 0;
+    if (typeof nextHenCheck !== "undefined") nextHenCheck = 0;
     saltTask = null;
     craftingTask = null;
     deliveryTask = null;

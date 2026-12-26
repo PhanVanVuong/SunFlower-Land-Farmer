@@ -5,8 +5,16 @@
     NutriBarley: "hen-food-barley", "Mixed Grain": "hen-food-mixed" };
   const henTools = new Set(["Petting Hand", "Brush", "Music Box"]);
   function henAwakeAt(animal, game) {
-    if (animal.baseDurationMs === undefined) return Number(animal.awakeAt || 0);
-    let cursor = Number(animal.asleepAt), remaining = Number(animal.baseDurationMs);
+    let cursor = Number(animal.asleepAt), remaining;
+    if (animal.baseDurationMs === undefined) {
+      const storedAwake = Number(animal.awakeAt || 0);
+      if (!Number.isFinite(cursor) || cursor <= 0 || !Number.isFinite(storedAwake) || storedAwake <= cursor) {
+        return storedAwake;
+      }
+      remaining = storedAwake - cursor;
+    } else {
+      remaining = Number(animal.baseDurationMs);
+    }
     if (!Number.isFinite(cursor) || !Number.isFinite(remaining)) return Infinity;
     const type = animal.type || "Chicken";
     const shrineName = type === "Chicken" ? "Bantam Shrine"
@@ -15,15 +23,15 @@
     if (typeof collectBoostWindows === "function" && typeof computeReadyAt === "function") {
       return computeReadyAt(cursor, Math.max(0, remaining), collectBoostWindows(game, { [shrineName]: 1.35 }));
     }
-    const surfaces = [game.collectibles, game.home?.collectibles,
-      game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles].filter(Boolean);
+    const surfaces = [game?.collectibles, game?.home?.collectibles,
+      game?.interior?.ground?.collectibles, game?.interior?.level_one?.collectibles].filter(Boolean);
     const placed = surfaces.flatMap(items => items?.[shrineName] || []);
     const goldenPlaced = surfaces.flatMap(items => items?.["Golden Shrine"] || [])
       .filter(item => item?.coordinates !== undefined && Number.isFinite(item?.placedAt))
       .map(item => ({ from: item.placedAt, to: Number.MAX_SAFE_INTEGER }));
     const windows = [
-      ...(game.boostHistory?.[shrineName] || []),
-      ...(game.boostHistory?.["Golden Shrine"] || []),
+      ...(game?.boostHistory?.[shrineName] || []),
+      ...(game?.boostHistory?.["Golden Shrine"] || []),
       ...goldenPlaced,
       ...placed
         .filter(item => (item?.coordinates !== undefined || item?.removedAt !== undefined) && Number.isFinite(item.createdAt))
@@ -50,7 +58,7 @@
   }
   function henCareAt(animal, awakeAt) {
     const asleepAt = Number(animal.asleepAt), lovedAt = Number(animal.lovedAt || 0);
-    if (!Number.isFinite(asleepAt) || !Number.isFinite(awakeAt) || awakeAt <= asleepAt || animal.state === "ready") return Infinity;
+    if (!Number.isFinite(asleepAt) || !Number.isFinite(awakeAt) || awakeAt <= asleepAt) return Infinity;
     const count = lovedAt <= asleepAt ? 0 : Number(animal.lovesThisSleep ?? 1);
     if (count >= 2) return Infinity;
     const third = (awakeAt - asleepAt) / 3;
@@ -123,38 +131,116 @@
     const count = Object.keys(game.henHouse.animals).length;
     return count < henCapacity(game) && Number(game.coins || 0) >= 50;
   }
+  function henHasGoldEgg(game) {
+    return [game?.collectibles, game?.home?.collectibles,
+      game?.interior?.ground?.collectibles, game?.interior?.level_one?.collectibles]
+      .filter(Boolean)
+      .some(s => s?.["Gold Egg"]?.some(item => item?.coordinates !== undefined));
+  }
+  function henCureCost(game) {
+    const equipped = [
+      ...Object.values(game?.bumpkin?.equipped || {}),
+      ...Object.values(game?.farmHands?.bumpkins || {}).flatMap(h => Object.values(h?.equipped || {})),
+    ];
+    if (equipped.includes("Oracle Syringe")) return 0;
+    if (equipped.includes("Medic Apron")) return 0.5;
+    return 1;
+  }
+  function henFavFood(xp) {
+    const lv = henLevelFromXp(Number(xp || 0));
+    return lv < 3 ? "Kernel Blend" : lv < 6 ? "Hay" : lv < 10 ? "NutriBarley" : "Mixed Grain";
+  }
+  function henFormatCountdown(ms) {
+    const mins = Math.max(1, Math.ceil(Math.max(0, Number(ms) || 0) / 60000));
+    const hrs = Math.floor(mins / 60), rem = mins % 60;
+    return hrs > 0 ? (rem > 0 ? `${hrs}g ${rem}p` : `${hrs}g`) : `${mins}p`;
+  }
+  function henScheduleFeedableIds(game) {
+    if (typeof henFeedableIds === "function") return henFeedableIds(game);
+    const entries = Object.entries(game?.henHouse?.animals || {});
+    const capacity = henCapacity(game);
+    if (entries.length <= capacity) return new Set(entries.map(([id]) => id));
+    const locked = new Set(entries
+      .map(([id, a], idx) => ({ id, createdAt: Number(a?.createdAt ?? 0), idx }))
+      .sort((a, b) => a.createdAt - b.createdAt || a.idx - b.idx)
+      .slice(0, entries.length - capacity)
+      .map(x => x.id));
+    return new Set(entries.map(([id]) => id).filter(id => !locked.has(id)));
+  }
   function henSchedule(game, now = Date.now()) {
-    let ready = false, next = Infinity;
+    let ready = false, next = Infinity, nextKind = "";
+    const considerNext = (at, kind) => {
+      if (Number.isFinite(at) && at < next) { next = at; nextKind = kind; }
+    };
     const bounty = henBountyMatch(game, now);
     if (bounty || henCanAutoBuy(game)) ready = true;
+    const wantTicket = Boolean(uiEl("hen-bounty-ticket")?.checked);
+    const wantCoins = Boolean(uiEl("hen-bounty-coins")?.checked);
+    const rawDiff = Number(uiEl("hen-bounty-max-diff")?.value ?? 2);
+    const maxDiff = Number.isFinite(rawDiff) && rawDiff >= 0 ? Math.min(15, Math.floor(rawDiff)) : 2;
+    const completedBounties = new Set((game?.bounties?.completed || []).map(c => c?.id));
+    const enabledBountyDeals = (wantTicket || wantCoins)
+      ? (Array.isArray(game?.bounties?.requests) ? game.bounties.requests : [])
+          .filter(r => r && r.name === "Chicken" && !completedBounties.has(r.id))
+          .filter(deal => {
+            const isCoins = Number(deal.coins || 0) > 0;
+            const isTicket = !isCoins && deal.items && Object.keys(deal.items).length > 0;
+            return (isTicket && wantTicket) || (isCoins && wantCoins);
+          })
+          .map(deal => Number(deal.level || 0))
+      : [];
+    const hasGoldEgg = henHasGoldEgg(game);
+    const cureCost = henCureCost(game);
+    const feedableIds = henScheduleFeedableIds(game);
+    const foodCtrlMap = { "Kernel Blend": "hen-food-kernel", Hay: "hen-food-hay",
+      NutriBarley: "hen-food-barley", "Mixed Grain": "hen-food-mixed" };
     for (const [id, animal] of Object.entries(game.henHouse?.animals || {})) {
       if (animal.state === "sick") {
         if (bounty?.animalId === id) { ready = true; continue; }
-        if (uiEl("hen-cure")?.checked && Number(game.inventory["Barn Delight"] || 0) >= 1) ready = true;
+        if (uiEl("hen-cure")?.checked && Number(game.inventory?.["Barn Delight"] || 0) >= cureCost) {
+          ready = true; continue;
+        }
+        if (enabledBountyDeals.length && animal.type === "Chicken") {
+          const lvl = henBountyLevel(animal);
+          if (enabledBountyDeals.some(dl => lvl >= dl && lvl - dl <= maxDiff)) {
+            const sickAwake = Number(animal.awakeAt || 0) > 0 ? henAwakeAt(animal, game) : 0;
+            if (sickAwake > now) considerNext(sickAwake + 1000, "Thức");
+          }
+        }
         continue;
       }
       const awakeAt = henAwakeAt(animal, game);
-      if (uiEl("hen-care").checked && henTools.has(animal.item) && Number(game.inventory[animal.item] || 0) >= 1) {
+      if (!hasGoldEgg && uiEl("hen-care")?.checked && henTools.has(animal.item) && Number(game.inventory?.[animal.item] || 0) >= 1) {
         const careAt = henCareAt(animal, awakeAt) + 1000;
         if (now < awakeAt) {
           if (careAt <= now) ready = true;
-          else if (careAt < awakeAt) next = Math.min(next, careAt);
+          else if (careAt < awakeAt) considerNext(careAt, "Chăm");
         }
       }
-      if ((animal.state === "ready" && uiEl("hen-collect").checked) ||
-        (animal.state !== "ready" && uiEl("hen-feed").checked &&
-          (!henBlockedMeals.has(id) || henBlockedMeals.get(id).animal !== fingerprint(animal) ||
-            requirementsAvailable(henBlockedMeals.get(id), game) ||
-            Number(game.inventory[henBlockedMeals.get(id).item] || 0) >= henBlockedMeals.get(id).needed))) {
+      const canCollect = animal.state === "ready" && Boolean(uiEl("hen-collect")?.checked) && !animal.reward?.items?.length;
+      let canFeed = false;
+      if (animal.state !== "ready" && Boolean(uiEl("hen-feed")?.checked) && feedableIds.has(id)) {
+        const fav = henFavFood(animal.experience);
+        const foodEl = hasGoldEgg ? null : uiEl(foodCtrlMap[fav]);
+        const foodAllowed = hasGoldEgg || !foodEl || Boolean(foodEl.checked);
+        if (foodAllowed && (!henBlockedMeals.has(id) || henBlockedMeals.get(id).animal !== fingerprint(animal) ||
+          requirementsAvailable(henBlockedMeals.get(id), game) ||
+          Number(game.inventory?.[henBlockedMeals.get(id).item] || 0) >= henBlockedMeals.get(id).needed)) {
+          canFeed = true;
+        }
+      }
+      if (canCollect || canFeed) {
         if (awakeAt <= now) ready = true;
-        else next = Math.min(next, awakeAt + 1000);
+        else considerNext(awakeAt + 1000, "Thức");
       }
     }
     const label = uiEl("hen-timing-status");
-    label.textContent = ready ? "Đã đến mốc chăm/cho ăn/thu sản phẩm; chờ tới lượt Hen House." :
-      Number.isFinite(next) ? `Mốc tiếp theo: ${new Date(next).toLocaleTimeString("vi-VN")}.` :
-      "Chưa có việc phù hợp; kiểm tra tùy chọn và Animal Tools trong kho.";
-    return { ready, next };
+    if (label) {
+      label.textContent = ready ? "Đã đến mốc chăm/cho ăn/thu sản phẩm; chờ tới lượt Hen House." :
+        Number.isFinite(next) ? `Mốc tiếp theo: ${nextKind} lúc ${new Date(next).toLocaleTimeString("vi-VN")} (còn ${henFormatCountdown(next - now)}).` :
+        "Chưa có việc phù hợp; kiểm tra tùy chọn và Animal Tools trong kho.";
+    }
+    return { ready, next, nextKind };
   }
   function henFeedShortfall(needed, owned) {
     return Math.max(0, Math.ceil(Number(needed) - Number(owned || 0)));
@@ -519,6 +605,7 @@
       if (!uiEl("auto-hen").checked || !startGame ||
         activeKind || pending || preparedTarget || power || saving || compostTask || honeyTask || itemSelection) return false;
       const now = Date.now();
+      if (now < (tickHen._cooldownUntil || 0)) return false;
       const bounty = henBountyMatch(startGame, now);
       if (bounty) {
         const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
@@ -554,8 +641,6 @@
         nextHenCheck = schedule.next;
         return false;
       }
-      if (now < nextHenCheck && nextHenCheck - now <= 60000) return false;
-      nextHenCheck = now + 60000;
       henTask = { stage: "enter", at: now, home: location.href, pending: null, skipped: new Set(), bulkCovered: new Set() };
     }
     const task = henTask;
@@ -579,7 +664,8 @@
         henTask = null;
         if (typeof uiEl === "function" && uiEl("auto-recover")?.checked) {
           log(`Hen House: quá thời gian xác nhận ${task.mode === "sell" ? "đổi Bounty gà ốm" : "mua gà mới"}; tự phục hồi sau 60s.`, "warn");
-          nextHenCheck = Date.now() + 60000;
+          tickHen._cooldownUntil = Date.now() + 60000;
+          nextHenCheck = tickHen._cooldownUntil;
           return false;
         }
         stop(`Hen House: chưa xác nhận ${task.mode === "sell" ? "đổi Bounty gà ốm" : "mua gà mới"}; đã dừng để tránh gửi lặp.`);
@@ -594,6 +680,7 @@
         : "Hen House: đã mua gà mới lấp chỗ trống.", "success");
       henTask = null;
       if (state.context?.actions?.length && !saving) saving = { started: Date.now(), clicked: false };
+      tickHen._cooldownUntil = 0;
       nextHenCheck = 0;
       return true;
     }
@@ -627,7 +714,7 @@
     if (task.stage === "enter") {
       if (inside) { task.stage = "work"; initialURL = location.href; }
       else if (task.opened) {
-        if (Date.now() - task.at > 15000) { henTask = null; log("Chưa vào được Hen House; sẽ thử lại sau."); }
+        if (Date.now() - task.at > 15000) { henTask = null; tickHen._cooldownUntil = Date.now() + 60000; log("Chưa vào được Hen House; sẽ thử lại sau."); }
         return true;
       } else {
         let host = nodes.find(node => {
@@ -659,7 +746,15 @@
       }
     }
     if (task.stage === "exit") {
-      if (!inside) { initialURL = location.href; henTask = null; lastMapBoard = null; nextHenCheck = Date.now() + 60000; return true; }
+      if (!inside) {
+        initialURL = location.href;
+        const hadSkipped = Boolean(task.skipped?.size);
+        henTask = null;
+        lastMapBoard = null;
+        tickHen._cooldownUntil = hadSkipped ? Date.now() + 60000 : 0;
+        nextHenCheck = hadSkipped ? tickHen._cooldownUntil : 0;
+        return true;
+      }
       if (!task.exitSent) {
         const bridge = gameBridge(nodes);
         const exit = powerButton(document.body, "Exit");
@@ -695,10 +790,15 @@
       return true;
     }
     if (Date.now() - task.at < henInterval()) return true;
-    if (uiEl("auto-hen").checked) for (const [id, animal] of Object.entries(animals)) {
+    if (uiEl("auto-hen").checked) {
+      const domHasGoldEgg = typeof henHasGoldEgg === "function" ? henHasGoldEgg(game) :
+        [game.collectibles, game.home?.collectibles, game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles]
+          .filter(Boolean).some(s => s?.["Gold Egg"]?.some(item => item?.coordinates !== undefined));
+      const domCureCost = typeof henCureCost === "function" ? henCureCost(game) : 1;
+      for (const [id, animal] of Object.entries(animals)) {
       if (task.skipped.has(id)) continue;
       const sickCure = animal.state === "sick";
-      if (sickCure && (!uiEl("hen-cure")?.checked || Number(game.inventory["Barn Delight"] || 0) < 1)) continue;
+      if (sickCure && (!uiEl("hen-cure")?.checked || Number(game.inventory["Barn Delight"] || 0) < domCureCost)) continue;
       const cell = document.getElementById(`chicken-${id}`);
       const chickenComponent = nodes.find(node => String(node.memoizedProps?.id) === id &&
         typeof node.memoizedProps?.disabled === "boolean" && !(node.stateNode instanceof HTMLElement));
@@ -711,7 +811,7 @@
       const request = nodes.find(node => typeof node.memoizedProps?.request === "string" &&
         resourceID(node, animals) === id)?.memoizedProps;
       let item;
-      const directCare = mode === "needslove" && uiEl("hen-care").checked;
+      const directCare = mode === "needslove" && uiEl("hen-care").checked && !domHasGoldEgg;
       if (sickCure) {
         item = "Barn Delight";
       } else {
@@ -751,27 +851,30 @@
         return true;
       }
       task.skipped.add(id);
+      }
     }
     const bridge = gameBridge(nodes);
     if (uiEl("auto-hen").checked && bridge && !document.querySelector('[id^="chicken-"]')) {
-      const hasGoldEgg = [game.collectibles, game.home?.collectibles, game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles]
-        .some(s => s?.["Gold Egg"]?.some(item => item?.coordinates));
-      const hasSyringe = Object.values(game.bumpkin?.equipped || {}).includes("Oracle Syringe");
-      const hasApron = Object.values(game.bumpkin?.equipped || {}).includes("Medic Apron");
+      const hasGoldEgg = typeof henHasGoldEgg === "function" ? henHasGoldEgg(game) :
+        [game.collectibles, game.home?.collectibles, game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles]
+          .filter(Boolean).some(s => s?.["Gold Egg"]?.some(item => item?.coordinates !== undefined));
+      const cureCost = typeof henCureCost === "function" ? henCureCost(game) : (() => {
+        const eq = [...Object.values(game.bumpkin?.equipped || {}), ...Object.values(game.farmHands?.bumpkins || {}).flatMap(h => Object.values(h?.equipped || {}))];
+        return eq.includes("Oracle Syringe") ? 0 : eq.includes("Medic Apron") ? 0.5 : 1;
+      })();
       const chickenLevels = [0, 60, 120, 240, 360, 480, 660, 840, 1020, 1200, 1440, 1680, 1920, 2160, 2400, 2720];
       const feedableIds = henFeedableIds(game);
-      const favChickenFood = xp => {
+      const favChickenFood = xp => typeof henFavFood === "function" ? henFavFood(xp) : (() => {
         let lv = 0;
         for (let i = 0; i < chickenLevels.length; i++) if (xp >= chickenLevels[i]) lv = i;
         return lv < 3 ? "Kernel Blend" : lv < 6 ? "Hay" : lv < 10 ? "NutriBarley" : "Mixed Grain";
-      };
+      })();
       for (const [id, animal] of Object.entries(animals)) {
         if (task.skipped.has(id)) continue;
         const sickCure = animal.state === "sick";
         if (sickCure) {
           if (!uiEl("hen-cure")?.checked) continue;
-          const cost = hasSyringe ? 0 : hasApron ? 0.5 : 1;
-          if (Number(game.inventory["Barn Delight"] || 0) < cost) continue;
+          if (Number(game.inventory["Barn Delight"] || 0) < cureCost) continue;
           task.pending = { id, before: fingerprint(animal), at: Date.now(), mode: "sick" };
           bridge.dispatch({ type: "animal.fed", animal: "Chicken", id, item: "Barn Delight" });
           log(`Hen House (Phaser): chữa bệnh gà ${id}.`);

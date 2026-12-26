@@ -590,3 +590,80 @@ test('006-US1: Golden Shrine activates Bantam Shrine 5% chicken feed cost reduct
   };
   assert.equal(helpers.henHasActiveBantamShrine(unplacedGolden, now), false);
 });
+
+test('007-US2: henSchedule matches tickHen for Gold Egg, over-capacity, disabled food toggles, and reward.items', () => {
+  const schedBody = source.slice(source.indexOf('  function henAwakeAt('), source.indexOf('  function henFeedShortfall('));
+  const mkSchedule = controls => new Function(
+    'uiEl',
+    `const henTools=new Set(['Petting Hand','Brush','Music Box']), henBlockedMeals=new Map(); ${schedBody}; return henSchedule;`
+  )(id => controls[id]);
+
+  const now = 1_000_000;
+  const baseControls = () => ({
+    'hen-care': { checked: true },
+    'hen-feed': { checked: true },
+    'hen-collect': { checked: true },
+    'hen-food-kernel': { checked: true },
+    'hen-food-hay': { checked: true },
+    'hen-food-barley': { checked: true },
+    'hen-food-mixed': { checked: true },
+    'hen-timing-status': { textContent: '' },
+  });
+
+  // (a) Gold Egg: skips care (ready=false even at care time) and allows free feed even when hen-food-kernel is unchecked
+  const cGold = baseControls();
+  cGold['hen-food-kernel'].checked = false;
+  const schedGold = mkSchedule(cGold);
+  const goldSleeping = {
+    collectibles: { 'Gold Egg': [{ coordinates: { x: 0, y: 0 } }] },
+    inventory: { Brush: 1 },
+    henHouse: { animals: { 1: { state: 'idle', asleepAt: now - 40_000, awakeAt: now + 50_000, item: 'Brush', experience: 0 } } },
+  };
+  const rGoldSleep = schedGold(goldSleeping, now);
+  assert.equal(rGoldSleep.ready, false);
+  assert.equal(rGoldSleep.nextKind, 'Thức');
+
+  const goldAwake = {
+    collectibles: { 'Gold Egg': [{ coordinates: { x: 0, y: 0 } }] },
+    inventory: {},
+    henHouse: { animals: { 1: { state: 'idle', asleepAt: 0, awakeAt: 0, experience: 0 } } },
+  };
+  assert.equal(schedGold(goldAwake, now).ready, true);
+
+  // (b) Over-capacity locked awake chicken -> ready=false for feed, but ready=true if state==='ready' for collect
+  const cCap = baseControls();
+  const schedCap = mkSchedule(cCap);
+  const animals11 = {};
+  for (let i = 1; i <= 11; i++) {
+    animals11[`c${i}`] = {
+      state: 'idle',
+      createdAt: i * 100,
+      asleepAt: i === 1 ? 0 : now,
+      awakeAt: i === 1 ? 0 : now + 3600_000, // only oldest c1 is awake -> locked over capacity!
+      experience: 0,
+    };
+  }
+  const overCapGame = { inventory: {}, henHouse: { level: 1, animals: animals11 } };
+  assert.equal(schedCap(overCapGame, now).ready, false);
+  animals11.c1.state = 'ready';
+  assert.equal(schedCap(overCapGame, now).ready, true);
+
+  // (c) Disabled favorite food checkbox (Lv10 Mixed Grain with hen-food-mixed unchecked) -> ready=false
+  const cFood = baseControls();
+  cFood['hen-food-mixed'].checked = false;
+  const schedFood = mkSchedule(cFood);
+  const disabledFoodGame = {
+    inventory: {},
+    henHouse: { animals: { 1: { state: 'idle', asleepAt: 0, awakeAt: 0, experience: 1440 } } },
+  };
+  assert.equal(schedFood(disabledFoodGame, now).ready, false);
+
+  // (d) Ready chicken with reward.items -> skipped (ready=false)
+  const cReward = baseControls();
+  const schedReward = mkSchedule(cReward);
+  const rewardGame = {
+    inventory: {},
+    henHouse: { animals: { 1: { state: 'ready', asleepAt: 0, awakeAt: 0, reward: { items: [{ name: 'Gold Egg', amount: 1 }] } } } },
+  };
+  assert.equal(schedReward(rewardGame, now).ready, false);
+});

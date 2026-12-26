@@ -198,3 +198,120 @@ test("henBountyMatch sells closest sick chicken >= deal.level within maxDiff, pr
   assert.equal(sent[1].type, "animal.bought");
   assert.equal(sent[1].animal, "Chicken");
 });
+
+test("007-US2: henSchedule honors Oracle Syringe (0) and Medic Apron (0.5) Barn Delight cure cost", () => {
+  const controls = {
+    "hen-care": { checked: false },
+    "hen-feed": { checked: false },
+    "hen-collect": { checked: false },
+    "hen-cure": { checked: true },
+    "hen-timing-status": { textContent: "" },
+  };
+  const schedule = new Function(
+    "uiEl",
+    `const henTools=new Set(['Brush']), henBlockedMeals=new Map(); ${scheduleBody}; return henSchedule;`
+  )(id => controls[id]);
+
+  // Oracle Syringe -> 0 Barn Delight required
+  const gSyringe = {
+    inventory: { "Barn Delight": 0 },
+    bumpkin: { equipped: { tool: "Oracle Syringe" } },
+    henHouse: { animals: { 1: { state: "sick", asleepAt: 1000, awakeAt: 999999999 } } },
+  };
+  assert.equal(schedule(gSyringe, 2000).ready, true);
+
+  // Medic Apron -> 0.5 Barn Delight required
+  const gApronLow = {
+    inventory: { "Barn Delight": 0.25 },
+    bumpkin: { equipped: { coat: "Medic Apron" } },
+    henHouse: { animals: { 1: { state: "sick", asleepAt: 1000, awakeAt: 999999999 } } },
+  };
+  assert.equal(schedule(gApronLow, 2000).ready, false);
+  gApronLow.inventory["Barn Delight"] = 0.5;
+  assert.equal(schedule(gApronLow, 2000).ready, true);
+});
+
+test("007-US3: henSchedule tracks sleeping sick Bounty awakeAt and tickHen._cooldownUntil separates clean exit (0s) from skipped exit (60s)", () => {
+  let now = 100_000;
+  const controls = {
+    "auto-hen": { checked: true },
+    "hen-care": { checked: false },
+    "hen-feed": { checked: true },
+    "hen-collect": { checked: false },
+    "hen-cure": { checked: false },
+    "hen-bounty-ticket": { checked: true },
+    "hen-bounty-coins": { checked: false },
+    "hen-bounty-max-diff": { value: "2" },
+    "hen-timing-status": { textContent: "" },
+    "hen-bounty-status": { textContent: "" },
+  };
+  const game = {
+    inventory: {},
+    henHouse: {
+      level: 1,
+      animals: {
+        sickSleep: { type: "Chicken", state: "sick", experience: 480, asleepAt: 50_000, awakeAt: 150_000 },
+      },
+    },
+    bounties: {
+      requests: [{ id: "t1", name: "Chicken", level: 4, items: { "Duende Cap": 6 } }],
+      completed: [],
+    },
+  };
+  const deps = {
+    uiEl: id => controls[id],
+    Date: class FakeDate extends Date { static now() { return now; } },
+    errorDialogSnapshot: () => ({ blocked: false, dialogs: [] }),
+    fibers: () => [],
+    reactRoot: () => null,
+    gameContext: () => ({
+      gameService: {
+        getSnapshot: () => ({ matches: s => s === "playing", context: { state: game, actions: [] } }),
+        send: () => {},
+      },
+    }),
+    gameBridge: () => ({ navigateTo: () => {} }),
+    location: { hash: "", pathname: "/", href: "https://sunflower-land.com/" },
+    document: { querySelectorAll: () => [], querySelector: () => null },
+    visible: () => false,
+    log: () => {},
+    stop: msg => assert.fail(`Unexpected stop: ${msg}`),
+    status: { textContent: "" },
+    fingerprint: JSON.stringify,
+  };
+  const api = new Function(
+    ...Object.keys(deps),
+    `let henTask = null, nextHenCheck = 0, activeKind = null, pending = null, preparedTarget = null, power = null, saving = null, compostTask = null, honeyTask = null, itemSelection = null, initialURL = '', lastMapBoard = null;
+     const henTools = new Set(), henBlockedMeals = new Map();
+     ${scheduleBody}
+     ${tickBody}
+     return { henSchedule, tickHen, setTask: t => { henTask = t; }, getTask: () => henTask };`
+  )(...Object.values(deps));
+
+  // Sleeping sick Bounty chicken populates next = 150_000 + 1000 & nextKind === "Thức"
+  const sched = api.henSchedule(game, now);
+  assert.equal(sched.ready, false);
+  assert.equal(sched.next, 151_000);
+  assert.equal(sched.nextKind, "Thức");
+
+  // Clean exit (skipped.size === 0) clears tickHen._cooldownUntil = 0 -> immediate re-entry 15s later
+  api.setTask({ stage: "exit", at: now, home: "/", pending: null, skipped: new Set() });
+  assert.equal(api.tickHen(game), true);
+  assert.equal(api.getTask(), null);
+  assert.equal(api.tickHen._cooldownUntil, 0);
+
+  // Add an awake healthy chicken 15s later -> enters immediately without waiting 60s
+  now += 15_000;
+  game.henHouse.animals.c2 = { type: "Chicken", state: "idle", experience: 0, asleepAt: 0, awakeAt: 0 };
+  assert.equal(api.tickHen(game), true);
+  assert.equal(api.getTask()?.stage, "enter");
+
+  // Skipped exit (skipped.size > 0) sets tickHen._cooldownUntil = now + 60000 -> blocks re-entry for 60s
+  api.setTask({ stage: "exit", at: now, home: "/", pending: null, skipped: new Set(["c2"]) });
+  assert.equal(api.tickHen(game), true);
+  assert.equal(api.tickHen._cooldownUntil, now + 60_000);
+  now += 30_000;
+  assert.equal(api.tickHen(game), false);
+  now += 30_000;
+  assert.equal(api.tickHen(game), true);
+});
