@@ -423,3 +423,37 @@ test("syncCraftingOptions refreshes when collectibles change even if inventory r
   const optAfter = controls["crafting-recipe-1"].options.find(o => o.value === "Basic Bed")?.text;
   assert.match(optAfter, /×1$/);
 });
+
+test("009-US2: Crafting Box stays disabled across multi-day (>24h) Tornado and respects Autumn Guardian / Balk", () => {
+  const DAY = 86400000;
+  const now = Date.now();
+  const tornadoStart = now - 36 * 3600000; // 36h into a 3-day Tornado (> 24h)
+  const tornadoEnd = tornadoStart + 3 * DAY;
+
+  const { api, game, controls, events } = setup({
+    weather: {
+      forecast: [{ name: "tornado", startAt: tornadoStart, endAt: tornadoEnd }],
+      tornado: { startAt: tornadoStart, buildings: [{ name: "Crafting Box", id: "cb-1" }] },
+    },
+  });
+  controls["crafting-recipe-1"].value = "Timber";
+  controls["crafting-amount-1"].value = "1";
+
+  // Day 2 (>24h) unprotected -> disabled
+  assert.equal(api.tick(game), false);
+  assert.equal(events.length, 0);
+  assert.match(controls["crafting-status"].textContent, /khóa bởi bão Tornado/);
+
+  // Spent Balk from earlier event -> still disabled
+  game.collectibles = { Balk: [{ coordinates: { x: 2, y: 2 }, placedAt: tornadoStart - 10 * DAY, usedUntil: tornadoStart - DAY }] };
+  api.resetCooldown();
+  assert.equal(api.tick(game), false);
+  assert.equal(events.length, 0);
+
+  // Fresh Balk placed mid-event -> unlocked and crafts immediately
+  game.collectibles = { Balk: [{ coordinates: { x: 2, y: 2 }, placedAt: now - 1000 }] };
+  api.resetCooldown();
+  assert.equal(api.tick(game), true);
+  assert.equal(events.length, 1);
+  assert.equal(events[0].type, "crafting.started");
+});

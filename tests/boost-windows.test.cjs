@@ -216,3 +216,96 @@ test("006-US2: Sun Shower distinguishes 1-day (2x/3x/4x) vs multi-day (1.3x/1.6x
   assert.equal(phaserTreeReadyAt(tree, safeGame), t0 + 100000);
   assert.equal(phaserStoneReadyAt(rock, safeGame), t0 + 100000);
 });
+
+test("009-US1: Great Freeze multi-day (>24h) plot lock honors Winter Guardian timing, Thaw Stone usedUntil, and legacy fallback", () => {
+  const weatherLockBody = source.slice(
+    source.indexOf("  function phaserPlotWeatherLocked("),
+    source.indexOf("  function phaserPlotFertile(")
+  );
+  const { phaserPlotWeatherLocked, isBuildingTornadoDisabled, weatherUnprotectedThreat } = new Function(
+    `${boostBody}\n${weatherLockBody}\nreturn { phaserPlotWeatherLocked, isBuildingTornadoDisabled, weatherUnprotectedThreat };`
+  )();
+
+  const DAY = 86400000;
+  const winterStart = Date.UTC(2024, 11, 16) + 3 * 7 * DAY; // week 3 = winter
+  const freezeEnd = winterStart + 3 * DAY; // 3-day Great Freeze
+  const day2Now = winterStart + 36 * 3600000; // 36h (> 24h)
+  const baseGame = {
+    collectibles: {},
+    weather: {
+      forecast: [{ name: "greatFreeze", startAt: winterStart, endAt: freezeEnd }],
+      greatFreeze: { startAt: winterStart, plotIds: ["p1", "p3"] },
+    },
+  };
+
+  // Unprotected on day 2 (>24h): p1 locked, p2 unlocked
+  assert.equal(phaserPlotWeatherLocked("p1", {}, baseGame, day2Now), true);
+  assert.equal(phaserPlotWeatherLocked("p2", {}, baseGame, day2Now), false);
+  // After event ends -> unlocked
+  assert.equal(phaserPlotWeatherLocked("p1", {}, baseGame, freezeEnd), false);
+
+  // Winter Guardian placed before startAt -> protected
+  const withGuardian = {
+    ...baseGame,
+    collectibles: { "Winter Guardian": [{ coordinates: { x: 0, y: 0 }, placedAt: winterStart - 1000 }] },
+  };
+  assert.equal(phaserPlotWeatherLocked("p1", {}, withGuardian, day2Now), false);
+
+  // Winter Guardian placed AFTER startAt -> NOT protected
+  const lateGuardian = {
+    ...baseGame,
+    collectibles: { "Winter Guardian": [{ coordinates: { x: 0, y: 0 }, placedAt: winterStart + 1000 }] },
+  };
+  assert.equal(phaserPlotWeatherLocked("p1", {}, lateGuardian, day2Now), true);
+
+  // Fresh Thaw Stone placed mid-event -> protected immediately
+  const freshThaw = {
+    ...baseGame,
+    collectibles: { "Thaw Stone": [{ coordinates: { x: 1, y: 1 }, placedAt: day2Now - 5000 }] },
+  };
+  assert.equal(phaserPlotWeatherLocked("p1", {}, freshThaw, day2Now), false);
+
+  // Spent Thaw Stone from an earlier Great Freeze (usedUntil < freezeEnd) -> NOT protected
+  const spentThaw = {
+    ...baseGame,
+    collectibles: { "Thaw Stone": [{ coordinates: { x: 1, y: 1 }, placedAt: winterStart - 10 * DAY, usedUntil: winterStart - DAY }] },
+  };
+  assert.equal(phaserPlotWeatherLocked("p1", {}, spentThaw, day2Now), true);
+
+  // Spent Sandbag from earlier flood does not protect current flood
+  const springStart = Date.UTC(2024, 11, 16); // week 0 = spring
+  const floodSpentSandbag = {
+    collectibles: { Sandbag: [{ coordinates: { x: 0, y: 0 }, placedAt: springStart - 10 * DAY, usedUntil: springStart - DAY }] },
+    weather: { forecast: [{ name: "flood", startAt: springStart, endAt: springStart + 120000 }] },
+  };
+  assert.deepEqual(weatherFloodWindows(floodSpentSandbag), [{ from: springStart, to: springStart + 120000, speed: 0.5 }]);
+
+  // Tornado multi-day helper checks Autumn Guardian, Balk, and multi-copy rules
+  const autumnStart = Date.UTC(2024, 11, 16) + 2 * 7 * DAY; // week 2 = autumn
+  const tornadoEnd = autumnStart + 3 * DAY;
+  const tornadoNow = autumnStart + 40 * 3600000;
+  const tornadoGame = {
+    collectibles: {},
+    buildings: {
+      "Fire Pit": [
+        { id: "fp1", coordinates: { x: 0, y: 0 } },
+        { id: "fp2", coordinates: { x: 2, y: 0 } },
+      ],
+    },
+    weather: {
+      forecast: [{ name: "tornado", startAt: autumnStart, endAt: tornadoEnd }],
+      tornado: { startAt: autumnStart, buildings: [{ name: "Fire Pit", id: "fp1" }] },
+    },
+  };
+  assert.equal(Boolean(weatherUnprotectedThreat(tornadoGame, "tornado", tornadoNow)), true);
+  assert.equal(isBuildingTornadoDisabled(tornadoGame, "Fire Pit", "fp1", tornadoNow), true);
+  assert.equal(isBuildingTornadoDisabled(tornadoGame, "Fire Pit", "fp2", tornadoNow), false);
+  // Not all placed copies are disabled -> without id returns false
+  assert.equal(isBuildingTornadoDisabled(tornadoGame, "Fire Pit", undefined, tornadoNow), false);
+  // Both copies disabled -> without id returns true
+  tornadoGame.weather.tornado.buildings.push({ name: "Fire Pit", id: "fp2" });
+  assert.equal(isBuildingTornadoDisabled(tornadoGame, "Fire Pit", undefined, tornadoNow), true);
+  // Autumn Guardian placed before startAt unlocks all
+  tornadoGame.collectibles["Autumn Guardian"] = [{ coordinates: { x: 1, y: 1 }, placedAt: autumnStart - 1000 }];
+  assert.equal(isBuildingTornadoDisabled(tornadoGame, "Fire Pit", "fp1", tornadoNow), false);
+});

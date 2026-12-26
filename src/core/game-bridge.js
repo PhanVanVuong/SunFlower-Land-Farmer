@@ -249,16 +249,131 @@
     }
     return periods;
   }
+  const WEATHER_GUARDIANS = {
+    spring: "Spring Guardian",
+    summer: "Summer Guardian",
+    autumn: "Autumn Guardian",
+    winter: "Winter Guardian",
+  };
+  const WEATHER_THREAT_ITEMS = {
+    flood: "Sandbag",
+    tornado: "Balk",
+    insectPlague: "Pest Smoker",
+    greatFreeze: "Thaw Stone",
+    heavyRains: "Merino Wool Insulation",
+  };
+  const WEATHER_ITEM_EVENTS = {
+    Sandbag: "flood",
+    Balk: "tornado",
+    "Pest Smoker": "insectPlague",
+    "Thaw Stone": "greatFreeze",
+    "Merino Wool Insulation": "heavyRains",
+  };
+  const FIRST_SEASON_WEEK_START_AT = Date.UTC(2024, 11, 16);
+  function weatherSeasonAt(at) {
+    const days = Math.floor((at - FIRST_SEASON_WEEK_START_AT) / 86400000);
+    const weeks = Math.max(Math.floor(days / 7), 0);
+    return ["spring", "summer", "autumn", "winter"][weeks % 4];
+  }
+  function weatherGuardianOutAt(game, startAt) {
+    const guardian = WEATHER_GUARDIANS[weatherSeasonAt(startAt)];
+    if (!guardian) return false;
+    const placed = collectibleSurfaces(game).some(s =>
+      (s?.[guardian] || []).some(p => p && p.coordinates !== undefined && (p.placedAt ?? 0) <= startAt));
+    if (placed) return true;
+    return (game?.boostHistory?.[guardian] || []).some(w =>
+      Number.isFinite(w?.from) && Number.isFinite(w?.to) && w.from <= startAt && startAt < w.to);
+  }
+  function weatherIsCoveredByGuardian(game, event) {
+    return Boolean(event?.name && event.name !== "heavyRains" && Number.isFinite(event.startAt) &&
+      weatherGuardianOutAt(game, event.startAt));
+  }
+  function weatherEventsList(game) {
+    if (game?.island?.type === "basic") return [];
+    return Array.isArray(game?.weather?.forecast) ? game.weather.forecast : [];
+  }
+  function weatherFindUsedEvent(game, item, from, to, events) {
+    const eventName = WEATHER_ITEM_EVENTS[item];
+    if (!eventName) return undefined;
+    return events.find(ev =>
+      ev?.name === eventName && Number.isFinite(ev.startAt) && Number.isFinite(ev.endAt) &&
+      ev.startAt < to && from < ev.endAt && !weatherIsCoveredByGuardian(game, ev));
+  }
+  function weatherItemUsedUntil(game, item, placement, events, now) {
+    if (placement?.usedUntil !== undefined) return placement.usedUntil;
+    if (!placement || placement.coordinates === undefined) return undefined;
+    const from = Math.max(Number(placement.placedAt ?? 0), Number(placement.weatherCheckedUntil ?? 0));
+    return weatherFindUsedEvent(game, item, from, now, events)?.endAt;
+  }
+  function weatherUnprotectedThreat(game, name, now = Date.now()) {
+    const events = weatherEventsList(game);
+    const event = events.find(ev =>
+      ev?.name === name && Number.isFinite(ev.startAt) && Number.isFinite(ev.endAt) &&
+      ev.startAt <= now && now < ev.endAt);
+    if (!event || weatherIsCoveredByGuardian(game, event)) return null;
+    const item = WEATHER_THREAT_ITEMS[name];
+    if (item) {
+      const covered = collectibleSurfaces(game).some(s =>
+        (s?.[item] || []).some(p => {
+          if (!p || p.coordinates === undefined) return false;
+          const usedUntil = weatherItemUsedUntil(game, item, p, events, now);
+          return usedUntil === undefined || usedUntil === event.endAt;
+        }));
+      if (covered) return null;
+    }
+    return event;
+  }
+  function isBuildingTornadoDisabled(game, name, id = undefined, now = Date.now()) {
+    if (!game || !name) return false;
+    const pick = game.weather?.tornado;
+    if (!Array.isArray(pick?.buildings) || !pick.buildings.length) return false;
+    const hasForecast = Array.isArray(game.weather?.forecast);
+    if (hasForecast) {
+      const active = weatherUnprotectedThreat(game, "tornado", now);
+      if (!active || pick.startAt !== active.startAt) return false;
+    } else {
+      const calTornado = game.calendar?.tornado;
+      if (calTornado && (calTornado.protected || new Date(calTornado.startedAt || 0).getTime() <= now - 86400000)) return false;
+      if (!calTornado && (!pick.startAt || pick.startAt <= now - 86400000)) return false;
+    }
+    const copies = (game.buildings?.[name] || []).filter(b => id === undefined || b?.id === id);
+    const placed = copies.filter(b => b?.coordinates !== undefined);
+    const checked = id === undefined && placed.length > 0 ? placed : copies;
+    return checked.length > 0 && checked.every(b =>
+      pick.buildings.some(p => p?.name === name && p?.id === b?.id));
+  }
   function weatherFloodWindows(game) {
-    const forecast = Array.isArray(game?.weather?.forecast) ? game.weather.forecast : [];
-    const floods = forecast.filter(ev => ev?.name === "flood" && Number.isFinite(ev.startAt) && Number.isFinite(ev.endAt) && ev.endAt > ev.startAt);
+    const events = weatherEventsList(game);
+    const floods = events.filter(ev => ev?.name === "flood" && Number.isFinite(ev.startAt) && Number.isFinite(ev.endAt) && ev.endAt > ev.startAt);
     if (!floods.length) return [];
     const surfaces = collectibleSurfaces(game);
-    const guardianNames = ["Spring Guardian", "Summer Guardian", "Autumn Guardian", "Winter Guardian"];
-    const hasGuardian = guardianNames.some(g => surfaces.some(s => s?.[g]?.some(i => i?.coordinates)) || (game?.boostHistory?.[g]?.length > 0));
-    const hasSandbag = surfaces.some(s => s?.Sandbag?.some(i => i?.coordinates)) || (game?.boostHistory?.Sandbag?.length > 0);
-    if (hasGuardian || hasSandbag) return [];
-    return mergeBoostWindows(floods.map(ev => ({ from: ev.startAt, to: ev.endAt, speed: 0.5 })));
+    const sandbagHistory = (game?.boostHistory?.Sandbag || []).filter(w => Number.isFinite(w?.from) && Number.isFinite(w?.to) && w.to > w.from);
+    const placedSandbags = surfaces.flatMap(s => (s?.Sandbag || []).filter(p => p && p.coordinates !== undefined));
+    const uncovered = [];
+    for (const ev of floods) {
+      if (weatherIsCoveredByGuardian(game, ev)) continue;
+      const covers = [];
+      for (const w of sandbagHistory) {
+        const from = Math.max(ev.startAt, w.from), to = Math.min(ev.endAt, w.to);
+        if (to > from) covers.push({ from, to, speed: 1 });
+      }
+      for (const p of placedSandbags) {
+        const matched = p.usedUntil !== undefined
+          ? p.usedUntil === ev.endAt
+          : weatherFindUsedEvent(game, "Sandbag", Math.max(Number(p.placedAt ?? 0), Number(p.weatherCheckedUntil ?? 0)), Number.MAX_SAFE_INTEGER, events) === ev;
+        if (!matched) continue;
+        const from = Math.max(ev.startAt, Number(p.placedAt ?? 0));
+        if (ev.endAt > from) covers.push({ from, to: ev.endAt, speed: 1 });
+      }
+      const mergedCovers = mergeBoostWindows(covers);
+      let cursor = ev.startAt;
+      for (const c of mergedCovers) {
+        if (c.from > cursor) uncovered.push({ from: cursor, to: c.from, speed: 0.5 });
+        cursor = Math.max(cursor, c.to);
+      }
+      if (cursor < ev.endAt) uncovered.push({ from: cursor, to: ev.endAt, speed: 0.5 });
+    }
+    return mergeBoostWindows(uncovered);
   }
   function mergeBoostWindows(windows) {
     const valid = (windows || []).filter(w => Number.isFinite(w?.from) && Number.isFinite(w?.to) && w.to > w.from);
@@ -340,7 +455,18 @@
     return bounds[bounds.length - 1] + (baseDurationMs - acc);
   }
   function phaserPlotWeatherLocked(id, plot, game, now) {
-    const cal = game.calendar;
+    const freezeEv = weatherUnprotectedThreat(game, "greatFreeze", now);
+    if (freezeEv && game?.weather?.greatFreeze?.startAt === freezeEv.startAt &&
+      Array.isArray(game.weather.greatFreeze.plotIds)) {
+      return game.weather.greatFreeze.plotIds.includes(id) ||
+        game.weather.greatFreeze.plotIds.includes(String(id));
+    }
+    if (weatherEventsList(game).some(ev =>
+      ev?.name === "greatFreeze" && Number.isFinite(ev.startAt) && Number.isFinite(ev.endAt) &&
+      ev.startAt <= now && now < ev.endAt)) {
+      return false;
+    }
+    const cal = game?.calendar;
     if (!cal) return false;
     const active = ["tornado", "tsunami", "greatFreeze"].find(ev => {
       const e = cal[ev];
@@ -348,7 +474,7 @@
     });
     if (!active) return false;
     const frozen = game.weather?.greatFreeze?.plotIds || game.calendar?.greatFreeze?.plotIds;
-    if (active === "greatFreeze" && Array.isArray(frozen)) return frozen.includes(id);
+    if (active === "greatFreeze" && Array.isArray(frozen)) return frozen.includes(id) || frozen.includes(String(id));
     return Boolean(plot?.weather?.[active]);
   }
   function phaserPlotFertile(id, game, now = Date.now()) {

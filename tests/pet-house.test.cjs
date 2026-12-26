@@ -269,3 +269,45 @@ test("pre-cooks allowed foods to maintain keepStock >= 1 and skips foods already
   assert.equal(alreadyQueued.api.tickPet(alreadyQueued.game), false);
   assert.deepEqual(alreadyQueued.cookCalls, []);
 });
+
+test("009-US3: PET_REQUESTS.hard includes all 3 Truffle dishes (67 total) and petSortFoods tie-breaks by PET_FOOD_XP", () => {
+  const { PET_REQUEST_FOOD_XP, PET_REQUESTS, PET_FOOD_XP, PET_ALL_FOODS, petFilteredRequests, petSortFoods } = new Function(
+    `${constants}
+     const uiEl = () => null;
+     ${petBody}
+     return { PET_REQUEST_FOOD_XP, PET_REQUESTS, PET_FOOD_XP, PET_ALL_FOODS, petFilteredRequests, petSortFoods };`
+  )();
+
+  assert.equal(PET_ALL_FOODS.length, 67);
+  for (const dish of ["Ember-Roasted Truffle Potatoes", "Truffle Cake", "Creamy Truffle Risotto"]) {
+    assert.ok(PET_REQUESTS.hard.includes(dish), `${dish} must be in PET_REQUESTS.hard`);
+    assert.ok(PET_ALL_FOODS.includes(dish), `${dish} must be in PET_ALL_FOODS`);
+  }
+  assert.equal(PET_FOOD_XP["Ember-Roasted Truffle Potatoes"], 160);
+  assert.equal(PET_FOOD_XP["Truffle Cake"], 515);
+  assert.equal(PET_FOOD_XP["Creamy Truffle Risotto"], 515);
+  assert.equal(PET_REQUEST_FOOD_XP.easy["Mashed Potato"], 10);
+  assert.equal(PET_REQUEST_FOOD_XP.easy["Popcorn"], 30);
+
+  // Level 10+ pet keeps the new Truffle Hard requests
+  const filtered = petFilteredRequests({
+    experience: 5000,
+    requests: { food: ["Mashed Potato", "Boiled Eggs", "Truffle Cake", "Ember-Roasted Truffle Potatoes"] },
+  }, false, Date.now());
+  assert.deepEqual(filtered, ["Mashed Potato", "Boiled Eggs", "Truffle Cake", "Ember-Roasted Truffle Potatoes"]);
+
+  // Easy order: tier easy->medium->hard, within same tier XP ascending
+  const sample = ["Truffle Cake", "Cabbage Cake", "Popcorn", "Mashed Potato", "Pancakes", "Boiled Eggs", "Ember-Roasted Truffle Potatoes"];
+  assert.deepEqual(petSortFoods(sample, "easy"), [
+    "Mashed Potato", "Popcorn",
+    "Boiled Eggs", "Pancakes",
+    "Cabbage Cake", "Ember-Roasted Truffle Potatoes", "Truffle Cake",
+  ]);
+
+  // Hard order: tier hard->medium->easy, within same tier XP descending
+  assert.deepEqual(petSortFoods(sample, "hard"), [
+    "Truffle Cake", "Ember-Roasted Truffle Potatoes", "Cabbage Cake",
+    "Pancakes", "Boiled Eggs",
+    "Popcorn", "Mashed Potato",
+  ]);
+});

@@ -63,6 +63,9 @@
       : Number(game.inventory?.[recipe?.name] || 0);
   }
   function isCraftingBoxDisabled(game, now = Date.now()) {
+    if (typeof isBuildingTornadoDisabled === "function") {
+      return isBuildingTornadoDisabled(game, "Crafting Box", undefined, now);
+    }
     const calTornado = game.calendar?.tornado;
     const pick = game.weather?.tornado;
     if (!Array.isArray(pick?.buildings) || !pick.buildings.length) return false;

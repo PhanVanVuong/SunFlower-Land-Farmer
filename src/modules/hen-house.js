@@ -168,6 +168,12 @@
     return new Set(entries.map(([id]) => id).filter(id => !locked.has(id)));
   }
   function henSchedule(game, now = Date.now()) {
+    if (typeof isBuildingTornadoDisabled === "function" &&
+      isBuildingTornadoDisabled(game, "Hen House", undefined, now)) {
+      const label = uiEl("hen-timing-status");
+      if (label) label.textContent = "Hen House đang bị khóa bởi bão Tornado.";
+      return { ready: false, next: Infinity, nextKind: "" };
+    }
     let ready = false, next = Infinity, nextKind = "";
     const considerNext = (at, kind) => {
       if (Number.isFinite(at) && at < next) { next = at; nextKind = kind; }
@@ -647,6 +653,13 @@
         activeKind || pending || preparedTarget || power || saving || compostTask || honeyTask || itemSelection) return false;
       const now = Date.now();
       if (now < (tickHen._cooldownUntil || 0)) return false;
+      if (typeof isBuildingTornadoDisabled === "function" &&
+        isBuildingTornadoDisabled(startGame, "Hen House", undefined, now)) {
+        const label = uiEl("hen-timing-status");
+        if (label) label.textContent = "Hen House đang bị khóa bởi bão Tornado.";
+        nextHenCheck = now + 15000;
+        return false;
+      }
       const bounty = henBountyMatch(startGame, now);
       if (bounty) {
         const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);

@@ -329,3 +329,78 @@ test('refined-salt-amount: blank = unlimited, 0 = skip, positive integer decreme
   controls['refined-salt-amount'].value = '2';
   assert.equal(sw(g)?.recipe, 'Refined Salt');
 });
+
+test('009-US2: Tornado guard blocks Aging Shed in tickSalt and Composters in tickComposter', () => {
+  const fermConstBody = source.slice(
+    source.indexOf('  const FERMENTATION_STATIC_RECIPES ='),
+    source.indexOf('  const COOKING_FOODS =')
+  );
+  const fermWorkBody = source.slice(
+    source.indexOf('  function fermentationWork('),
+    source.indexOf('  function saltWork(')
+  );
+  const tickSaltBody = source.slice(source.indexOf('  function tickSalt('), source.indexOf('  let honeyTask ='));
+  const compostBody = source.slice(source.indexOf('  function tickComposter('), source.indexOf('  let axeRestockTask ='));
+
+  const sent = [];
+  const opened = [];
+  const controls = {
+    'auto-salt': { checked: true },
+    'ferm-status': { textContent: '' },
+    'compost-bin': { checked: true },
+    'compost-turbo': { checked: false },
+    'compost-premium': { checked: false },
+  };
+  const game = {
+    buildings: {
+      'Aging Shed': [{ id: 'as-1', coordinates: { x: 1, y: 1 }, readyAt: 0 }],
+      'Compost Bin': [{ id: 'cb-1', coordinates: { x: 2, y: 2 }, readyAt: 0 }],
+    },
+    agingShed: { level: 1, racks: { spice: [], fermentation: [{ id: 'f1', recipe: 'Pickled Radish', readyAt: 1 }] } },
+    inventory: { Salt: 20 },
+    bumpkin: { skills: {} },
+  };
+  const disabledNames = new Set(['Aging Shed', 'Compost Bin']);
+  const deps = {
+    saltWork,
+    ui: { querySelector: () => ({ checked: true }) },
+    uiEl: id => controls[id] || { checked: false, value: 'none' },
+    errorDialogSnapshot: () => ({ dialogs: [], blocked: false }),
+    reactRoot: () => null,
+    fibers: () => [],
+    gameContext: () => ({ gameService: { getSnapshot: () => ({ context: { state: game, actions: [] }, matches: () => true }), send: e => sent.push(e) } }),
+    gameBridge: () => ({ dispatch: e => sent.push(e) }),
+    isBuildingTornadoDisabled: (_g, name) => disabledNames.has(name),
+    openPhaserModal: (_nodes, kind, opts) => { opened.push({ kind, opts }); return true; },
+    document: { querySelectorAll: () => [] },
+    visible: () => false,
+    clickableElement: () => null,
+    hitPoint: () => null,
+    compostClick: () => false,
+    requirementsAvailable: () => true,
+    enabled: { compost: true },
+    log: () => {},
+    stop: m => assert.fail(m),
+    saveSettings: () => {},
+  };
+  const api = new Function(
+    ...Object.keys(deps),
+    `let saltTask = null, nextSaltCheck = 0, agingRackCap = null, saving = null, activeKind = null, pending = null, preparedTarget = null, itemSelection = null, power = null, henTask = null, compostTask = null, honeyTask = null, seedBuyTask = null, axeRestockTask = null;
+     const compostTypes = { "Compost Bin": "compost-bin", "Turbo Composter": "compost-turbo", "Premium Composter": "compost-premium" };
+     const compostRetry = new Map(), compostBlocked = new Map();
+     ${fermConstBody}
+     ${fermWorkBody}
+     ${runnerBody}
+     ${tickSaltBody}
+     ${compostBody}
+     return { tickSalt, tickComposter, compostRetry };`
+  )(...Object.values(deps));
+
+  assert.equal(api.tickSalt(game), false);
+  assert.equal(sent.length, 0);
+  assert.match(controls['ferm-status'].textContent, /Aging Shed đang bị khóa bởi bão Tornado/);
+
+  assert.equal(api.tickComposter(game), false);
+  assert.equal(opened.length, 0);
+  assert.ok((api.compostRetry.get('Compost Bin') || 0) > Date.now());
+});

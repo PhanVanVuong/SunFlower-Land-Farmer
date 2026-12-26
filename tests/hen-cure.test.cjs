@@ -315,3 +315,55 @@ test("007-US3: henSchedule tracks sleeping sick Bounty awakeAt and tickHen._cool
   now += 30_000;
   assert.equal(api.tickHen(game), true);
 });
+
+test("009-US2: Tornado guard blocks Hen House in henSchedule and tickHen with Vietnamese status", () => {
+  const now = 200_000;
+  const controls = {
+    "auto-hen": { checked: true },
+    "hen-care": { checked: false },
+    "hen-feed": { checked: true },
+    "hen-collect": { checked: false },
+    "hen-cure": { checked: false },
+    "hen-timing-status": { textContent: "" },
+  };
+  const game = {
+    inventory: { "Kernel Blend": 5 },
+    henHouse: {
+      level: 1,
+      animals: { c1: { type: "Chicken", state: "idle", experience: 0, asleepAt: 0, awakeAt: 0 } },
+    },
+  };
+  const deps = {
+    uiEl: id => controls[id],
+    Date: class FakeDate extends Date { static now() { return now; } },
+    isBuildingTornadoDisabled: (_g, name) => name === "Hen House",
+    errorDialogSnapshot: () => ({ blocked: false, dialogs: [] }),
+    fibers: () => [],
+    reactRoot: () => null,
+    gameContext: () => ({ gameService: { getSnapshot: () => ({ matches: s => s === "playing", context: { state: game, actions: [] } }) } }),
+    gameBridge: () => ({ navigateTo: () => assert.fail("Must not enter Hen House during Tornado") }),
+    location: { hash: "", pathname: "/", href: "https://sunflower-land.com/" },
+    document: { querySelectorAll: () => [], querySelector: () => null },
+    visible: () => false,
+    log: () => {},
+    stop: msg => assert.fail(`Unexpected stop: ${msg}`),
+    status: { textContent: "" },
+    fingerprint: JSON.stringify,
+  };
+  const api = new Function(
+    ...Object.keys(deps),
+    `let henTask = null, nextHenCheck = 0, activeKind = null, pending = null, preparedTarget = null, power = null, saving = null, compostTask = null, honeyTask = null, itemSelection = null, initialURL = '', lastMapBoard = null;
+     const henTools = new Set(), henBlockedMeals = new Map();
+     ${scheduleBody}
+     ${tickBody}
+     return { henSchedule, tickHen, getTask: () => henTask };`
+  )(...Object.values(deps));
+
+  const sched = api.henSchedule(game, now);
+  assert.equal(sched.ready, false);
+  assert.equal(sched.next, Infinity);
+  assert.match(controls["hen-timing-status"].textContent, /Hen House đang bị khóa bởi bão Tornado/);
+
+  assert.equal(api.tickHen(game), false);
+  assert.equal(api.getTask(), null);
+});

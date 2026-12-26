@@ -81,7 +81,10 @@
     return [...foods].sort((a, b) => {
       const da = rank[petFoodDifficulty(a)] ?? 1;
       const db = rank[petFoodDifficulty(b)] ?? 1;
-      return order === "easy" ? da - db : db - da;
+      if (da !== db) return order === "easy" ? da - db : db - da;
+      const xa = Number(typeof PET_FOOD_XP !== "undefined" ? PET_FOOD_XP[a] : 0) || 0;
+      const xb = Number(typeof PET_FOOD_XP !== "undefined" ? PET_FOOD_XP[b] : 0) || 0;
+      return order === "easy" ? xa - xb : xb - xa;
     });
   }
   let petListSignature = "";

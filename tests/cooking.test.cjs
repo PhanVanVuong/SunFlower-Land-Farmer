@@ -222,3 +222,123 @@ test('auto-recover on verify timeout closes dialog, defers 30s, and preserves pe
   assert.ok(s.plan().pending, 'pending journal MUST be preserved to prevent duplicate cooking');
   assert.equal(s.dialogs.dialogs.length, 0, 'dialog should be closed on recover');
 });
+
+test('009-US4: cookingQueueReadyAts applies Golden Shrine, Boar Shrine, Gourmet Hourglass, Legendary Shrine, merged Totems, oil, chained VIP queue, and skips Fish Market', () => {
+  const boostBody = source.slice(
+    source.indexOf('  function randomCropId('),
+    source.indexOf('  function phaserPlotWeatherLocked(')
+  );
+  const { cookingQueueReadyAts, cookingHasReady, cookingWaitingUntil, cookingQueueFull } = new Function(
+    `const COOKING_BUILDINGS = { firepit: 'Fire Pit', kitchen: 'Kitchen', bakery: 'Bakery', deli: 'Deli', smoothie: 'Smoothie Shack', fishmarket: 'Fish Market' };
+     const ui = { getElementById: () => null };
+     ${boostBody}
+     ${body}
+     return { cookingQueueReadyAts, cookingHasReady, cookingWaitingUntil, cookingQueueFull };`
+  )();
+
+  const t0 = 1_000_000;
+  // 1) Golden Shrine placed mid-cook speeds up Fire Pit by 1.25x (no double-stacking with Boar Shrine)
+  const b1 = {
+    id: 'fp1',
+    crafting: [{ id: 'j1', name: 'Mashed Potato', startedAt: t0, baseDurationMs: 100000, readyAt: t0 + 100000 }],
+  };
+  const gameGolden = {
+    collectibles: {
+      'Golden Shrine': [{ coordinates: { x: 0, y: 0 }, placedAt: t0 }],
+      'Boar Shrine': [{ coordinates: { x: 1, y: 0 }, createdAt: t0 }],
+    },
+  };
+  // 100000 / 1.25 = 80000 (not 100000 / 1.5625)
+  assert.deepEqual(cookingQueueReadyAts(b1, gameGolden, 'Fire Pit'), [t0 + 80000]);
+  assert.equal(cookingHasReady(b1, [], t0 + 79999, gameGolden, 'firepit'), false);
+  assert.equal(cookingHasReady(b1, [], t0 + 80000, gameGolden, 'firepit'), true);
+  assert.equal(cookingWaitingUntil(b1, [], t0 + 50000, gameGolden, 'firepit'), t0 + 80000);
+  assert.equal(cookingQueueFull(gameGolden, b1, [], t0 + 80000, 'firepit'), false);
+
+  // 2) Merged Totems (2x, NOT 4x) + Gourmet Hourglass (2x) + Legendary Shrine (2x) -> 8x total, chained VIP 4-slot queue
+  const gameStack = {
+    vip: { expiresAt: t0 + 10_000_000 },
+    collectibles: {
+      'Super Totem': [{ coordinates: { x: 0, y: 0 }, createdAt: t0 }],
+      'Time Warp Totem': [{ coordinates: { x: 1, y: 0 }, createdAt: t0 }],
+      'Gourmet Hourglass': [{ coordinates: { x: 2, y: 0 }, createdAt: t0 }],
+      'Legendary Shrine': [{ coordinates: { x: 3, y: 0 }, createdAt: t0 }],
+    },
+  };
+  const bChained = {
+    id: 'fp2',
+    crafting: [
+      { id: 'c1', name: 'Mashed Potato', startedAt: t0, baseDurationMs: 80000, readyAt: t0 + 80000 },
+      { id: 'c2', name: 'Mashed Potato', baseDurationMs: 80000, readyAt: t0 + 160000 },
+      { id: 'c3', name: 'Mashed Potato', baseDurationMs: 80000, readyAt: t0 + 240000 },
+      { id: 'c4', name: 'Mashed Potato', baseDurationMs: 80000, readyAt: t0 + 320000 },
+    ],
+  };
+  assert.deepEqual(cookingQueueReadyAts(bChained, gameStack, 'Fire Pit'), [
+    t0 + 10000, t0 + 20000, t0 + 30000, t0 + 40000,
+  ]);
+  assert.equal(cookingQueueFull(gameStack, bChained, [], t0 + 9999, 'firepit'), true);
+  assert.equal(cookingQueueFull(gameStack, bChained, [], t0 + 10000, 'firepit'), false);
+
+  // 3) Clock-drain oil tank (work-burn with oilRate + legacy clock-burn without oilRate)
+  const bOilWork = {
+    id: 'fp3',
+    oil: 5,
+    oilSettledAt: t0,
+    crafting: [{ id: 'o1', name: 'Mashed Potato', startedAt: t0, baseDurationMs: 100000, readyAt: t0 + 100000, oilBoost: 0.2, oilRate: 1 }],
+  };
+  // oilBoost 0.2 -> speed = 1 / 0.8 = 1.25 -> 100000 / 1.25 = 80000
+  assert.deepEqual(cookingQueueReadyAts(bOilWork, { collectibles: {} }, 'Fire Pit'), [t0 + 80000]);
+
+  const bOilLegacy = {
+    id: 'fp4',
+    oil: 5,
+    oilSettledAt: t0,
+    crafting: [{ id: 'o2', name: 'Mashed Potato', startedAt: t0, baseDurationMs: 100000, readyAt: t0 + 100000, oilBoost: 0.2 }],
+  };
+  assert.deepEqual(cookingQueueReadyAts(bOilLegacy, { collectibles: {} }, 'Fire Pit'), [t0 + 80000]);
+
+  // 4) Fish Market keeps stored readyAt (no cooking boost windows)
+  const bFish = {
+    id: 'fm1',
+    processing: [{ id: 'f1', name: 'Fish Flake', startedAt: t0, baseDurationMs: 100000, readyAt: t0 + 100000 }],
+  };
+  assert.deepEqual(cookingQueueReadyAts(bFish, gameStack, 'Fish Market'), [t0 + 100000]);
+});
+
+test('009-US2: tickCooking skips Tornado-disabled kitchen with Vietnamese status and uses enabled copy when available', () => {
+  const s = setup('firepit');
+  const blocked = new Set(['b1']);
+  const api = new Function(
+    'COOKING_BUILDINGS', 'enabled', 'ui', 'uiEl', 'localStorage', 'fibers', 'reactRoot', 'gameContext',
+    'danger', 'errorDialogSnapshot', 'HTMLElement', 'location', 'powerButton', 'workbenchCloseButton',
+    'workbenchClick', 'log', 'stop', 'saveSettings', 'Option', 'isBuildingTornadoDisabled', 'gameBridge',
+    `let activeKind,pending,preparedTarget,itemSelection,saving,power,woodRow;
+     ${runnerBody}
+     ${body}
+     return { tick: tickCooking, get: () => cookingTask, clear: () => { cookingTask = null; cookingNextCheck.clear(); } };`
+  )(
+    { firepit: 'Fire Pit', deli: 'Deli' }, s.enabled,
+    { getElementById: id => s.controls[id] }, id => s.controls[id],
+    { getItem: k => s.store.get(k), setItem: (k, v) => s.store.set(k, v), removeItem: k => s.store.delete(k) },
+    () => s.nodes, () => null,
+    () => ({ gameService: { getSnapshot: () => ({ context: s.c, matches: () => true }) } }),
+    () => null, () => s.dialogs, s.nodes[0].stateNode.constructor,
+    { href: 'home' }, () => 'Cook', () => 'close',
+    el => { s.clicks.push(el); return true; }, () => {}, msg => s.errors.push(msg), () => {},
+    function(label, value) { this.value = value; },
+    (_g, _name, id) => blocked.has(id),
+    () => null
+  );
+
+  // Only copy b1 is Tornado-disabled -> skips cleanly with Vietnamese status
+  assert.equal(api.tick(s.game, 'firepit'), false);
+  assert.equal(api.get(), null);
+  assert.match(s.controls['firepit-status'].textContent, /Fire Pit đang bị khóa bởi bão Tornado/);
+
+  // Adding an enabled second copy b2 -> picks b2 cleanly
+  s.game.buildings['Fire Pit'].push({ id: 'b2', coordinates: { x: 2, y: 0 }, crafting: [] });
+  api.clear();
+  assert.equal(api.tick(s.game, 'firepit'), true);
+  assert.equal(api.get().buildingId, 'b2');
+});

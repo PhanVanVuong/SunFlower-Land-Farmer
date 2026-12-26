@@ -11,17 +11,91 @@
     if (building?.processing) return [building.processing];
     return [];
   }
-  function cookingHasReady(building, nodes, now = Date.now()) {
-    return buildingJobs(building).some(job => Number.isFinite(job.readyAt) && job.readyAt <= now) ||
+  const COOKING_BOOST_SPEED = {
+    "Super Totem": 2,
+    "Time Warp Totem": 2,
+    "Gourmet Hourglass": 2,
+    "Legendary Shrine": 2,
+    "Boar Shrine": 1.25,
+  };
+  const COOKING_OIL_RATE = { "Fire Pit": 1, Kitchen: 5, "Smoothie Shack": 8, Bakery: 10, Deli: 12 };
+  const COOKING_OIL_CLOCK_RATE = { "Fire Pit": 1.25, Kitchen: 6.75, "Smoothie Shack": 11.5, Bakery: 15.5, Deli: 20 };
+  function cookingQueueReadyAts(building, game = null, buildingName = null) {
+    const jobs = buildingJobs(building);
+    if (!jobs.length) return [];
+    if (buildingName === "Fish Market" || Array.isArray(building?.processing) || !game ||
+      typeof collectBoostWindows !== "function" || typeof computeReadyAt !== "function" ||
+      typeof workAccruedAt !== "function") {
+      return jobs.map(job => Number(job.readyAt));
+    }
+    const windows = collectBoostWindows(game, COOKING_BOOST_SPEED);
+    const oil = building?.oilSettledAt !== undefined && COOKING_OIL_RATE[buildingName]
+      ? {
+          tank: Math.max(Number(building.oil || 0), 0),
+          settledAt: Number(building.oilSettledAt),
+          ratePerDay: COOKING_OIL_RATE[buildingName],
+          clockRatePerDay: COOKING_OIL_CLOCK_RATE[buildingName],
+        }
+      : null;
+    const DAY = 86400000;
+    let previousReadyAt;
+    let tank = oil ? oil.tank : 0;
+    return jobs.map(recipe => {
+      const baseDurationMs = recipe?.baseDurationMs;
+      const startedAt = recipe?.startedAt ?? previousReadyAt;
+      if (baseDurationMs === undefined || startedAt === undefined) {
+        previousReadyAt = Number(recipe?.readyAt);
+        return previousReadyAt;
+      }
+      if (!oil || recipe?.oilBoost === undefined || tank <= 0) {
+        const readyAt = computeReadyAt(startedAt, baseDurationMs, windows);
+        previousReadyAt = readyAt;
+        return readyAt;
+      }
+      const from = Math.max(startedAt, oil.settledAt);
+      const speed = 1 / (1 - recipe.oilBoost);
+      if (recipe.oilRate === undefined) {
+        const fuelled = { from, to: from + (tank / oil.clockRatePerDay) * DAY, speed };
+        const readyAt = computeReadyAt(startedAt, baseDurationMs, [...windows, fuelled]);
+        previousReadyAt = readyAt;
+        const to = Math.min(readyAt, fuelled.to);
+        if (to > from) tank -= ((to - from) / DAY) * oil.clockRatePerDay;
+        return readyAt;
+      }
+      const oilRate = recipe.oilRate;
+      if (!(oilRate > 0)) {
+        const readyAt = computeReadyAt(startedAt, baseDurationMs, windows);
+        previousReadyAt = readyAt;
+        return readyAt;
+      }
+      const fuelledWork = Math.min(
+        baseDurationMs - workAccruedAt(startedAt, from, windows),
+        (tank / oilRate) * DAY
+      );
+      if (!(fuelledWork > 0)) {
+        const readyAt = computeReadyAt(startedAt, baseDurationMs, windows);
+        previousReadyAt = readyAt;
+        return readyAt;
+      }
+      const to = computeReadyAt(from, fuelledWork, [...windows, { from, to: from + fuelledWork, speed }]);
+      const readyAt = computeReadyAt(startedAt, baseDurationMs, [...windows, { from, to, speed }]);
+      previousReadyAt = readyAt;
+      tank -= (fuelledWork / DAY) * oilRate;
+      return readyAt;
+    });
+  }
+  function cookingHasReady(building, nodes, now = Date.now(), game = null, kind = null) {
+    const readyAts = cookingQueueReadyAts(building, game, kind ? COOKING_BUILDINGS[kind] : null);
+    return readyAts.some(t => Number.isFinite(t) && t <= now) ||
       nodes.some(node => node.memoizedProps?.buildingId === building.id && node.memoizedProps.readyRecipes?.length > 0);
   }
-  function cookingWaitingUntil(building, nodes, now = Date.now()) {
-    const jobs = buildingJobs(building);
-    if (!jobs.length || jobs.some(job => !Number.isFinite(job.readyAt) || job.readyAt <= now)) return 0;
+  function cookingWaitingUntil(building, nodes, now = Date.now(), game = null, kind = null) {
+    const readyAts = cookingQueueReadyAts(building, game, kind ? COOKING_BUILDINGS[kind] : null);
+    if (!readyAts.length || readyAts.some(t => !Number.isFinite(t) || t <= now)) return 0;
     // A live ready recipe takes precedence over stored timers (boosts can shorten them).
     if (nodes.some(node => node.memoizedProps?.buildingId === building.id &&
       node.memoizedProps.readyRecipes?.length > 0)) return 0;
-    return Math.min(...jobs.map(job => job.readyAt));
+    return Math.min(...readyAts);
   }
   function cookingCapacity(game, now = Date.now(), kind = null) {
     if (kind === "fishmarket" && fishmarketSingleSlot) return 1;
@@ -42,8 +116,9 @@
       return displayed.length === jobs.length && displayed.every(job => keys.has(identity(job)));
     });
     if (live) return !!live.cooking && live.readyRecipes.length === 0;
-    // If the UI is not mounted, only defer while every stored timer is in the future.
-    return jobs.every(job => Number.isFinite(job.readyAt) && job.readyAt > now);
+    // If the UI is not mounted, only defer while every derived timer is in the future.
+    const readyAts = cookingQueueReadyAts(building, game, kind ? COOKING_BUILDINGS[kind] : null);
+    return readyAts.every(t => Number.isFinite(t) && t > now);
   }
   function cookingPlanKey(farmId, kind) { return `sfl-cooking-v1:${farmId}:${kind}`; }
   function writeCookingPlan(key, plan) {
@@ -127,12 +202,27 @@
         plan = { food, target, done: 0, slotRank };
         writeCookingPlan(key, plan);
       }
-      const buildings = game.buildings?.[COOKING_BUILDINGS[kind]] || [];
+      const now = Date.now();
+      const bName = COOKING_BUILDINGS[kind];
+      const buildings = game.buildings?.[bName] || [];
+      const isTornadoBlocked = b => typeof isBuildingTornadoDisabled === "function" &&
+        isBuildingTornadoDisabled(game, bName, b.id, now);
+      const placedReady = buildings.filter(b => b.coordinates && (b.readyAt || 0) <= now);
       const building = plan.pending ? buildings.find(b => b.id === plan.pending.buildingId) :
-        buildings.find(b => b.coordinates && (b.readyAt || 0) <= Date.now());
-      if (!building?.coordinates) { label.textContent = `Chưa có ${COOKING_BUILDINGS[kind]} đã xây trên đảo.`; return false; }
-      const waitingUntil = cookingWaitingUntil(building, nodes);
-      const hasReady = cookingHasReady(building, nodes);
+        placedReady.find(b => !isTornadoBlocked(b));
+      if (!plan.pending && !building && placedReady.length > 0 && placedReady.every(isTornadoBlocked)) {
+        label.textContent = `${bName} đang bị khóa bởi bão Tornado.`;
+        cookingNextCheck.set(kind, now + 15000);
+        return false;
+      }
+      if (!building?.coordinates) { label.textContent = `Chưa có ${bName} đã xây trên đảo.`; return false; }
+      if (plan.pending && isTornadoBlocked(building)) {
+        label.textContent = `${bName} đang bị khóa bởi bão Tornado.`;
+        cookingNextCheck.set(kind, now + 15000);
+        return false;
+      }
+      const waitingUntil = cookingWaitingUntil(building, nodes, now, game, kind);
+      const hasReady = cookingHasReady(building, nodes, now, game, kind);
       if (!plan.pending && !hasReady && (cookingQueueFull(game, building, nodes, Date.now(), kind) ||
         plan.done >= plan.target)) {
         label.textContent = waitingUntil

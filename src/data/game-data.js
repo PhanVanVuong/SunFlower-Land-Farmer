@@ -89,10 +89,41 @@
     smoothie: ["Purple Smoothie", "Orange Juice", "Apple Juice", "Power Smoothie", "Bumpkin Detox", "Banana Blast", "Grape Juice", "The Lot", "Carrot Juice", "Quick Juice", "Slow Juice", "Sour Shake"],
     fishmarket: ["Fish Flake", "Fish Stick", "Crab Stick", "Fish Oil"],
   };
+  const PET_REQUEST_FOOD_XP = {
+    easy: {
+      "Mashed Potato": 10, "Rhubarb Tart": 10, "Pumpkin Soup": 10, "Reindeer Carrot": 15,
+      "Bumpkin Broth": 20, Popcorn: 30, "Sunflower Crunch": 15, "Roast Veggies": 25,
+      "Club Sandwich": 25, "Fruit Salad": 30, Cheese: 10, "Quick Juice": 20,
+      "Carrot Juice": 30, "Purple Smoothie": 30,
+    },
+    medium: {
+      "Boiled Eggs": 50, "Cabbers n Mash": 65, "Fried Tofu": 85, "Kale Stew": 85,
+      "Cauliflower Burger": 65, "Bumpkin Salad": 70, "Goblin's Treat": 95, Pancakes: 135,
+      "Bumpkin ganoush": 135, "Tofu Scramble": 130, "Sunflower Cake": 95, Cornbread: 105,
+      "Pumpkin Cake": 105, "Potato Cake": 105, "Apple Pie": 110, "Orange Cake": 115,
+      "Carrot Cake": 115, "Fermented Carrots": 65, "Blueberry Jam": 95, Sauerkraut: 95,
+      "Fancy Fries": 130, "Orange Juice": 80, "Apple Juice": 95, "Power Smoothie": 115,
+      "Bumpkin Detox": 130, "Sour Shake": 130,
+    },
+    hard: {
+      "Kale Omelette": 175, "Rice Bun": 255, Antipasto: 275, "Pizza Margherita": 515,
+      "Bumpkin Roast": 250, "Goblin Brunch": 250, "Steamed Red Rice": 275, "Caprese Salad": 385,
+      "Spaghetti al Limone": 515, "Cabbage Cake": 150, "Wheat Cake": 165, "Cauliflower Cake": 170,
+      "Radish Cake": 175, "Beetroot Cake": 175, "Parsnip Cake": 180, "Eggplant Cake": 185,
+      "Honey Cake": 315, "Lemon Cheesecake": 515, "Blue Cheese": 385, "Honey Cheddar": 515,
+      "Banana Blast": 175, "Grape Juice": 285, "Slow Juice": 430, "The Lot": 195,
+      "Ember-Roasted Truffle Potatoes": 160, "Truffle Cake": 515, "Creamy Truffle Risotto": 515,
+    },
+  };
   const PET_REQUESTS = {
-    easy: ["Mashed Potato", "Rhubarb Tart", "Pumpkin Soup", "Reindeer Carrot", "Bumpkin Broth", "Popcorn", "Sunflower Crunch", "Roast Veggies", "Club Sandwich", "Fruit Salad", "Cheese", "Quick Juice", "Carrot Juice", "Purple Smoothie"],
-    medium: ["Boiled Eggs", "Cabbers n Mash", "Fried Tofu", "Kale Stew", "Cauliflower Burger", "Bumpkin Salad", "Goblin's Treat", "Pancakes", "Bumpkin ganoush", "Tofu Scramble", "Sunflower Cake", "Cornbread", "Pumpkin Cake", "Potato Cake", "Apple Pie", "Orange Cake", "Carrot Cake", "Fermented Carrots", "Blueberry Jam", "Sauerkraut", "Fancy Fries", "Orange Juice", "Apple Juice", "Power Smoothie", "Bumpkin Detox", "Sour Shake"],
-    hard: ["Kale Omelette", "Rice Bun", "Antipasto", "Pizza Margherita", "Bumpkin Roast", "Goblin Brunch", "Steamed Red Rice", "Caprese Salad", "Spaghetti al Limone", "Cabbage Cake", "Wheat Cake", "Cauliflower Cake", "Radish Cake", "Beetroot Cake", "Parsnip Cake", "Eggplant Cake", "Honey Cake", "Lemon Cheesecake", "Blue Cheese", "Honey Cheddar", "Banana Blast", "Grape Juice", "Slow Juice", "The Lot"],
+    easy: Object.keys(PET_REQUEST_FOOD_XP.easy),
+    medium: Object.keys(PET_REQUEST_FOOD_XP.medium),
+    hard: Object.keys(PET_REQUEST_FOOD_XP.hard),
+  };
+  const PET_FOOD_XP = {
+    ...PET_REQUEST_FOOD_XP.easy,
+    ...PET_REQUEST_FOOD_XP.medium,
+    ...PET_REQUEST_FOOD_XP.hard,
   };
   const PET_ALL_FOODS = [...new Set([...PET_REQUESTS.easy, ...PET_REQUESTS.medium, ...PET_REQUESTS.hard])];
   const PET_FOOD_ID = food => `pet-food-${food.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;

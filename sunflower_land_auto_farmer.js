@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.53
+// @version      1.5.54
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -258,10 +258,41 @@
     smoothie: ["Purple Smoothie", "Orange Juice", "Apple Juice", "Power Smoothie", "Bumpkin Detox", "Banana Blast", "Grape Juice", "The Lot", "Carrot Juice", "Quick Juice", "Slow Juice", "Sour Shake"],
     fishmarket: ["Fish Flake", "Fish Stick", "Crab Stick", "Fish Oil"],
   };
+  const PET_REQUEST_FOOD_XP = {
+    easy: {
+      "Mashed Potato": 10, "Rhubarb Tart": 10, "Pumpkin Soup": 10, "Reindeer Carrot": 15,
+      "Bumpkin Broth": 20, Popcorn: 30, "Sunflower Crunch": 15, "Roast Veggies": 25,
+      "Club Sandwich": 25, "Fruit Salad": 30, Cheese: 10, "Quick Juice": 20,
+      "Carrot Juice": 30, "Purple Smoothie": 30,
+    },
+    medium: {
+      "Boiled Eggs": 50, "Cabbers n Mash": 65, "Fried Tofu": 85, "Kale Stew": 85,
+      "Cauliflower Burger": 65, "Bumpkin Salad": 70, "Goblin's Treat": 95, Pancakes: 135,
+      "Bumpkin ganoush": 135, "Tofu Scramble": 130, "Sunflower Cake": 95, Cornbread: 105,
+      "Pumpkin Cake": 105, "Potato Cake": 105, "Apple Pie": 110, "Orange Cake": 115,
+      "Carrot Cake": 115, "Fermented Carrots": 65, "Blueberry Jam": 95, Sauerkraut: 95,
+      "Fancy Fries": 130, "Orange Juice": 80, "Apple Juice": 95, "Power Smoothie": 115,
+      "Bumpkin Detox": 130, "Sour Shake": 130,
+    },
+    hard: {
+      "Kale Omelette": 175, "Rice Bun": 255, Antipasto: 275, "Pizza Margherita": 515,
+      "Bumpkin Roast": 250, "Goblin Brunch": 250, "Steamed Red Rice": 275, "Caprese Salad": 385,
+      "Spaghetti al Limone": 515, "Cabbage Cake": 150, "Wheat Cake": 165, "Cauliflower Cake": 170,
+      "Radish Cake": 175, "Beetroot Cake": 175, "Parsnip Cake": 180, "Eggplant Cake": 185,
+      "Honey Cake": 315, "Lemon Cheesecake": 515, "Blue Cheese": 385, "Honey Cheddar": 515,
+      "Banana Blast": 175, "Grape Juice": 285, "Slow Juice": 430, "The Lot": 195,
+      "Ember-Roasted Truffle Potatoes": 160, "Truffle Cake": 515, "Creamy Truffle Risotto": 515,
+    },
+  };
   const PET_REQUESTS = {
-    easy: ["Mashed Potato", "Rhubarb Tart", "Pumpkin Soup", "Reindeer Carrot", "Bumpkin Broth", "Popcorn", "Sunflower Crunch", "Roast Veggies", "Club Sandwich", "Fruit Salad", "Cheese", "Quick Juice", "Carrot Juice", "Purple Smoothie"],
-    medium: ["Boiled Eggs", "Cabbers n Mash", "Fried Tofu", "Kale Stew", "Cauliflower Burger", "Bumpkin Salad", "Goblin's Treat", "Pancakes", "Bumpkin ganoush", "Tofu Scramble", "Sunflower Cake", "Cornbread", "Pumpkin Cake", "Potato Cake", "Apple Pie", "Orange Cake", "Carrot Cake", "Fermented Carrots", "Blueberry Jam", "Sauerkraut", "Fancy Fries", "Orange Juice", "Apple Juice", "Power Smoothie", "Bumpkin Detox", "Sour Shake"],
-    hard: ["Kale Omelette", "Rice Bun", "Antipasto", "Pizza Margherita", "Bumpkin Roast", "Goblin Brunch", "Steamed Red Rice", "Caprese Salad", "Spaghetti al Limone", "Cabbage Cake", "Wheat Cake", "Cauliflower Cake", "Radish Cake", "Beetroot Cake", "Parsnip Cake", "Eggplant Cake", "Honey Cake", "Lemon Cheesecake", "Blue Cheese", "Honey Cheddar", "Banana Blast", "Grape Juice", "Slow Juice", "The Lot"],
+    easy: Object.keys(PET_REQUEST_FOOD_XP.easy),
+    medium: Object.keys(PET_REQUEST_FOOD_XP.medium),
+    hard: Object.keys(PET_REQUEST_FOOD_XP.hard),
+  };
+  const PET_FOOD_XP = {
+    ...PET_REQUEST_FOOD_XP.easy,
+    ...PET_REQUEST_FOOD_XP.medium,
+    ...PET_REQUEST_FOOD_XP.hard,
   };
   const PET_ALL_FOODS = [...new Set([...PET_REQUESTS.easy, ...PET_REQUESTS.medium, ...PET_REQUESTS.hard])];
   const PET_FOOD_ID = food => `pet-food-${food.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
@@ -677,7 +708,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     </style>
     <section>
       <div id="drag-handle" title="Giữ và kéo để di chuyển bảng">
-        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.53"}</span></span></div><span id="run-state">Đang tắt</span>
+        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.54"}</span></span></div><span id="run-state">Đang tắt</span>
         <div class="header-actions"><button id="mini-toggle-btn" type="button" title="Bật Auto Farmer" aria-label="Bật Auto Farmer">▶</button><button id="width-btn" type="button" title="Đổi cỡ bảng: Gọn (320px) ↔ Rộng (400px)" aria-label="Mở rộng chiều ngang bảng">↔</button><button id="minimize-btn" type="button" title="Thu nhỏ / Mở rộng" aria-label="Thu nhỏ bảng" aria-expanded="true">−</button></div>
       </div>
       <div id="panel-controls">
@@ -4437,16 +4468,131 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     }
     return periods;
   }
+  const WEATHER_GUARDIANS = {
+    spring: "Spring Guardian",
+    summer: "Summer Guardian",
+    autumn: "Autumn Guardian",
+    winter: "Winter Guardian",
+  };
+  const WEATHER_THREAT_ITEMS = {
+    flood: "Sandbag",
+    tornado: "Balk",
+    insectPlague: "Pest Smoker",
+    greatFreeze: "Thaw Stone",
+    heavyRains: "Merino Wool Insulation",
+  };
+  const WEATHER_ITEM_EVENTS = {
+    Sandbag: "flood",
+    Balk: "tornado",
+    "Pest Smoker": "insectPlague",
+    "Thaw Stone": "greatFreeze",
+    "Merino Wool Insulation": "heavyRains",
+  };
+  const FIRST_SEASON_WEEK_START_AT = Date.UTC(2024, 11, 16);
+  function weatherSeasonAt(at) {
+    const days = Math.floor((at - FIRST_SEASON_WEEK_START_AT) / 86400000);
+    const weeks = Math.max(Math.floor(days / 7), 0);
+    return ["spring", "summer", "autumn", "winter"][weeks % 4];
+  }
+  function weatherGuardianOutAt(game, startAt) {
+    const guardian = WEATHER_GUARDIANS[weatherSeasonAt(startAt)];
+    if (!guardian) return false;
+    const placed = collectibleSurfaces(game).some(s =>
+      (s?.[guardian] || []).some(p => p && p.coordinates !== undefined && (p.placedAt ?? 0) <= startAt));
+    if (placed) return true;
+    return (game?.boostHistory?.[guardian] || []).some(w =>
+      Number.isFinite(w?.from) && Number.isFinite(w?.to) && w.from <= startAt && startAt < w.to);
+  }
+  function weatherIsCoveredByGuardian(game, event) {
+    return Boolean(event?.name && event.name !== "heavyRains" && Number.isFinite(event.startAt) &&
+      weatherGuardianOutAt(game, event.startAt));
+  }
+  function weatherEventsList(game) {
+    if (game?.island?.type === "basic") return [];
+    return Array.isArray(game?.weather?.forecast) ? game.weather.forecast : [];
+  }
+  function weatherFindUsedEvent(game, item, from, to, events) {
+    const eventName = WEATHER_ITEM_EVENTS[item];
+    if (!eventName) return undefined;
+    return events.find(ev =>
+      ev?.name === eventName && Number.isFinite(ev.startAt) && Number.isFinite(ev.endAt) &&
+      ev.startAt < to && from < ev.endAt && !weatherIsCoveredByGuardian(game, ev));
+  }
+  function weatherItemUsedUntil(game, item, placement, events, now) {
+    if (placement?.usedUntil !== undefined) return placement.usedUntil;
+    if (!placement || placement.coordinates === undefined) return undefined;
+    const from = Math.max(Number(placement.placedAt ?? 0), Number(placement.weatherCheckedUntil ?? 0));
+    return weatherFindUsedEvent(game, item, from, now, events)?.endAt;
+  }
+  function weatherUnprotectedThreat(game, name, now = Date.now()) {
+    const events = weatherEventsList(game);
+    const event = events.find(ev =>
+      ev?.name === name && Number.isFinite(ev.startAt) && Number.isFinite(ev.endAt) &&
+      ev.startAt <= now && now < ev.endAt);
+    if (!event || weatherIsCoveredByGuardian(game, event)) return null;
+    const item = WEATHER_THREAT_ITEMS[name];
+    if (item) {
+      const covered = collectibleSurfaces(game).some(s =>
+        (s?.[item] || []).some(p => {
+          if (!p || p.coordinates === undefined) return false;
+          const usedUntil = weatherItemUsedUntil(game, item, p, events, now);
+          return usedUntil === undefined || usedUntil === event.endAt;
+        }));
+      if (covered) return null;
+    }
+    return event;
+  }
+  function isBuildingTornadoDisabled(game, name, id = undefined, now = Date.now()) {
+    if (!game || !name) return false;
+    const pick = game.weather?.tornado;
+    if (!Array.isArray(pick?.buildings) || !pick.buildings.length) return false;
+    const hasForecast = Array.isArray(game.weather?.forecast);
+    if (hasForecast) {
+      const active = weatherUnprotectedThreat(game, "tornado", now);
+      if (!active || pick.startAt !== active.startAt) return false;
+    } else {
+      const calTornado = game.calendar?.tornado;
+      if (calTornado && (calTornado.protected || new Date(calTornado.startedAt || 0).getTime() <= now - 86400000)) return false;
+      if (!calTornado && (!pick.startAt || pick.startAt <= now - 86400000)) return false;
+    }
+    const copies = (game.buildings?.[name] || []).filter(b => id === undefined || b?.id === id);
+    const placed = copies.filter(b => b?.coordinates !== undefined);
+    const checked = id === undefined && placed.length > 0 ? placed : copies;
+    return checked.length > 0 && checked.every(b =>
+      pick.buildings.some(p => p?.name === name && p?.id === b?.id));
+  }
   function weatherFloodWindows(game) {
-    const forecast = Array.isArray(game?.weather?.forecast) ? game.weather.forecast : [];
-    const floods = forecast.filter(ev => ev?.name === "flood" && Number.isFinite(ev.startAt) && Number.isFinite(ev.endAt) && ev.endAt > ev.startAt);
+    const events = weatherEventsList(game);
+    const floods = events.filter(ev => ev?.name === "flood" && Number.isFinite(ev.startAt) && Number.isFinite(ev.endAt) && ev.endAt > ev.startAt);
     if (!floods.length) return [];
     const surfaces = collectibleSurfaces(game);
-    const guardianNames = ["Spring Guardian", "Summer Guardian", "Autumn Guardian", "Winter Guardian"];
-    const hasGuardian = guardianNames.some(g => surfaces.some(s => s?.[g]?.some(i => i?.coordinates)) || (game?.boostHistory?.[g]?.length > 0));
-    const hasSandbag = surfaces.some(s => s?.Sandbag?.some(i => i?.coordinates)) || (game?.boostHistory?.Sandbag?.length > 0);
-    if (hasGuardian || hasSandbag) return [];
-    return mergeBoostWindows(floods.map(ev => ({ from: ev.startAt, to: ev.endAt, speed: 0.5 })));
+    const sandbagHistory = (game?.boostHistory?.Sandbag || []).filter(w => Number.isFinite(w?.from) && Number.isFinite(w?.to) && w.to > w.from);
+    const placedSandbags = surfaces.flatMap(s => (s?.Sandbag || []).filter(p => p && p.coordinates !== undefined));
+    const uncovered = [];
+    for (const ev of floods) {
+      if (weatherIsCoveredByGuardian(game, ev)) continue;
+      const covers = [];
+      for (const w of sandbagHistory) {
+        const from = Math.max(ev.startAt, w.from), to = Math.min(ev.endAt, w.to);
+        if (to > from) covers.push({ from, to, speed: 1 });
+      }
+      for (const p of placedSandbags) {
+        const matched = p.usedUntil !== undefined
+          ? p.usedUntil === ev.endAt
+          : weatherFindUsedEvent(game, "Sandbag", Math.max(Number(p.placedAt ?? 0), Number(p.weatherCheckedUntil ?? 0)), Number.MAX_SAFE_INTEGER, events) === ev;
+        if (!matched) continue;
+        const from = Math.max(ev.startAt, Number(p.placedAt ?? 0));
+        if (ev.endAt > from) covers.push({ from, to: ev.endAt, speed: 1 });
+      }
+      const mergedCovers = mergeBoostWindows(covers);
+      let cursor = ev.startAt;
+      for (const c of mergedCovers) {
+        if (c.from > cursor) uncovered.push({ from: cursor, to: c.from, speed: 0.5 });
+        cursor = Math.max(cursor, c.to);
+      }
+      if (cursor < ev.endAt) uncovered.push({ from: cursor, to: ev.endAt, speed: 0.5 });
+    }
+    return mergeBoostWindows(uncovered);
   }
   function mergeBoostWindows(windows) {
     const valid = (windows || []).filter(w => Number.isFinite(w?.from) && Number.isFinite(w?.to) && w.to > w.from);
@@ -4528,7 +4674,18 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     return bounds[bounds.length - 1] + (baseDurationMs - acc);
   }
   function phaserPlotWeatherLocked(id, plot, game, now) {
-    const cal = game.calendar;
+    const freezeEv = weatherUnprotectedThreat(game, "greatFreeze", now);
+    if (freezeEv && game?.weather?.greatFreeze?.startAt === freezeEv.startAt &&
+      Array.isArray(game.weather.greatFreeze.plotIds)) {
+      return game.weather.greatFreeze.plotIds.includes(id) ||
+        game.weather.greatFreeze.plotIds.includes(String(id));
+    }
+    if (weatherEventsList(game).some(ev =>
+      ev?.name === "greatFreeze" && Number.isFinite(ev.startAt) && Number.isFinite(ev.endAt) &&
+      ev.startAt <= now && now < ev.endAt)) {
+      return false;
+    }
+    const cal = game?.calendar;
     if (!cal) return false;
     const active = ["tornado", "tsunami", "greatFreeze"].find(ev => {
       const e = cal[ev];
@@ -4536,7 +4693,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     });
     if (!active) return false;
     const frozen = game.weather?.greatFreeze?.plotIds || game.calendar?.greatFreeze?.plotIds;
-    if (active === "greatFreeze" && Array.isArray(frozen)) return frozen.includes(id);
+    if (active === "greatFreeze" && Array.isArray(frozen)) return frozen.includes(id) || frozen.includes(String(id));
     return Boolean(plot?.weather?.[active]);
   }
   function phaserPlotFertile(id, game, now = Date.now()) {
@@ -6246,6 +6403,13 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       if (!startGame || (!uiEl("auto-salt").checked && !isDeliverySalt) || Date.now() < nextSaltCheck ||
         activeKind || pending || preparedTarget || itemSelection || saving || power || henTask ||
         compostTask || honeyTask || seedBuyTask || axeRestockTask) return false;
+      if (typeof isBuildingTornadoDisabled === "function" &&
+        isBuildingTornadoDisabled(startGame, "Aging Shed", undefined, Date.now())) {
+        const lbl = uiEl("ferm-status");
+        if (lbl) lbl.textContent = "Aging Shed đang bị khóa bởi bão Tornado.";
+        nextSaltCheck = Date.now() + 15000;
+        return false;
+      }
       const ferm = !isDeliverySalt && typeof fermentationWork === "function" ? fermentationWork(startGame) : null;
       if (ferm) {
         const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
@@ -6604,6 +6768,11 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         if (!uiEl(`${control}`).checked) continue;
         const building = game.buildings?.[name]?.[0];
         if (!building || building.producing?.readyAt > Date.now()) continue;
+        if (typeof isBuildingTornadoDisabled === "function" &&
+          isBuildingTornadoDisabled(game, name, building.id, Date.now())) {
+          compostRetry.set(name, Date.now() + 15000);
+          continue;
+        }
         if (Date.now() < (compostRetry.get(name) || 0)) continue;
         const blocked = compostBlocked.get(name);
         if (!building.producing && blocked && !requirementsAvailable(blocked, game)) continue;
@@ -7511,6 +7680,12 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     return new Set(entries.map(([id]) => id).filter(id => !locked.has(id)));
   }
   function henSchedule(game, now = Date.now()) {
+    if (typeof isBuildingTornadoDisabled === "function" &&
+      isBuildingTornadoDisabled(game, "Hen House", undefined, now)) {
+      const label = uiEl("hen-timing-status");
+      if (label) label.textContent = "Hen House đang bị khóa bởi bão Tornado.";
+      return { ready: false, next: Infinity, nextKind: "" };
+    }
     let ready = false, next = Infinity, nextKind = "";
     const considerNext = (at, kind) => {
       if (Number.isFinite(at) && at < next) { next = at; nextKind = kind; }
@@ -7990,6 +8165,13 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         activeKind || pending || preparedTarget || power || saving || compostTask || honeyTask || itemSelection) return false;
       const now = Date.now();
       if (now < (tickHen._cooldownUntil || 0)) return false;
+      if (typeof isBuildingTornadoDisabled === "function" &&
+        isBuildingTornadoDisabled(startGame, "Hen House", undefined, now)) {
+        const label = uiEl("hen-timing-status");
+        if (label) label.textContent = "Hen House đang bị khóa bởi bão Tornado.";
+        nextHenCheck = now + 15000;
+        return false;
+      }
       const bounty = henBountyMatch(startGame, now);
       if (bounty) {
         const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
@@ -8346,17 +8528,91 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (building?.processing) return [building.processing];
     return [];
   }
-  function cookingHasReady(building, nodes, now = Date.now()) {
-    return buildingJobs(building).some(job => Number.isFinite(job.readyAt) && job.readyAt <= now) ||
+  const COOKING_BOOST_SPEED = {
+    "Super Totem": 2,
+    "Time Warp Totem": 2,
+    "Gourmet Hourglass": 2,
+    "Legendary Shrine": 2,
+    "Boar Shrine": 1.25,
+  };
+  const COOKING_OIL_RATE = { "Fire Pit": 1, Kitchen: 5, "Smoothie Shack": 8, Bakery: 10, Deli: 12 };
+  const COOKING_OIL_CLOCK_RATE = { "Fire Pit": 1.25, Kitchen: 6.75, "Smoothie Shack": 11.5, Bakery: 15.5, Deli: 20 };
+  function cookingQueueReadyAts(building, game = null, buildingName = null) {
+    const jobs = buildingJobs(building);
+    if (!jobs.length) return [];
+    if (buildingName === "Fish Market" || Array.isArray(building?.processing) || !game ||
+      typeof collectBoostWindows !== "function" || typeof computeReadyAt !== "function" ||
+      typeof workAccruedAt !== "function") {
+      return jobs.map(job => Number(job.readyAt));
+    }
+    const windows = collectBoostWindows(game, COOKING_BOOST_SPEED);
+    const oil = building?.oilSettledAt !== undefined && COOKING_OIL_RATE[buildingName]
+      ? {
+          tank: Math.max(Number(building.oil || 0), 0),
+          settledAt: Number(building.oilSettledAt),
+          ratePerDay: COOKING_OIL_RATE[buildingName],
+          clockRatePerDay: COOKING_OIL_CLOCK_RATE[buildingName],
+        }
+      : null;
+    const DAY = 86400000;
+    let previousReadyAt;
+    let tank = oil ? oil.tank : 0;
+    return jobs.map(recipe => {
+      const baseDurationMs = recipe?.baseDurationMs;
+      const startedAt = recipe?.startedAt ?? previousReadyAt;
+      if (baseDurationMs === undefined || startedAt === undefined) {
+        previousReadyAt = Number(recipe?.readyAt);
+        return previousReadyAt;
+      }
+      if (!oil || recipe?.oilBoost === undefined || tank <= 0) {
+        const readyAt = computeReadyAt(startedAt, baseDurationMs, windows);
+        previousReadyAt = readyAt;
+        return readyAt;
+      }
+      const from = Math.max(startedAt, oil.settledAt);
+      const speed = 1 / (1 - recipe.oilBoost);
+      if (recipe.oilRate === undefined) {
+        const fuelled = { from, to: from + (tank / oil.clockRatePerDay) * DAY, speed };
+        const readyAt = computeReadyAt(startedAt, baseDurationMs, [...windows, fuelled]);
+        previousReadyAt = readyAt;
+        const to = Math.min(readyAt, fuelled.to);
+        if (to > from) tank -= ((to - from) / DAY) * oil.clockRatePerDay;
+        return readyAt;
+      }
+      const oilRate = recipe.oilRate;
+      if (!(oilRate > 0)) {
+        const readyAt = computeReadyAt(startedAt, baseDurationMs, windows);
+        previousReadyAt = readyAt;
+        return readyAt;
+      }
+      const fuelledWork = Math.min(
+        baseDurationMs - workAccruedAt(startedAt, from, windows),
+        (tank / oilRate) * DAY
+      );
+      if (!(fuelledWork > 0)) {
+        const readyAt = computeReadyAt(startedAt, baseDurationMs, windows);
+        previousReadyAt = readyAt;
+        return readyAt;
+      }
+      const to = computeReadyAt(from, fuelledWork, [...windows, { from, to: from + fuelledWork, speed }]);
+      const readyAt = computeReadyAt(startedAt, baseDurationMs, [...windows, { from, to, speed }]);
+      previousReadyAt = readyAt;
+      tank -= (fuelledWork / DAY) * oilRate;
+      return readyAt;
+    });
+  }
+  function cookingHasReady(building, nodes, now = Date.now(), game = null, kind = null) {
+    const readyAts = cookingQueueReadyAts(building, game, kind ? COOKING_BUILDINGS[kind] : null);
+    return readyAts.some(t => Number.isFinite(t) && t <= now) ||
       nodes.some(node => node.memoizedProps?.buildingId === building.id && node.memoizedProps.readyRecipes?.length > 0);
   }
-  function cookingWaitingUntil(building, nodes, now = Date.now()) {
-    const jobs = buildingJobs(building);
-    if (!jobs.length || jobs.some(job => !Number.isFinite(job.readyAt) || job.readyAt <= now)) return 0;
+  function cookingWaitingUntil(building, nodes, now = Date.now(), game = null, kind = null) {
+    const readyAts = cookingQueueReadyAts(building, game, kind ? COOKING_BUILDINGS[kind] : null);
+    if (!readyAts.length || readyAts.some(t => !Number.isFinite(t) || t <= now)) return 0;
     // A live ready recipe takes precedence over stored timers (boosts can shorten them).
     if (nodes.some(node => node.memoizedProps?.buildingId === building.id &&
       node.memoizedProps.readyRecipes?.length > 0)) return 0;
-    return Math.min(...jobs.map(job => job.readyAt));
+    return Math.min(...readyAts);
   }
   function cookingCapacity(game, now = Date.now(), kind = null) {
     if (kind === "fishmarket" && fishmarketSingleSlot) return 1;
@@ -8377,8 +8633,9 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       return displayed.length === jobs.length && displayed.every(job => keys.has(identity(job)));
     });
     if (live) return !!live.cooking && live.readyRecipes.length === 0;
-    // If the UI is not mounted, only defer while every stored timer is in the future.
-    return jobs.every(job => Number.isFinite(job.readyAt) && job.readyAt > now);
+    // If the UI is not mounted, only defer while every derived timer is in the future.
+    const readyAts = cookingQueueReadyAts(building, game, kind ? COOKING_BUILDINGS[kind] : null);
+    return readyAts.every(t => Number.isFinite(t) && t > now);
   }
   function cookingPlanKey(farmId, kind) { return `sfl-cooking-v1:${farmId}:${kind}`; }
   function writeCookingPlan(key, plan) {
@@ -8462,12 +8719,27 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         plan = { food, target, done: 0, slotRank };
         writeCookingPlan(key, plan);
       }
-      const buildings = game.buildings?.[COOKING_BUILDINGS[kind]] || [];
+      const now = Date.now();
+      const bName = COOKING_BUILDINGS[kind];
+      const buildings = game.buildings?.[bName] || [];
+      const isTornadoBlocked = b => typeof isBuildingTornadoDisabled === "function" &&
+        isBuildingTornadoDisabled(game, bName, b.id, now);
+      const placedReady = buildings.filter(b => b.coordinates && (b.readyAt || 0) <= now);
       const building = plan.pending ? buildings.find(b => b.id === plan.pending.buildingId) :
-        buildings.find(b => b.coordinates && (b.readyAt || 0) <= Date.now());
-      if (!building?.coordinates) { label.textContent = `Chưa có ${COOKING_BUILDINGS[kind]} đã xây trên đảo.`; return false; }
-      const waitingUntil = cookingWaitingUntil(building, nodes);
-      const hasReady = cookingHasReady(building, nodes);
+        placedReady.find(b => !isTornadoBlocked(b));
+      if (!plan.pending && !building && placedReady.length > 0 && placedReady.every(isTornadoBlocked)) {
+        label.textContent = `${bName} đang bị khóa bởi bão Tornado.`;
+        cookingNextCheck.set(kind, now + 15000);
+        return false;
+      }
+      if (!building?.coordinates) { label.textContent = `Chưa có ${bName} đã xây trên đảo.`; return false; }
+      if (plan.pending && isTornadoBlocked(building)) {
+        label.textContent = `${bName} đang bị khóa bởi bão Tornado.`;
+        cookingNextCheck.set(kind, now + 15000);
+        return false;
+      }
+      const waitingUntil = cookingWaitingUntil(building, nodes, now, game, kind);
+      const hasReady = cookingHasReady(building, nodes, now, game, kind);
       if (!plan.pending && !hasReady && (cookingQueueFull(game, building, nodes, Date.now(), kind) ||
         plan.done >= plan.target)) {
         label.textContent = waitingUntil
@@ -9441,7 +9713,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     return [...foods].sort((a, b) => {
       const da = rank[petFoodDifficulty(a)] ?? 1;
       const db = rank[petFoodDifficulty(b)] ?? 1;
-      return order === "easy" ? da - db : db - da;
+      if (da !== db) return order === "easy" ? da - db : db - da;
+      const xa = Number(typeof PET_FOOD_XP !== "undefined" ? PET_FOOD_XP[a] : 0) || 0;
+      const xb = Number(typeof PET_FOOD_XP !== "undefined" ? PET_FOOD_XP[b] : 0) || 0;
+      return order === "easy" ? xa - xb : xb - xa;
     });
   }
   let petListSignature = "";
@@ -10705,6 +10980,9 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       : Number(game.inventory?.[recipe?.name] || 0);
   }
   function isCraftingBoxDisabled(game, now = Date.now()) {
+    if (typeof isBuildingTornadoDisabled === "function") {
+      return isBuildingTornadoDisabled(game, "Crafting Box", undefined, now);
+    }
     const calTornado = game.calendar?.tornado;
     const pick = game.weather?.tornado;
     if (!Array.isArray(pick?.buildings) || !pick.buildings.length) return false;

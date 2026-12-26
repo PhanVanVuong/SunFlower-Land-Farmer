@@ -290,6 +290,13 @@
       if (!startGame || (!uiEl("auto-salt").checked && !isDeliverySalt) || Date.now() < nextSaltCheck ||
         activeKind || pending || preparedTarget || itemSelection || saving || power || henTask ||
         compostTask || honeyTask || seedBuyTask || axeRestockTask) return false;
+      if (typeof isBuildingTornadoDisabled === "function" &&
+        isBuildingTornadoDisabled(startGame, "Aging Shed", undefined, Date.now())) {
+        const lbl = uiEl("ferm-status");
+        if (lbl) lbl.textContent = "Aging Shed đang bị khóa bởi bão Tornado.";
+        nextSaltCheck = Date.now() + 15000;
+        return false;
+      }
       const ferm = !isDeliverySalt && typeof fermentationWork === "function" ? fermentationWork(startGame) : null;
       if (ferm) {
         const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
@@ -648,6 +655,11 @@
         if (!uiEl(`${control}`).checked) continue;
         const building = game.buildings?.[name]?.[0];
         if (!building || building.producing?.readyAt > Date.now()) continue;
+        if (typeof isBuildingTornadoDisabled === "function" &&
+          isBuildingTornadoDisabled(game, name, building.id, Date.now())) {
+          compostRetry.set(name, Date.now() + 15000);
+          continue;
+        }
         if (Date.now() < (compostRetry.get(name) || 0)) continue;
         const blocked = compostBlocked.get(name);
         if (!building.producing && blocked && !requirementsAvailable(blocked, game)) continue;
