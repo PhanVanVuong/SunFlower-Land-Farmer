@@ -444,3 +444,133 @@ test('US3: CAPTCHA interruption during bulk-verify resumes bulk-prepare after 4s
   assert.ok(env.clicks.includes('X'));
   assert.ok(env.modalCalls.includes(null));
 });
+
+test('005-US1: henFeedUnitCost applies NFTs, active/expired Bantam Shrine, Honey Treat, and all 6 Bumpkin skills rank 1-3', () => {
+  const helpers = new Function(`${body}; return { henSkillLevel, henFeedUnitCost, henFeedableIds };`)();
+  const now = 1_000_000_000;
+  // Base cost = 1
+  assert.equal(helpers.henFeedUnitCost({}, {}, now), 1);
+  // Fat Chicken (0.9) * Cluckulator (0.75) = 0.675
+  const nftGame = {
+    collectibles: {
+      'Fat Chicken': [{ coordinates: { x: 0, y: 0 } }],
+      Cluckulator: [{ coordinates: { x: 1, y: 1 } }],
+    },
+  };
+  assert.ok(Math.abs(helpers.henFeedUnitCost(nftGame, {}, now) - 0.675) < 1e-12);
+  // Active Bantam Shrine (0.95) vs expired Bantam Shrine (1.0)
+  const activeShrine = { collectibles: { 'Bantam Shrine': [{ coordinates: { x: 0, y: 0 }, createdAt: now - 1000 }] } };
+  const expiredShrine = { collectibles: { 'Bantam Shrine': [{ coordinates: { x: 0, y: 0 }, createdAt: now - 8 * 86400000 }] } };
+  assert.ok(Math.abs(helpers.henFeedUnitCost(activeShrine, {}, now) - 0.95) < 1e-12);
+  assert.equal(helpers.henFeedUnitCost(expiredShrine, {}, now), 1);
+  // Honey Treat (0.75)
+  assert.ok(Math.abs(helpers.henFeedUnitCost({}, { feedBuff: { name: 'Honey Treat' } }, now) - 0.75) < 1e-12);
+  // Bumpkin skills: Efficient Feeding rk3 (0.925) * Clucky Grazing rk3 (0.5) * Sheepwise Diet rk1 (1.5) * Chonky Feed rk2 (1.75)
+  const skillGame = {
+    bumpkin: {
+      skills: {
+        'Efficient Feeding': 3,
+        'Clucky Grazing': 3,
+        'Sheepwise Diet': true, // legacy boolean -> rank 1 (1.5)
+        'Chonky Feed': 2,
+      },
+    },
+  };
+  const expected = 0.925 * 0.5 * 1.5 * 1.75;
+  assert.ok(Math.abs(helpers.henFeedUnitCost(skillGame, {}, now) - expected) < 1e-12);
+});
+
+test('005-US1 & US2: Phaser tickHen feeds directly with 0.68 Mixed Grain under buffs, and All requests covered prevents infinite reopen loop', () => {
+  const tickHenStart = source.indexOf('  function tickHen(startGame');
+  const tickHenEnd = source.indexOf('  let cookingTask = null;', tickHenStart);
+  const fullBody = source.slice(source.indexOf('  function henFeedShortfall('), tickHenEnd);
+  const dispatched = [];
+  const game = {
+    collectibles: {
+      'Fat Chicken': [{ coordinates: { x: 0, y: 0 } }],
+      Cluckulator: [{ coordinates: { x: 1, y: 1 } }],
+    },
+    inventory: { 'Mixed Grain': 0.68 },
+    henHouse: {
+      level: 1,
+      animals: {
+        '44fd741a': { id: '44fd741a', type: 'Chicken', state: 'idle', experience: 1500, awakeAt: 0, createdAt: 100 },
+      },
+    },
+  };
+  const task = { stage: 'work', at: 0, skipped: new Set(), bulkCovered: new Set(), mix: null, pending: null };
+  const deps = {
+    henTask: task,
+    henAwakeAt: () => 0,
+    henCareAt: () => Infinity,
+    henTools: new Set(['Petting Hand', 'Brush', 'Music Box']),
+    henFoodControls: { 'Kernel Blend': 'hen-food-kernel', Hay: 'hen-food-hay', NutriBarley: 'hen-food-barley', 'Mixed Grain': 'hen-food-mixed' },
+    henInterval: () => 0,
+    fingerprint: JSON.stringify,
+    status: {},
+    location: { hash: '#/hen-house', pathname: '/hen-house', href: 'https://sunflower-land.com/#/hen-house' },
+    document: { querySelector: () => null, getElementById: () => null },
+    uiEl: () => ({ checked: true }),
+    errorDialogSnapshot: () => ({ blocked: false, dialogs: [] }),
+    fibers: () => [],
+    reactRoot: () => null,
+    gameContext: () => ({ gameService: { getSnapshot: () => ({ matches: () => true, context: { state: game, actions: [] } }) } }),
+    gameBridge: () => ({ selectItem: () => {}, dispatch: evt => dispatched.push(evt) }),
+    log: () => {},
+    stop: msg => assert.fail(`Unexpected stop: ${msg}`),
+    tickSave: () => false,
+  };
+  const runTickHen = new Function(...Object.keys(deps), `${fullBody}; return tickHen;`)(...Object.values(deps));
+  // Case 1 (US1): 0.68 >= 0.675 -> feeds directly with 0 mixer opens
+  assert.equal(runTickHen(null, []), true);
+  assert.equal(task.mix, null);
+  assert.deepEqual(dispatched, [{ type: 'animal.fed', animal: 'Chicken', id: '44fd741a', item: 'Mixed Grain' }]);
+  // Confirm pending clears bulkCovered
+  task.bulkCovered.add('Mixed Grain');
+  game.henHouse.animals['44fd741a'].experience = 1580;
+  assert.equal(runTickHen(null, []), true);
+  assert.equal(task.pending, null);
+  assert.equal(task.bulkCovered.size, 0);
+
+  // Case 2 (US2): If Bulk Mixer says "All requests covered", tickHenMix sets task.bulkCovered and next tickHen feeds directly
+  const env = createBulkEnv({
+    stage: 'bulk-prepare',
+    initialTab: 'bulk',
+    item: 'Mixed Grain',
+    bulkDoneText: 'All requests covered',
+    inventory: { 'Mixed Grain': 0.5 },
+  });
+  env.tick();
+  assert.equal(env.task.mix.stage, 'close');
+  assert.equal(env.task.bulkCovered.has('Mixed Grain'), true);
+  // Now on tickHen with inventory 0.5 (< 0.675) but bulkCovered has 'Mixed Grain' -> dispatches feed instead of reopening mixer
+  game.inventory['Mixed Grain'] = 0.5;
+  task.bulkCovered.add('Mixed Grain');
+  dispatched.length = 0;
+  assert.equal(runTickHen(null, []), true);
+  assert.equal(task.mix, null);
+  assert.deepEqual(dispatched, [{ type: 'animal.fed', animal: 'Chicken', id: '44fd741a', item: 'Mixed Grain' }]);
+});
+
+test('005-US3: henFeedableIds scales Chicken Coop with level and locks oldest animals by createdAt when over capacity', () => {
+  const helpers = new Function(`${body}; return { henFeedableIds };`)();
+  // Level 2 Hen House + Chicken Coop -> 15 + 5*2 = 25 capacity
+  const animals25 = {};
+  for (let i = 1; i <= 25; i++) animals25[`c${i}`] = { createdAt: i * 100 };
+  const coopLv2 = {
+    henHouse: { level: 2, animals: animals25 },
+    interior: { ground: { collectibles: { 'Chicken Coop': [{ coordinates: { x: 0, y: 0 } }] } } },
+  };
+  assert.equal(helpers.henFeedableIds(coopLv2).size, 25);
+
+  // Level 1 Hen House (capacity 10) with 12 chickens -> oldest 2 by createdAt locked
+  const animals12 = {};
+  for (let i = 1; i <= 12; i++) animals12[`c${i}`] = { createdAt: i === 1 ? 50 : i === 2 ? 60 : i * 100 };
+  const overCap = { henHouse: { level: 1, animals: animals12 } };
+  const feedable = helpers.henFeedableIds(overCap);
+  assert.equal(feedable.size, 10);
+  assert.equal(feedable.has('c1'), false);
+  assert.equal(feedable.has('c2'), false);
+  assert.equal(feedable.has('c3'), true);
+  assert.equal(feedable.has('c12'), true);
+});

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.49
+// @version      1.5.50
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -677,7 +677,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     </style>
     <section>
       <div id="drag-handle" title="Giữ và kéo để di chuyển bảng">
-        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.49"}</span></span></div><span id="run-state">Đang tắt</span>
+        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.50"}</span></span></div><span id="run-state">Đang tắt</span>
         <div class="header-actions"><button id="mini-toggle-btn" type="button" title="Bật Auto Farmer" aria-label="Bật Auto Farmer">▶</button><button id="width-btn" type="button" title="Đổi cỡ bảng: Gọn (320px) ↔ Rộng (400px)" aria-label="Mở rộng chiều ngang bảng">↔</button><button id="minimize-btn" type="button" title="Thu nhỏ / Mở rộng" aria-label="Thu nhỏ bảng" aria-expanded="true">−</button></div>
       </div>
       <div id="panel-controls">
@@ -7425,6 +7425,59 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   function henFeedShortfall(needed, owned) {
     return Math.max(0, Math.ceil(Number(needed) - Number(owned || 0)));
   }
+  function henSkillLevel(skills, name) {
+    const raw = skills?.[name];
+    if (raw === true) return 1;
+    const n = Number(raw);
+    return Number.isFinite(n) && n > 0 ? Math.min(3, Math.floor(n)) : 0;
+  }
+  function henCollectibleSurfaces(game) {
+    return [game?.collectibles, game?.home?.collectibles,
+      game?.interior?.ground?.collectibles, game?.interior?.level_one?.collectibles].filter(Boolean);
+  }
+  function henHasPlacedCollectible(game, name) {
+    return henCollectibleSurfaces(game).some(s => s?.[name]?.some(i => i && i.coordinates !== undefined));
+  }
+  function henHasActiveBantamShrine(game, now = Date.now()) {
+    const ttl = 7 * 24 * 60 * 60 * 1000;
+    return henCollectibleSurfaces(game).some(s => s?.["Bantam Shrine"]?.some(item =>
+      item && item.coordinates !== undefined && !item.removedAt && Number.isFinite(item.createdAt) &&
+      item.createdAt + ttl + Number(item.extendedMs || 0) > now));
+  }
+  function henFeedUnitCost(game, animal, now = Date.now()) {
+    let qty = 1;
+    if (henHasPlacedCollectible(game, "Fat Chicken")) qty *= 0.9;
+    if (henHasPlacedCollectible(game, "Cluckulator")) qty *= 0.75;
+    const skills = game?.bumpkin?.skills;
+    const effLvl = henSkillLevel(skills, "Efficient Feeding");
+    if (effLvl) qty *= [0.95, 0.94, 0.925][effLvl - 1];
+    const cluckyLvl = henSkillLevel(skills, "Clucky Grazing");
+    if (cluckyLvl) qty *= [0.75, 0.65, 0.5][cluckyLvl - 1];
+    for (const debuffSkill of ["Sheepwise Diet", "Cow-Smart Nutrition", "Swill Savvy"]) {
+      const lvl = henSkillLevel(skills, debuffSkill);
+      if (lvl) qty *= [1.5, 1.55, 1.65][lvl - 1];
+    }
+    const chonkyLvl = henSkillLevel(skills, "Chonky Feed");
+    if (chonkyLvl) qty *= [1.5, 1.75, 2][chonkyLvl - 1];
+    if (henHasActiveBantamShrine(game, now)) qty *= 0.95;
+    if (animal?.feedBuff?.name === "Honey Treat") qty *= 0.75;
+    return qty;
+  }
+  function henFeedableIds(game) {
+    const animals = game?.henHouse?.animals || {};
+    const entries = Object.entries(animals);
+    const level = Math.max(1, Number(game?.henHouse?.level || 1));
+    const cap = typeof henCapacity === "function"
+      ? henCapacity(game)
+      : 10 + (level - 1) * 5 + (henHasPlacedCollectible(game, "Chicken Coop") ? 5 * level : 0);
+    if (entries.length <= cap) return new Set(entries.map(([id]) => id));
+    const lockedCount = entries.length - cap;
+    const oldestFirst = entries
+      .map(([id, animal], index) => ({ id, createdAt: Number(animal?.createdAt || 0), index }))
+      .sort((a, b) => (a.createdAt !== b.createdAt ? a.createdAt - b.createdAt : a.index - b.index));
+    const locked = new Set(oldestFirst.slice(0, lockedCount).map(e => e.id));
+    return new Set(entries.map(([id]) => id).filter(id => !locked.has(id)));
+  }
   function henDialogFibers(dialog, nodes) {
     const out = Array.isArray(nodes) ? [...nodes] : [];
     if (!dialog || typeof dialog !== "object") return out;
@@ -7622,6 +7675,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         mix.stage = "close"; mix.at = Date.now(); return;
       }
       if (henIsBulkMixerDone(dialog)) {
+        if (/all\s+requests\s+covered|free\s+feeding\s+active/i.test(dialog.textContent || "") && mix.item) {
+          if (!task.bulkCovered) task.bulkCovered = new Set();
+          task.bulkCovered.add(mix.item);
+        }
         mix.stage = "close"; mix.at = Date.now(); return;
       }
       const rows = henBulkMixerRows(dialog);
@@ -7761,7 +7818,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       }
       if (now < nextHenCheck && nextHenCheck - now <= 60000) return false;
       nextHenCheck = now + 60000;
-      henTask = { stage: "enter", at: now, home: location.href, pending: null, skipped: new Set() };
+      henTask = { stage: "enter", at: now, home: location.href, pending: null, skipped: new Set(), bulkCovered: new Set() };
     }
     const task = henTask;
     const snapshot = errorDialogSnapshot();
@@ -7879,6 +7936,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       const current = animals[task.pending.id];
       if (current && fingerprint(current) !== task.pending.before) {
         delete task.captchaInterrupted;
+        task.bulkCovered?.clear?.();
         task.lastMode = task.pending.mode;
         task.pending = null; task.at = Date.now();
         log("Hen House: đã xác nhận thao tác.", "success");
@@ -7962,18 +8020,13 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         .some(s => s?.["Gold Egg"]?.some(item => item?.coordinates));
       const hasSyringe = Object.values(game.bumpkin?.equipped || {}).includes("Oracle Syringe");
       const hasApron = Object.values(game.bumpkin?.equipped || {}).includes("Medic Apron");
-      const hasCoop = [game.collectibles, game.home?.collectibles].some(s => s?.["Chicken Coop"]?.some(item => item?.coordinates));
-      const capacity = 10 + (Math.max(1, Number(game.henHouse?.level || 1)) - 1) * 5 + (hasCoop ? 5 : 0);
       const chickenLevels = [0, 60, 120, 240, 360, 480, 660, 840, 1020, 1200, 1440, 1680, 1920, 2160, 2400, 2720];
-      const sortedIds = Object.keys(animals).sort((a, b) => Number(animals[a].experience || 0) - Number(animals[b].experience || 0) || a.localeCompare(b));
-      const feedableIds = new Set(sortedIds.slice(0, capacity));
+      const feedableIds = henFeedableIds(game);
       const favChickenFood = xp => {
         let lv = 0;
         for (let i = 0; i < chickenLevels.length; i++) if (xp >= chickenLevels[i]) lv = i;
         return lv < 3 ? "Kernel Blend" : lv < 6 ? "Hay" : lv < 10 ? "NutriBarley" : "Mixed Grain";
       };
-      const xpPerClick = food => (food === "Kernel Blend" || food === "Hay" || food === "NutriBarley" ? 60 : 80);
-      const nextThreshold = xp => chickenLevels.find(t => t > xp) ?? (xp + 320);
       for (const [id, animal] of Object.entries(animals)) {
         if (task.skipped.has(id)) continue;
         const sickCure = animal.state === "sick";
@@ -8015,11 +8068,12 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         const xp = Number(animal.experience || 0);
         const fav = favChickenFood(xp);
         if (!uiEl(`${henFoodControls[fav]}`)?.checked) continue;
-        const batch = Math.max(1, Math.ceil((nextThreshold(xp) - xp) / xpPerClick(fav)));
-        const needed = batch;
-        if (Number(game.inventory[fav] || 0) < needed) {
+        const unitCost = henFeedUnitCost(game, animal, now);
+        const owned = Number(game.inventory[fav] || 0);
+        if (!task.bulkCovered?.has(fav) && owned + 1e-9 < unitCost) {
+          const needed = Math.max(1, Math.ceil(unitCost));
           task.mix = { id, item: fav, needed, stage: "open", at: Date.now() };
-          log(`Hen House (Phaser): thiếu ${fav} (cần ${needed}); chuẩn bị trộn thức ăn cho gà ${id}.`);
+          log(`Hen House (Phaser): thiếu ${fav} (cần ${Number(unitCost.toFixed(3))}); chuẩn bị trộn thức ăn cho gà ${id}.`);
           return true;
         }
         bridge.selectItem?.(fav);

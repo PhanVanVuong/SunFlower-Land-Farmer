@@ -146,6 +146,59 @@
   function henFeedShortfall(needed, owned) {
     return Math.max(0, Math.ceil(Number(needed) - Number(owned || 0)));
   }
+  function henSkillLevel(skills, name) {
+    const raw = skills?.[name];
+    if (raw === true) return 1;
+    const n = Number(raw);
+    return Number.isFinite(n) && n > 0 ? Math.min(3, Math.floor(n)) : 0;
+  }
+  function henCollectibleSurfaces(game) {
+    return [game?.collectibles, game?.home?.collectibles,
+      game?.interior?.ground?.collectibles, game?.interior?.level_one?.collectibles].filter(Boolean);
+  }
+  function henHasPlacedCollectible(game, name) {
+    return henCollectibleSurfaces(game).some(s => s?.[name]?.some(i => i && i.coordinates !== undefined));
+  }
+  function henHasActiveBantamShrine(game, now = Date.now()) {
+    const ttl = 7 * 24 * 60 * 60 * 1000;
+    return henCollectibleSurfaces(game).some(s => s?.["Bantam Shrine"]?.some(item =>
+      item && item.coordinates !== undefined && !item.removedAt && Number.isFinite(item.createdAt) &&
+      item.createdAt + ttl + Number(item.extendedMs || 0) > now));
+  }
+  function henFeedUnitCost(game, animal, now = Date.now()) {
+    let qty = 1;
+    if (henHasPlacedCollectible(game, "Fat Chicken")) qty *= 0.9;
+    if (henHasPlacedCollectible(game, "Cluckulator")) qty *= 0.75;
+    const skills = game?.bumpkin?.skills;
+    const effLvl = henSkillLevel(skills, "Efficient Feeding");
+    if (effLvl) qty *= [0.95, 0.94, 0.925][effLvl - 1];
+    const cluckyLvl = henSkillLevel(skills, "Clucky Grazing");
+    if (cluckyLvl) qty *= [0.75, 0.65, 0.5][cluckyLvl - 1];
+    for (const debuffSkill of ["Sheepwise Diet", "Cow-Smart Nutrition", "Swill Savvy"]) {
+      const lvl = henSkillLevel(skills, debuffSkill);
+      if (lvl) qty *= [1.5, 1.55, 1.65][lvl - 1];
+    }
+    const chonkyLvl = henSkillLevel(skills, "Chonky Feed");
+    if (chonkyLvl) qty *= [1.5, 1.75, 2][chonkyLvl - 1];
+    if (henHasActiveBantamShrine(game, now)) qty *= 0.95;
+    if (animal?.feedBuff?.name === "Honey Treat") qty *= 0.75;
+    return qty;
+  }
+  function henFeedableIds(game) {
+    const animals = game?.henHouse?.animals || {};
+    const entries = Object.entries(animals);
+    const level = Math.max(1, Number(game?.henHouse?.level || 1));
+    const cap = typeof henCapacity === "function"
+      ? henCapacity(game)
+      : 10 + (level - 1) * 5 + (henHasPlacedCollectible(game, "Chicken Coop") ? 5 * level : 0);
+    if (entries.length <= cap) return new Set(entries.map(([id]) => id));
+    const lockedCount = entries.length - cap;
+    const oldestFirst = entries
+      .map(([id, animal], index) => ({ id, createdAt: Number(animal?.createdAt || 0), index }))
+      .sort((a, b) => (a.createdAt !== b.createdAt ? a.createdAt - b.createdAt : a.index - b.index));
+    const locked = new Set(oldestFirst.slice(0, lockedCount).map(e => e.id));
+    return new Set(entries.map(([id]) => id).filter(id => !locked.has(id)));
+  }
   function henDialogFibers(dialog, nodes) {
     const out = Array.isArray(nodes) ? [...nodes] : [];
     if (!dialog || typeof dialog !== "object") return out;
@@ -343,6 +396,10 @@
         mix.stage = "close"; mix.at = Date.now(); return;
       }
       if (henIsBulkMixerDone(dialog)) {
+        if (/all\s+requests\s+covered|free\s+feeding\s+active/i.test(dialog.textContent || "") && mix.item) {
+          if (!task.bulkCovered) task.bulkCovered = new Set();
+          task.bulkCovered.add(mix.item);
+        }
         mix.stage = "close"; mix.at = Date.now(); return;
       }
       const rows = henBulkMixerRows(dialog);
@@ -482,7 +539,7 @@
       }
       if (now < nextHenCheck && nextHenCheck - now <= 60000) return false;
       nextHenCheck = now + 60000;
-      henTask = { stage: "enter", at: now, home: location.href, pending: null, skipped: new Set() };
+      henTask = { stage: "enter", at: now, home: location.href, pending: null, skipped: new Set(), bulkCovered: new Set() };
     }
     const task = henTask;
     const snapshot = errorDialogSnapshot();
@@ -600,6 +657,7 @@
       const current = animals[task.pending.id];
       if (current && fingerprint(current) !== task.pending.before) {
         delete task.captchaInterrupted;
+        task.bulkCovered?.clear?.();
         task.lastMode = task.pending.mode;
         task.pending = null; task.at = Date.now();
         log("Hen House: đã xác nhận thao tác.", "success");
@@ -683,18 +741,13 @@
         .some(s => s?.["Gold Egg"]?.some(item => item?.coordinates));
       const hasSyringe = Object.values(game.bumpkin?.equipped || {}).includes("Oracle Syringe");
       const hasApron = Object.values(game.bumpkin?.equipped || {}).includes("Medic Apron");
-      const hasCoop = [game.collectibles, game.home?.collectibles].some(s => s?.["Chicken Coop"]?.some(item => item?.coordinates));
-      const capacity = 10 + (Math.max(1, Number(game.henHouse?.level || 1)) - 1) * 5 + (hasCoop ? 5 : 0);
       const chickenLevels = [0, 60, 120, 240, 360, 480, 660, 840, 1020, 1200, 1440, 1680, 1920, 2160, 2400, 2720];
-      const sortedIds = Object.keys(animals).sort((a, b) => Number(animals[a].experience || 0) - Number(animals[b].experience || 0) || a.localeCompare(b));
-      const feedableIds = new Set(sortedIds.slice(0, capacity));
+      const feedableIds = henFeedableIds(game);
       const favChickenFood = xp => {
         let lv = 0;
         for (let i = 0; i < chickenLevels.length; i++) if (xp >= chickenLevels[i]) lv = i;
         return lv < 3 ? "Kernel Blend" : lv < 6 ? "Hay" : lv < 10 ? "NutriBarley" : "Mixed Grain";
       };
-      const xpPerClick = food => (food === "Kernel Blend" || food === "Hay" || food === "NutriBarley" ? 60 : 80);
-      const nextThreshold = xp => chickenLevels.find(t => t > xp) ?? (xp + 320);
       for (const [id, animal] of Object.entries(animals)) {
         if (task.skipped.has(id)) continue;
         const sickCure = animal.state === "sick";
@@ -736,11 +789,12 @@
         const xp = Number(animal.experience || 0);
         const fav = favChickenFood(xp);
         if (!uiEl(`${henFoodControls[fav]}`)?.checked) continue;
-        const batch = Math.max(1, Math.ceil((nextThreshold(xp) - xp) / xpPerClick(fav)));
-        const needed = batch;
-        if (Number(game.inventory[fav] || 0) < needed) {
+        const unitCost = henFeedUnitCost(game, animal, now);
+        const owned = Number(game.inventory[fav] || 0);
+        if (!task.bulkCovered?.has(fav) && owned + 1e-9 < unitCost) {
+          const needed = Math.max(1, Math.ceil(unitCost));
           task.mix = { id, item: fav, needed, stage: "open", at: Date.now() };
-          log(`Hen House (Phaser): thiếu ${fav} (cần ${needed}); chuẩn bị trộn thức ăn cho gà ${id}.`);
+          log(`Hen House (Phaser): thiếu ${fav} (cần ${Number(unitCost.toFixed(3))}); chuẩn bị trộn thức ăn cho gà ${id}.`);
           return true;
         }
         bridge.selectItem?.(fav);
