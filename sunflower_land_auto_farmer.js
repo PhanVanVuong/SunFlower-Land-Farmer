@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.50
+// @version      1.5.51
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -677,7 +677,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     </style>
     <section>
       <div id="drag-handle" title="Giữ và kéo để di chuyển bảng">
-        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.50"}</span></span></div><span id="run-state">Đang tắt</span>
+        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.51"}</span></span></div><span id="run-state">Đang tắt</span>
         <div class="header-actions"><button id="mini-toggle-btn" type="button" title="Bật Auto Farmer" aria-label="Bật Auto Farmer">▶</button><button id="width-btn" type="button" title="Đổi cỡ bảng: Gọn (320px) ↔ Rộng (400px)" aria-label="Mở rộng chiều ngang bảng">↔</button><button id="minimize-btn" type="button" title="Thu nhỏ / Mở rộng" aria-label="Thu nhỏ bảng" aria-expanded="true">−</button></div>
       </div>
       <div id="panel-controls">
@@ -4396,14 +4396,56 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     "Edelweiss Seed": 3, "Gladiolus Seed": 3, "Lavender Seed": 3, "Clover Seed": 3,
   };
   const BOOST_EXPIRY_MS = {
-    "Super Totem": 7 * 86400000, "Time Warp Totem": 2 * 3600000,
-    "Harvest Hourglass": 6 * 3600000, "Orchard Hourglass": 6 * 3600000,
-    "Timber Hourglass": 4 * 3600000, "Ore Hourglass": 3 * 3600000,
-    "Blossom Hourglass": 4 * 3600000,
+    "Super Totem": 7 * 86400000, "Time Warp Totem": 4 * 3600000,
+    "Gourmet Hourglass": 6 * 3600000, "Harvest Hourglass": 9 * 3600000,
+    "Timber Hourglass": 4 * 3600000, "Ore Hourglass": 5 * 3600000,
+    "Orchard Hourglass": 8 * 3600000, "Blossom Hourglass": 12 * 3600000,
+    "Fisher's Hourglass": 4 * 3600000,
+    "Legendary Shrine": 24 * 3600000, "Obsidian Shrine": 14 * 86400000,
+    "Trading Shrine": 30 * 86400000,
     "Sparrow Shrine": 7 * 86400000, "Toucan Shrine": 7 * 86400000,
     "Badger Shrine": 7 * 86400000, "Mole Shrine": 7 * 86400000,
-    "Moth Shrine": 7 * 86400000, "Bantam Shrine": 7 * 86400000, "Fox Shrine": 7 * 86400000,
+    "Moth Shrine": 7 * 86400000, "Bantam Shrine": 7 * 86400000,
+    "Fox Shrine": 7 * 86400000, "Stag Shrine": 7 * 86400000,
+    "Collie Shrine": 7 * 86400000, "Tortoise Shrine": 7 * 86400000,
+    "Boar Shrine": 7 * 86400000,
   };
+  const GOLDEN_SHRINE_BUFFS = new Set([
+    "Obsidian Shrine", "Sparrow Shrine", "Toucan Shrine", "Badger Shrine",
+    "Mole Shrine", "Moth Shrine", "Bantam Shrine", "Fox Shrine",
+    "Stag Shrine", "Collie Shrine", "Tortoise Shrine", "Boar Shrine",
+  ]);
+  const ONE_DAY_WEATHER_FROM = Date.UTC(2026, 11, 28);
+  function collectibleSurfaces(game) {
+    return [game?.collectibles, game?.home?.collectibles, game?.interior?.ground?.collectibles, game?.interior?.level_one?.collectibles].filter(Boolean);
+  }
+  function goldenShrinePeriods(game) {
+    const periods = [];
+    for (const s of collectibleSurfaces(game)) {
+      for (const item of s["Golden Shrine"] || []) {
+        if (item?.coordinates !== undefined && Number.isFinite(item?.placedAt)) {
+          periods.push({ from: item.placedAt, to: Number.MAX_SAFE_INTEGER });
+        }
+      }
+    }
+    for (const w of game?.boostHistory?.["Golden Shrine"] || []) {
+      if (Number.isFinite(w?.from) && Number.isFinite(w?.to) && w.to > w.from) {
+        periods.push({ from: w.from, to: w.to });
+      }
+    }
+    return periods;
+  }
+  function weatherFloodWindows(game) {
+    const forecast = Array.isArray(game?.weather?.forecast) ? game.weather.forecast : [];
+    const floods = forecast.filter(ev => ev?.name === "flood" && Number.isFinite(ev.startAt) && Number.isFinite(ev.endAt) && ev.endAt > ev.startAt);
+    if (!floods.length) return [];
+    const surfaces = collectibleSurfaces(game);
+    const guardianNames = ["Spring Guardian", "Summer Guardian", "Autumn Guardian", "Winter Guardian"];
+    const hasGuardian = guardianNames.some(g => surfaces.some(s => s?.[g]?.some(i => i?.coordinates)) || (game?.boostHistory?.[g]?.length > 0));
+    const hasSandbag = surfaces.some(s => s?.Sandbag?.some(i => i?.coordinates)) || (game?.boostHistory?.Sandbag?.length > 0);
+    if (hasGuardian || hasSandbag) return [];
+    return mergeBoostWindows(floods.map(ev => ({ from: ev.startAt, to: ev.endAt, speed: 0.5 })));
+  }
   function mergeBoostWindows(windows) {
     const valid = (windows || []).filter(w => Number.isFinite(w?.from) && Number.isFinite(w?.to) && w.to > w.from);
     if (valid.length <= 1) return valid.map(w => ({ from: w.from, to: w.to, speed: w.speed }));
@@ -4419,7 +4461,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   const TOTEM_BOOST_NAMES = new Set(["Super Totem", "Time Warp Totem"]);
   function collectBoostWindows(game, speedMap, extra = []) {
     const windows = [...extra];
-    const surfaces = [game.collectibles, game.home?.collectibles, game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles].filter(Boolean);
+    const surfaces = collectibleSurfaces(game);
+    const goldenPeriods = goldenShrinePeriods(game);
     const totemRaw = [];
     let totemSpeed = 2;
     for (const [name, speed] of Object.entries(speedMap)) {
@@ -4437,8 +4480,11 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           if (to > item.createdAt) bucket.push({ from: item.createdAt, to, speed });
         }
       }
-      for (const w of game.boostHistory?.[name] || []) {
+      for (const w of game?.boostHistory?.[name] || []) {
         if (w?.to > w?.from) bucket.push({ from: w.from, to: w.to, speed });
+      }
+      if (GOLDEN_SHRINE_BUFFS.has(name)) {
+        for (const p of goldenPeriods) bucket.push({ from: p.from, to: p.to, speed });
       }
       if (!isTotem && bucket.length) windows.push(...mergeBoostWindows(bucket));
     }
@@ -4517,23 +4563,20 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     for (const w of game.boostHistory?.["Power hour"] || []) {
       if (w?.to > w?.from && w.from !== powerHour?.startedAt) extra.push({ from: w.from, to: w.to, speed: 2 });
     }
-    const surfaces = [game.collectibles, game.home?.collectibles, game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles].filter(Boolean);
+    const surfaces = collectibleSurfaces(game);
     const guardianNames = ["Spring Guardian", "Summer Guardian", "Autumn Guardian", "Winter Guardian"];
     const hasGuardian = guardianNames.some(g => surfaces.some(s => s?.[g]?.some(i => i?.coordinates)) || (game.boostHistory?.[g]?.length > 0));
     const hasShadeCloth = surfaces.some(s => s?.["Shade Cloth"]?.some(i => i?.coordinates)) || (game.boostHistory?.["Shade Cloth"]?.length > 0);
-    const hasSandbag = surfaces.some(s => s?.Sandbag?.some(i => i?.coordinates)) || (game.boostHistory?.Sandbag?.length > 0);
     const weatherForecast = Array.isArray(game.weather?.forecast) ? game.weather.forecast : [];
     const weatherSunshowers = weatherForecast.filter(ev => ev?.name === "sunshower" && Number.isFinite(ev.startAt) && Number.isFinite(ev.endAt) && ev.endAt > ev.startAt);
     for (const ev of weatherSunshowers) {
-      const speed = hasGuardian && hasShadeCloth ? 2 : (hasGuardian || hasShadeCloth ? 1.6 : 1.3);
+      const oneDay = ev.startAt >= ONE_DAY_WEATHER_FROM || (ev.endAt - ev.startAt) <= 86400000;
+      const speed = oneDay
+        ? (hasGuardian && hasShadeCloth ? 4 : (hasGuardian || hasShadeCloth ? 3 : 2))
+        : (hasGuardian && hasShadeCloth ? 2 : (hasGuardian || hasShadeCloth ? 1.6 : 1.3));
       extra.push({ from: ev.startAt, to: ev.endAt, speed });
     }
-    if (!hasGuardian && !hasSandbag) {
-      const weatherFloods = weatherForecast.filter(ev => ev?.name === "flood" && Number.isFinite(ev.startAt) && Number.isFinite(ev.endAt) && ev.endAt > ev.startAt);
-      if (weatherFloods.length) {
-        extra.push(...mergeBoostWindows(weatherFloods.map(ev => ({ from: ev.startAt, to: ev.endAt, speed: 0.5 }))));
-      }
-    }
+    extra.push(...weatherFloodWindows(game));
     if (!weatherSunshowers.length) {
       const sunshowerAt = game.calendar?.sunshower?.startedAt;
       const sunHist = game.boostHistory?.Sunshower || [];
@@ -4565,8 +4608,11 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (Number(fruit.harvestsLeft || 0) <= 0) return "Dead";
     const startedAt = fruit.harvestedAt || fruit.plantedAt;
     const baseMs = fruit.baseDurationMs ?? (FRUIT_GROW_SECONDS[fruit.name] || 7200) * 1000;
-    const extra = patch.fertiliser?.name === "Turbofruit Mix"
-      ? [{ from: patch.fertiliser.fertilisedAt || 0, to: Number.MAX_SAFE_INTEGER, speed: 1.25 }] : [];
+    const extra = [
+      ...(patch.fertiliser?.name === "Turbofruit Mix"
+        ? [{ from: patch.fertiliser.fertilisedAt || 0, to: Number.MAX_SAFE_INTEGER, speed: 1.25 }] : []),
+      ...weatherFloodWindows(game),
+    ];
     const windows = collectBoostWindows(game, {
       "Super Totem": 2, "Time Warp Totem": 2, "Orchard Hourglass": 1.35, "Toucan Shrine": 1.35,
     }, extra);
@@ -4577,14 +4623,14 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const baseMs = tree.wood?.baseDurationMs ?? 7200 * 1000;
     const windows = collectBoostWindows(game, {
       "Super Totem": 2, "Time Warp Totem": 2, "Timber Hourglass": 1.35, "Badger Shrine": 1.35,
-    });
+    }, weatherFloodWindows(game));
     return computeReadyAt(Number(tree.wood?.choppedAt || 0), baseMs, windows);
   }
   function phaserStoneReadyAt(rock, game) {
     const baseMs = rock.stone?.baseDurationMs ?? 14400 * 1000;
     const windows = collectBoostWindows(game, {
       "Super Totem": 2, "Time Warp Totem": 2, "Ore Hourglass": 2, "Badger Shrine": 1.35,
-    });
+    }, weatherFloodWindows(game));
     return computeReadyAt(Number(rock.stone?.minedAt || 0), baseMs, windows);
   }
 
@@ -5472,9 +5518,11 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         case "Petal Blessed": {
           const beds = placedOf(game.flowers?.flowerBeds);
           if (!beds.length) return { ok: false, reason: "Petal Blessed: chưa đặt luống hoa." };
-          const fWindows = typeof collectBoostWindows === "function" ? collectBoostWindows(game, {
-            "Super Totem": 2, "Time Warp Totem": 2, "Blossom Hourglass": 1.25, "Hummingbird Shrine": 1.25,
-          }) : [];
+          const fWindows = typeof collectBoostWindows === "function" ? collectBoostWindows(
+            game,
+            { "Blossom Hourglass": 1.35, "Moth Shrine": 1.35 },
+            typeof weatherFloodWindows === "function" ? weatherFloodWindows(game) : []
+          ) : [];
           const isFlowerReady = fl => {
             if (!fl) return false;
             if (fl.baseDurationMs === 0) return true;
@@ -5511,6 +5559,16 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
             const pl = pot?.plant;
             if (!pl || pl.baseDurationMs === 0) return false;
             const baseMs = Number.isFinite(pl.baseDurationMs) ? pl.baseDurationMs : (ghGrowMs[pl.name] || 12 * 3600000);
+            if (typeof collectBoostWindows === "function" && typeof computeReadyAt === "function") {
+              const speedMap = {
+                "Super Totem": 2, "Time Warp Totem": 2, "Tortoise Shrine": 1.5,
+                ...(pl.name === "Grape" ? { "Orchard Hourglass": 1.35 } : { "Harvest Hourglass": 1.35 }),
+              };
+              const extra = pot?.fertiliser?.name === "Greenhouse Glow" && Number.isFinite(pot.fertiliser.fertilisedAt)
+                ? [{ from: pot.fertiliser.fertilisedAt, to: Number.MAX_SAFE_INTEGER, speed: 1.25 }] : [];
+              const windows = collectBoostWindows(game, speedMap, extra);
+              return computeReadyAt(Number(pl.plantedAt || 0), baseMs, windows) > now;
+            }
             return Number(pl.plantedAt || 0) + baseMs > now;
           });
           return { ok: growing, reason: growing ? "" : "Greenhouse Guru: chưa có chậu Greenhouse đang trồng." };
@@ -5518,7 +5576,11 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         case "Grease Lightning": {
           const reserves = placedOf(game.oilReserves);
           const oilWindows = typeof collectBoostWindows === "function"
-            ? collectBoostWindows(game, { "Stag Shrine": 1.35 }) : [];
+            ? collectBoostWindows(
+              game,
+              { "Stag Shrine": 1.35 },
+              typeof weatherFloodWindows === "function" ? weatherFloodWindows(game) : []
+            ) : [];
           const refilling = reserves.some(([, r]) => {
             const oil = r?.oil;
             if (!oil) return false;
@@ -7287,15 +7349,28 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (animal.baseDurationMs === undefined) return Number(animal.awakeAt || 0);
     let cursor = Number(animal.asleepAt), remaining = Number(animal.baseDurationMs);
     if (!Number.isFinite(cursor) || !Number.isFinite(remaining)) return Infinity;
-    const name = "Bantam Shrine";
-    const placed = [game.collectibles, game.home?.collectibles,
-      game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles]
-      .flatMap(items => items?.[name] || []);
-    const windows = [...(game.boostHistory?.[name] || []), ...placed
-      .filter(item => Number.isFinite(item.createdAt))
-      .map(item => ({ from: item.createdAt, to: Math.min(item.removedAt ?? Infinity,
-        item.createdAt + 7 * 24 * 60 * 60 * 1000 + (item.extendedMs || 0)) }))]
-      .filter(window => window.to > cursor && window.to > window.from)
+    const type = animal.type || "Chicken";
+    const shrineName = type === "Chicken" ? "Bantam Shrine"
+      : (type === "Cow" || type === "Sheep") ? "Collie Shrine" : null;
+    if (!shrineName) return cursor + Math.max(0, remaining);
+    if (typeof collectBoostWindows === "function" && typeof computeReadyAt === "function") {
+      return computeReadyAt(cursor, Math.max(0, remaining), collectBoostWindows(game, { [shrineName]: 1.35 }));
+    }
+    const surfaces = [game.collectibles, game.home?.collectibles,
+      game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles].filter(Boolean);
+    const placed = surfaces.flatMap(items => items?.[shrineName] || []);
+    const goldenPlaced = surfaces.flatMap(items => items?.["Golden Shrine"] || [])
+      .filter(item => item?.coordinates !== undefined && Number.isFinite(item?.placedAt))
+      .map(item => ({ from: item.placedAt, to: Number.MAX_SAFE_INTEGER }));
+    const windows = [
+      ...(game.boostHistory?.[shrineName] || []),
+      ...(game.boostHistory?.["Golden Shrine"] || []),
+      ...goldenPlaced,
+      ...placed
+        .filter(item => (item?.coordinates !== undefined || item?.removedAt !== undefined) && Number.isFinite(item.createdAt))
+        .map(item => ({ from: item.createdAt, to: Math.min(item.removedAt ?? Infinity,
+          item.createdAt + 7 * 24 * 60 * 60 * 1000 + (item.extendedMs || 0)) })),
+    ].filter(window => window.to > cursor && window.to > window.from)
       .sort((a, b) => a.from - b.from);
     const merged = [];
     for (const window of windows) {
@@ -7440,9 +7515,13 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   }
   function henHasActiveBantamShrine(game, now = Date.now()) {
     const ttl = 7 * 24 * 60 * 60 * 1000;
-    return henCollectibleSurfaces(game).some(s => s?.["Bantam Shrine"]?.some(item =>
+    const surfaces = henCollectibleSurfaces(game);
+    const hasBantam = surfaces.some(s => s?.["Bantam Shrine"]?.some(item =>
       item && item.coordinates !== undefined && !item.removedAt && Number.isFinite(item.createdAt) &&
       item.createdAt + ttl + Number(item.extendedMs || 0) > now));
+    if (hasBantam) return true;
+    return surfaces.some(s => s?.["Golden Shrine"]?.some(item =>
+      item && item.coordinates !== undefined && Number.isFinite(item.placedAt) && item.placedAt <= now));
   }
   function henFeedUnitCost(game, animal, now = Date.now()) {
     let qty = 1;
@@ -8963,7 +9042,11 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     }
     if (typeof gameBridge === "function" && gameBridge(nodes) && (typeof document === "undefined" || !document.getElementById("genesisBlock"))) {
       const now = Date.now();
-      const windows = collectBoostWindows(game, { "Blossom Hourglass": 1.35, "Moth Shrine": 1.35 });
+      const windows = collectBoostWindows(
+        game,
+        { "Blossom Hourglass": 1.35, "Moth Shrine": 1.35 },
+        typeof weatherFloodWindows === "function" ? weatherFloodWindows(game) : []
+      );
       for (const [id, bed] of Object.entries(game.flowers?.flowerBeds || {})) {
         const flower = bed?.flower;
         if (!flower || flower.dirty || !Number.isFinite(bed.x) || !Number.isFinite(bed.y)) continue;

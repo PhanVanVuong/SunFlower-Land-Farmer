@@ -574,3 +574,19 @@ test('005-US3: henFeedableIds scales Chicken Coop with level and locks oldest an
   assert.equal(feedable.has('c3'), true);
   assert.equal(feedable.has('c12'), true);
 });
+
+test('006-US1: Golden Shrine activates Bantam Shrine 5% chicken feed cost reduction', () => {
+  const helpers = new Function(`${body}; return { henHasActiveBantamShrine, henFeedUnitCost };`)();
+  const now = 10_000_000;
+  const gameWithGolden = {
+    collectibles: { 'Golden Shrine': [{ coordinates: { x: 1, y: 1 }, placedAt: now - 5000 }] },
+  };
+  assert.equal(helpers.henHasActiveBantamShrine(gameWithGolden, now), true);
+  assert.ok(Math.abs(helpers.henFeedUnitCost(gameWithGolden, {}, now) - 0.95) < 1e-9);
+
+  // Unplaced Golden Shrine (no coordinates) must not count
+  const unplacedGolden = {
+    collectibles: { 'Golden Shrine': [{ placedAt: now - 5000 }] },
+  };
+  assert.equal(helpers.henHasActiveBantamShrine(unplacedGolden, now), false);
+});

@@ -210,14 +210,56 @@
     "Edelweiss Seed": 3, "Gladiolus Seed": 3, "Lavender Seed": 3, "Clover Seed": 3,
   };
   const BOOST_EXPIRY_MS = {
-    "Super Totem": 7 * 86400000, "Time Warp Totem": 2 * 3600000,
-    "Harvest Hourglass": 6 * 3600000, "Orchard Hourglass": 6 * 3600000,
-    "Timber Hourglass": 4 * 3600000, "Ore Hourglass": 3 * 3600000,
-    "Blossom Hourglass": 4 * 3600000,
+    "Super Totem": 7 * 86400000, "Time Warp Totem": 4 * 3600000,
+    "Gourmet Hourglass": 6 * 3600000, "Harvest Hourglass": 9 * 3600000,
+    "Timber Hourglass": 4 * 3600000, "Ore Hourglass": 5 * 3600000,
+    "Orchard Hourglass": 8 * 3600000, "Blossom Hourglass": 12 * 3600000,
+    "Fisher's Hourglass": 4 * 3600000,
+    "Legendary Shrine": 24 * 3600000, "Obsidian Shrine": 14 * 86400000,
+    "Trading Shrine": 30 * 86400000,
     "Sparrow Shrine": 7 * 86400000, "Toucan Shrine": 7 * 86400000,
     "Badger Shrine": 7 * 86400000, "Mole Shrine": 7 * 86400000,
-    "Moth Shrine": 7 * 86400000, "Bantam Shrine": 7 * 86400000, "Fox Shrine": 7 * 86400000,
+    "Moth Shrine": 7 * 86400000, "Bantam Shrine": 7 * 86400000,
+    "Fox Shrine": 7 * 86400000, "Stag Shrine": 7 * 86400000,
+    "Collie Shrine": 7 * 86400000, "Tortoise Shrine": 7 * 86400000,
+    "Boar Shrine": 7 * 86400000,
   };
+  const GOLDEN_SHRINE_BUFFS = new Set([
+    "Obsidian Shrine", "Sparrow Shrine", "Toucan Shrine", "Badger Shrine",
+    "Mole Shrine", "Moth Shrine", "Bantam Shrine", "Fox Shrine",
+    "Stag Shrine", "Collie Shrine", "Tortoise Shrine", "Boar Shrine",
+  ]);
+  const ONE_DAY_WEATHER_FROM = Date.UTC(2026, 11, 28);
+  function collectibleSurfaces(game) {
+    return [game?.collectibles, game?.home?.collectibles, game?.interior?.ground?.collectibles, game?.interior?.level_one?.collectibles].filter(Boolean);
+  }
+  function goldenShrinePeriods(game) {
+    const periods = [];
+    for (const s of collectibleSurfaces(game)) {
+      for (const item of s["Golden Shrine"] || []) {
+        if (item?.coordinates !== undefined && Number.isFinite(item?.placedAt)) {
+          periods.push({ from: item.placedAt, to: Number.MAX_SAFE_INTEGER });
+        }
+      }
+    }
+    for (const w of game?.boostHistory?.["Golden Shrine"] || []) {
+      if (Number.isFinite(w?.from) && Number.isFinite(w?.to) && w.to > w.from) {
+        periods.push({ from: w.from, to: w.to });
+      }
+    }
+    return periods;
+  }
+  function weatherFloodWindows(game) {
+    const forecast = Array.isArray(game?.weather?.forecast) ? game.weather.forecast : [];
+    const floods = forecast.filter(ev => ev?.name === "flood" && Number.isFinite(ev.startAt) && Number.isFinite(ev.endAt) && ev.endAt > ev.startAt);
+    if (!floods.length) return [];
+    const surfaces = collectibleSurfaces(game);
+    const guardianNames = ["Spring Guardian", "Summer Guardian", "Autumn Guardian", "Winter Guardian"];
+    const hasGuardian = guardianNames.some(g => surfaces.some(s => s?.[g]?.some(i => i?.coordinates)) || (game?.boostHistory?.[g]?.length > 0));
+    const hasSandbag = surfaces.some(s => s?.Sandbag?.some(i => i?.coordinates)) || (game?.boostHistory?.Sandbag?.length > 0);
+    if (hasGuardian || hasSandbag) return [];
+    return mergeBoostWindows(floods.map(ev => ({ from: ev.startAt, to: ev.endAt, speed: 0.5 })));
+  }
   function mergeBoostWindows(windows) {
     const valid = (windows || []).filter(w => Number.isFinite(w?.from) && Number.isFinite(w?.to) && w.to > w.from);
     if (valid.length <= 1) return valid.map(w => ({ from: w.from, to: w.to, speed: w.speed }));
@@ -233,7 +275,8 @@
   const TOTEM_BOOST_NAMES = new Set(["Super Totem", "Time Warp Totem"]);
   function collectBoostWindows(game, speedMap, extra = []) {
     const windows = [...extra];
-    const surfaces = [game.collectibles, game.home?.collectibles, game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles].filter(Boolean);
+    const surfaces = collectibleSurfaces(game);
+    const goldenPeriods = goldenShrinePeriods(game);
     const totemRaw = [];
     let totemSpeed = 2;
     for (const [name, speed] of Object.entries(speedMap)) {
@@ -251,8 +294,11 @@
           if (to > item.createdAt) bucket.push({ from: item.createdAt, to, speed });
         }
       }
-      for (const w of game.boostHistory?.[name] || []) {
+      for (const w of game?.boostHistory?.[name] || []) {
         if (w?.to > w?.from) bucket.push({ from: w.from, to: w.to, speed });
+      }
+      if (GOLDEN_SHRINE_BUFFS.has(name)) {
+        for (const p of goldenPeriods) bucket.push({ from: p.from, to: p.to, speed });
       }
       if (!isTotem && bucket.length) windows.push(...mergeBoostWindows(bucket));
     }
@@ -331,23 +377,20 @@
     for (const w of game.boostHistory?.["Power hour"] || []) {
       if (w?.to > w?.from && w.from !== powerHour?.startedAt) extra.push({ from: w.from, to: w.to, speed: 2 });
     }
-    const surfaces = [game.collectibles, game.home?.collectibles, game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles].filter(Boolean);
+    const surfaces = collectibleSurfaces(game);
     const guardianNames = ["Spring Guardian", "Summer Guardian", "Autumn Guardian", "Winter Guardian"];
     const hasGuardian = guardianNames.some(g => surfaces.some(s => s?.[g]?.some(i => i?.coordinates)) || (game.boostHistory?.[g]?.length > 0));
     const hasShadeCloth = surfaces.some(s => s?.["Shade Cloth"]?.some(i => i?.coordinates)) || (game.boostHistory?.["Shade Cloth"]?.length > 0);
-    const hasSandbag = surfaces.some(s => s?.Sandbag?.some(i => i?.coordinates)) || (game.boostHistory?.Sandbag?.length > 0);
     const weatherForecast = Array.isArray(game.weather?.forecast) ? game.weather.forecast : [];
     const weatherSunshowers = weatherForecast.filter(ev => ev?.name === "sunshower" && Number.isFinite(ev.startAt) && Number.isFinite(ev.endAt) && ev.endAt > ev.startAt);
     for (const ev of weatherSunshowers) {
-      const speed = hasGuardian && hasShadeCloth ? 2 : (hasGuardian || hasShadeCloth ? 1.6 : 1.3);
+      const oneDay = ev.startAt >= ONE_DAY_WEATHER_FROM || (ev.endAt - ev.startAt) <= 86400000;
+      const speed = oneDay
+        ? (hasGuardian && hasShadeCloth ? 4 : (hasGuardian || hasShadeCloth ? 3 : 2))
+        : (hasGuardian && hasShadeCloth ? 2 : (hasGuardian || hasShadeCloth ? 1.6 : 1.3));
       extra.push({ from: ev.startAt, to: ev.endAt, speed });
     }
-    if (!hasGuardian && !hasSandbag) {
-      const weatherFloods = weatherForecast.filter(ev => ev?.name === "flood" && Number.isFinite(ev.startAt) && Number.isFinite(ev.endAt) && ev.endAt > ev.startAt);
-      if (weatherFloods.length) {
-        extra.push(...mergeBoostWindows(weatherFloods.map(ev => ({ from: ev.startAt, to: ev.endAt, speed: 0.5 }))));
-      }
-    }
+    extra.push(...weatherFloodWindows(game));
     if (!weatherSunshowers.length) {
       const sunshowerAt = game.calendar?.sunshower?.startedAt;
       const sunHist = game.boostHistory?.Sunshower || [];
@@ -379,8 +422,11 @@
     if (Number(fruit.harvestsLeft || 0) <= 0) return "Dead";
     const startedAt = fruit.harvestedAt || fruit.plantedAt;
     const baseMs = fruit.baseDurationMs ?? (FRUIT_GROW_SECONDS[fruit.name] || 7200) * 1000;
-    const extra = patch.fertiliser?.name === "Turbofruit Mix"
-      ? [{ from: patch.fertiliser.fertilisedAt || 0, to: Number.MAX_SAFE_INTEGER, speed: 1.25 }] : [];
+    const extra = [
+      ...(patch.fertiliser?.name === "Turbofruit Mix"
+        ? [{ from: patch.fertiliser.fertilisedAt || 0, to: Number.MAX_SAFE_INTEGER, speed: 1.25 }] : []),
+      ...weatherFloodWindows(game),
+    ];
     const windows = collectBoostWindows(game, {
       "Super Totem": 2, "Time Warp Totem": 2, "Orchard Hourglass": 1.35, "Toucan Shrine": 1.35,
     }, extra);
@@ -391,14 +437,14 @@
     const baseMs = tree.wood?.baseDurationMs ?? 7200 * 1000;
     const windows = collectBoostWindows(game, {
       "Super Totem": 2, "Time Warp Totem": 2, "Timber Hourglass": 1.35, "Badger Shrine": 1.35,
-    });
+    }, weatherFloodWindows(game));
     return computeReadyAt(Number(tree.wood?.choppedAt || 0), baseMs, windows);
   }
   function phaserStoneReadyAt(rock, game) {
     const baseMs = rock.stone?.baseDurationMs ?? 14400 * 1000;
     const windows = collectBoostWindows(game, {
       "Super Totem": 2, "Time Warp Totem": 2, "Ore Hourglass": 2, "Badger Shrine": 1.35,
-    });
+    }, weatherFloodWindows(game));
     return computeReadyAt(Number(rock.stone?.minedAt || 0), baseMs, windows);
   }
 

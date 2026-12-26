@@ -20,7 +20,11 @@
     }
     if (typeof gameBridge === "function" && gameBridge(nodes) && (typeof document === "undefined" || !document.getElementById("genesisBlock"))) {
       const now = Date.now();
-      const windows = collectBoostWindows(game, { "Blossom Hourglass": 1.35, "Moth Shrine": 1.35 });
+      const windows = collectBoostWindows(
+        game,
+        { "Blossom Hourglass": 1.35, "Moth Shrine": 1.35 },
+        typeof weatherFloodWindows === "function" ? weatherFloodWindows(game) : []
+      );
       for (const [id, bed] of Object.entries(game.flowers?.flowerBeds || {})) {
         const flower = bed?.flower;
         if (!flower || flower.dirty || !Number.isFinite(bed.x) || !Number.isFinite(bed.y)) continue;

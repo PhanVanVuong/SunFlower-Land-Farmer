@@ -502,3 +502,97 @@ test("Tree Blitz uses multiplier-weighted average >= 75% for staggered trees, re
   assert.equal(r4.allTreesChopped(g1, rec4Zero), false);
   assert.deepEqual(clicks, []);
 });
+
+test("006-US3: Petal Blessed, Greenhouse Guru, and Grease Lightning use synced boost windows", () => {
+  const boostSlice = source.slice(
+    source.indexOf("  function randomCropId("),
+    source.indexOf("  function phaserPlotWeatherLocked(")
+  );
+  const t0 = 500_000_000;
+  const runSkill = (skillName, game, now) => {
+    const dispatched = [];
+    const deps = {
+      ui: { querySelector: () => ({ checked: true }) },
+      uiEl: id => ({ checked: id !== "flower-plant" && id !== "auto-recover" }),
+      SUPPORTED_POWER_SKILLS: [skillName],
+      powerSkillSelections: { [skillName]: true },
+      renderPowerSkills: () => {},
+      suspendDialogClosing: () => {},
+      restoreDialogClosing: () => {},
+      powerReadyAt: () => 0,
+      gameBridge: () => ({ dispatch: evt => dispatched.push(evt) }),
+      enabled: {},
+      Date: { now: () => now, UTC: Date.UTC },
+      visible: () => true, hitPoint: () => true, log: () => {},
+      powerStatus: () => {},
+      stop: () => {},
+    };
+    const tick = new Function(...Object.keys(deps),
+      `${boostSlice}\nlet power=null, nextPowerCheck=0, pending=null, saving=null;
+       const failures=new Map(); ${body} return tickPower;`)(...Object.values(deps));
+    tick(game, new Map(), new Map());
+    return dispatched;
+  };
+
+  // 1. Petal Blessed: Super Totem MUST NOT speed up flowers (still growing at 70s of 100s)
+  const flowerTotemGame = {
+    collectibles: { "Super Totem": [{ coordinates: { x: 0, y: 0 }, createdAt: t0 }] },
+    flowers: { flowerBeds: { 1: { x: 1, y: 1, flower: { name: "Red Pansy", plantedAt: t0, baseDurationMs: 100_000 } } } },
+    bumpkin: { skills: { "Petal Blessed": 1 }, previousPowerUseAt: {} },
+  };
+  assert.equal(runSkill("Petal Blessed", flowerTotemGame, t0 + 70_000).length, 1);
+
+  // Petal Blessed: Moth Shrine (1.35x) finishes 135s flower at 100s -> at 101s flower is ready -> do NOT fire
+  const flowerMothGame = {
+    collectibles: { "Moth Shrine": [{ coordinates: { x: 0, y: 0 }, createdAt: t0 }] },
+    flowers: { flowerBeds: { 1: { x: 1, y: 1, flower: { name: "Red Pansy", plantedAt: t0, baseDurationMs: 135_000 } } } },
+    bumpkin: { skills: { "Petal Blessed": 1 }, previousPowerUseAt: {} },
+  };
+  assert.equal(runSkill("Petal Blessed", flowerMothGame, t0 + 101_000).length, 0);
+
+  // 2. Greenhouse Guru: Tortoise Shrine (1.5x) + Super Totem (2x) = 3x -> 300s Rice finishes at 100s
+  const ghGame = {
+    collectibles: {
+      "Super Totem": [{ coordinates: { x: 0, y: 0 }, createdAt: t0 }],
+      "Tortoise Shrine": [{ coordinates: { x: 1, y: 0 }, createdAt: t0 }],
+    },
+    greenhouse: { pots: { 1: { plant: { name: "Rice", plantedAt: t0, baseDurationMs: 300_000 } } } },
+    bumpkin: { skills: { "Greenhouse Guru": 1 }, previousPowerUseAt: {} },
+  };
+  assert.equal(runSkill("Greenhouse Guru", ghGame, t0 + 90_000).length, 1);
+  assert.equal(runSkill("Greenhouse Guru", ghGame, t0 + 101_000).length, 0);
+
+  // Greenhouse Guru: Grape with Orchard Hourglass (1.35x) + Greenhouse Glow (1.25x) = 1.6875x
+  const ghGrapeGame = {
+    collectibles: { "Orchard Hourglass": [{ coordinates: { x: 0, y: 0 }, createdAt: t0 }] },
+    greenhouse: {
+      pots: {
+        1: {
+          plant: { name: "Grape", plantedAt: t0, baseDurationMs: 168_750 },
+          fertiliser: { name: "Greenhouse Glow", fertilisedAt: t0 },
+        },
+      },
+    },
+    bumpkin: { skills: { "Greenhouse Guru": 1 }, previousPowerUseAt: {} },
+  };
+  assert.equal(runSkill("Greenhouse Guru", ghGrapeGame, t0 + 99_000).length, 1);
+  assert.equal(runSkill("Greenhouse Guru", ghGrapeGame, t0 + 101_000).length, 0);
+
+  // 3. Grease Lightning: Golden Shrine proxies Stag Shrine (1.35x) -> 135s oil finishes at 100s
+  const oilGame = {
+    collectibles: { "Golden Shrine": [{ coordinates: { x: 0, y: 0 }, placedAt: t0 }] },
+    oilReserves: { 1: { x: 1, y: 1, oil: { drilledAt: t0, baseDurationMs: 135_000 } } },
+    bumpkin: { skills: { "Grease Lightning": 1 }, previousPowerUseAt: {} },
+  };
+  assert.equal(runSkill("Grease Lightning", oilGame, t0 + 95_000).length, 1);
+  assert.equal(runSkill("Grease Lightning", oilGame, t0 + 101_000).length, 0);
+
+  // Grease Lightning: Flood (0.5x) extends 100s oil to 200s -> still refilling at 150s
+  const oilFloodGame = {
+    collectibles: {},
+    weather: { forecast: [{ name: "flood", startAt: t0, endAt: t0 + 500_000 }] },
+    oilReserves: { 1: { x: 1, y: 1, oil: { drilledAt: t0, baseDurationMs: 100_000 } } },
+    bumpkin: { skills: { "Grease Lightning": 1 }, previousPowerUseAt: {} },
+  };
+  assert.equal(runSkill("Grease Lightning", oilFloodGame, t0 + 150_000).length, 1);
+});

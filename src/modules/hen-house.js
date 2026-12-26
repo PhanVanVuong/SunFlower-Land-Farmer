@@ -8,15 +8,28 @@
     if (animal.baseDurationMs === undefined) return Number(animal.awakeAt || 0);
     let cursor = Number(animal.asleepAt), remaining = Number(animal.baseDurationMs);
     if (!Number.isFinite(cursor) || !Number.isFinite(remaining)) return Infinity;
-    const name = "Bantam Shrine";
-    const placed = [game.collectibles, game.home?.collectibles,
-      game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles]
-      .flatMap(items => items?.[name] || []);
-    const windows = [...(game.boostHistory?.[name] || []), ...placed
-      .filter(item => Number.isFinite(item.createdAt))
-      .map(item => ({ from: item.createdAt, to: Math.min(item.removedAt ?? Infinity,
-        item.createdAt + 7 * 24 * 60 * 60 * 1000 + (item.extendedMs || 0)) }))]
-      .filter(window => window.to > cursor && window.to > window.from)
+    const type = animal.type || "Chicken";
+    const shrineName = type === "Chicken" ? "Bantam Shrine"
+      : (type === "Cow" || type === "Sheep") ? "Collie Shrine" : null;
+    if (!shrineName) return cursor + Math.max(0, remaining);
+    if (typeof collectBoostWindows === "function" && typeof computeReadyAt === "function") {
+      return computeReadyAt(cursor, Math.max(0, remaining), collectBoostWindows(game, { [shrineName]: 1.35 }));
+    }
+    const surfaces = [game.collectibles, game.home?.collectibles,
+      game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles].filter(Boolean);
+    const placed = surfaces.flatMap(items => items?.[shrineName] || []);
+    const goldenPlaced = surfaces.flatMap(items => items?.["Golden Shrine"] || [])
+      .filter(item => item?.coordinates !== undefined && Number.isFinite(item?.placedAt))
+      .map(item => ({ from: item.placedAt, to: Number.MAX_SAFE_INTEGER }));
+    const windows = [
+      ...(game.boostHistory?.[shrineName] || []),
+      ...(game.boostHistory?.["Golden Shrine"] || []),
+      ...goldenPlaced,
+      ...placed
+        .filter(item => (item?.coordinates !== undefined || item?.removedAt !== undefined) && Number.isFinite(item.createdAt))
+        .map(item => ({ from: item.createdAt, to: Math.min(item.removedAt ?? Infinity,
+          item.createdAt + 7 * 24 * 60 * 60 * 1000 + (item.extendedMs || 0)) })),
+    ].filter(window => window.to > cursor && window.to > window.from)
       .sort((a, b) => a.from - b.from);
     const merged = [];
     for (const window of windows) {
@@ -161,9 +174,13 @@
   }
   function henHasActiveBantamShrine(game, now = Date.now()) {
     const ttl = 7 * 24 * 60 * 60 * 1000;
-    return henCollectibleSurfaces(game).some(s => s?.["Bantam Shrine"]?.some(item =>
+    const surfaces = henCollectibleSurfaces(game);
+    const hasBantam = surfaces.some(s => s?.["Bantam Shrine"]?.some(item =>
       item && item.coordinates !== undefined && !item.removedAt && Number.isFinite(item.createdAt) &&
       item.createdAt + ttl + Number(item.extendedMs || 0) > now));
+    if (hasBantam) return true;
+    return surfaces.some(s => s?.["Golden Shrine"]?.some(item =>
+      item && item.coordinates !== undefined && Number.isFinite(item.placedAt) && item.placedAt <= now));
   }
   function henFeedUnitCost(game, animal, now = Date.now()) {
     let qty = 1;

@@ -361,9 +361,11 @@
         case "Petal Blessed": {
           const beds = placedOf(game.flowers?.flowerBeds);
           if (!beds.length) return { ok: false, reason: "Petal Blessed: chưa đặt luống hoa." };
-          const fWindows = typeof collectBoostWindows === "function" ? collectBoostWindows(game, {
-            "Super Totem": 2, "Time Warp Totem": 2, "Blossom Hourglass": 1.25, "Hummingbird Shrine": 1.25,
-          }) : [];
+          const fWindows = typeof collectBoostWindows === "function" ? collectBoostWindows(
+            game,
+            { "Blossom Hourglass": 1.35, "Moth Shrine": 1.35 },
+            typeof weatherFloodWindows === "function" ? weatherFloodWindows(game) : []
+          ) : [];
           const isFlowerReady = fl => {
             if (!fl) return false;
             if (fl.baseDurationMs === 0) return true;
@@ -400,6 +402,16 @@
             const pl = pot?.plant;
             if (!pl || pl.baseDurationMs === 0) return false;
             const baseMs = Number.isFinite(pl.baseDurationMs) ? pl.baseDurationMs : (ghGrowMs[pl.name] || 12 * 3600000);
+            if (typeof collectBoostWindows === "function" && typeof computeReadyAt === "function") {
+              const speedMap = {
+                "Super Totem": 2, "Time Warp Totem": 2, "Tortoise Shrine": 1.5,
+                ...(pl.name === "Grape" ? { "Orchard Hourglass": 1.35 } : { "Harvest Hourglass": 1.35 }),
+              };
+              const extra = pot?.fertiliser?.name === "Greenhouse Glow" && Number.isFinite(pot.fertiliser.fertilisedAt)
+                ? [{ from: pot.fertiliser.fertilisedAt, to: Number.MAX_SAFE_INTEGER, speed: 1.25 }] : [];
+              const windows = collectBoostWindows(game, speedMap, extra);
+              return computeReadyAt(Number(pl.plantedAt || 0), baseMs, windows) > now;
+            }
             return Number(pl.plantedAt || 0) + baseMs > now;
           });
           return { ok: growing, reason: growing ? "" : "Greenhouse Guru: chưa có chậu Greenhouse đang trồng." };
@@ -407,7 +419,11 @@
         case "Grease Lightning": {
           const reserves = placedOf(game.oilReserves);
           const oilWindows = typeof collectBoostWindows === "function"
-            ? collectBoostWindows(game, { "Stag Shrine": 1.35 }) : [];
+            ? collectBoostWindows(
+              game,
+              { "Stag Shrine": 1.35 },
+              typeof weatherFloodWindows === "function" ? weatherFloodWindows(game) : []
+            ) : [];
           const refilling = reserves.some(([, r]) => {
             const oil = r?.oil;
             if (!oil) return false;
