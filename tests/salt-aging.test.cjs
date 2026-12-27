@@ -118,16 +118,24 @@ test("saltCanStartJob & saltIsDeferred validate placement, rack slots, Ager ingr
   assert.equal(api.saltCanStartJob(g, "aging", "Tuna", null, now, null), false);
   assert.equal(api.saltCanStartJob(g, "spice", "Refined Salt", null, now, null), true);
 
-  // Ager skill 2 => 3x ingredients (Tuna >= 3, Salt >= 3 for aging; Salt >= 30 for Refined Salt)
+  // Ager skill 2 => 3x ingredients (Tuna >= 3, Salt >= 36 for aging [12*3], 18 with Surfer Hair; Salt >= 30 for Refined Salt)
   g.inventory.Tuna = 2;
   g.inventory.Salt = 20;
   g.bumpkin.skills.Ager = 2;
   assert.equal(api.saltCanStartJob(g, "aging", "Tuna", null, now, null), false);
   assert.equal(api.saltCanStartJob(g, "spice", "Refined Salt", null, now, null), false);
   g.inventory.Tuna = 3;
-  g.inventory.Salt = 30;
-  assert.equal(api.saltCanStartJob(g, "aging", "Tuna", null, now, null), true);
+  g.inventory.Salt = 35;
+  assert.equal(api.saltCanStartJob(g, "aging", "Tuna", null, now, null), false);
   assert.equal(api.saltCanStartJob(g, "spice", "Refined Salt", null, now, null), true);
+  g.inventory.Salt = 36;
+  assert.equal(api.saltCanStartJob(g, "aging", "Tuna", null, now, null), true);
+  // Surfer Hair halves aging Salt cost (36 -> 18)
+  g.inventory.Salt = 18;
+  g.bumpkin.equipped = { hair: "Surfer Hair" };
+  assert.equal(api.saltCanStartJob(g, "aging", "Tuna", null, now, null), true);
+  delete g.bumpkin.equipped;
+  g.inventory.Salt = 36;
 
   // Full aging rack blocks aging only; spice remains available
   g.agingShed.racks.aging = [{ id: "a1", fish: "Tuna", readyAt: now + 60000 }];
@@ -232,4 +240,37 @@ test("simultaneous Delivery requests (Aged Tuna + Refined Salt) switch tab direc
   assert.equal(s.api.getTask().stage, "close");
   s.api.tickSalt();
   assert.equal(s.clicks.filter(c => c === "Close").length, 1);
+});
+
+test("010-US3: direct dispatch error immediately defers recipe in saltDeferUntil and clears saltTask", () => {
+  const game = makeGame({ inventory: { Salt: 50, Tuna: 3 } });
+  const deferMap = new Map();
+  const controls = { "auto-salt": { checked: true }, "auto-salt-fish": { checked: true }, "auto-refined-salt": { checked: false }, "salt-fish-1": { value: "Tuna" }, "salt-fish-amount-1": { value: "1" } };
+  const deps = {
+    ui: { querySelector: () => controls["auto-salt"] },
+    uiEl: id => controls[id] || null,
+    selectedSaltFish: () => ({ fish: "Tuna", amount: 1, rank: 1 }),
+    errorDialogSnapshot: () => ({ dialogs: [], blocked: false }),
+    reactRoot: () => null,
+    fibers: () => [],
+    gameBridge: () => ({ dispatch: () => { throw new Error("Insufficient Salt"); } }),
+    gameContext: () => ({ gameService: { getSnapshot: () => ({ context: { state: game, actions: [] }, matches: () => true }) } }),
+    log: () => {},
+    stop: m => assert.fail(`Unexpected stop: ${m}`),
+    saveSettings: () => {},
+    saltDeferUntil: deferMap,
+  };
+  const api = new Function(...Object.keys(deps), `
+    let saltTask = null, nextSaltCheck = 0, agingRackCap = null, saving = null,
+      activeKind = null, pending = null, preparedTarget = null, itemSelection = null,
+      power = null, henTask = null, compostTask = null, honeyTask = null, seedBuyTask = null, axeRestockTask = null;
+    ${runnerBody}
+    ${saltWorkBody}
+    ${tickSaltBody}
+    return { tickSalt, saltIsDeferred, getTask: () => saltTask };
+  `)(...Object.values(deps));
+
+  assert.equal(api.tickSalt(game), false);
+  assert.equal(api.getTask(), null);
+  assert.equal(api.saltIsDeferred(deferMap, "aging", "Tuna", Date.now()), true);
 });

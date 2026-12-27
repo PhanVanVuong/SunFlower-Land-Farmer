@@ -309,3 +309,31 @@ test("009-US1: Great Freeze multi-day (>24h) plot lock honors Winter Guardian ti
   tornadoGame.collectibles["Autumn Guardian"] = [{ coordinates: { x: 1, y: 1 }, placedAt: autumnStart - 1000 }];
   assert.equal(isBuildingTornadoDisabled(tornadoGame, "Fire Pit", "fp1", tornadoNow), false);
 });
+
+test("010-US2 & US4: hasBuiltCollectible checks all surfaces/readyAt/used, and Saltwort (12h) / Crystal Leaf (24h) do not fallback to 60s", () => {
+  const { hasBuiltCollectible, phaserCropReady } = new Function(
+    `${boostBody}\n${cropBody}\nreturn { hasBuiltCollectible, phaserCropReady };`
+  )();
+  const now = 1_750_000_000_000;
+
+  // hasBuiltCollectible across home & interior surfaces
+  assert.equal(hasBuiltCollectible({ home: { collectibles: { "Ascended Idol": [{ coordinates: { x: 0, y: 0 }, readyAt: now - 1000 }] } } }, "Ascended Idol", now), true);
+  assert.equal(hasBuiltCollectible({ interior: { ground: { collectibles: { "Foreman Beaver": [{ coordinates: { x: 1, y: 1 }, readyAt: 0 }] } } } }, "Foreman Beaver", now), true);
+  assert.equal(hasBuiltCollectible({ interior: { level_one: { collectibles: { "Apprentice Beaver": [{ coordinates: { x: 2, y: 2 } }] } } } }, "Apprentice Beaver", now), true);
+  // Rejects unfinished (readyAt > now), spent (used: true), or unplaced (no coordinates)
+  assert.equal(hasBuiltCollectible({ home: { collectibles: { "Ascended Idol": [{ coordinates: { x: 0, y: 0 }, readyAt: now + 60000 }] } } }, "Ascended Idol", now), false);
+  assert.equal(hasBuiltCollectible({ collectibles: { "Foreman Beaver": [{ coordinates: { x: 0, y: 0 }, readyAt: 0, used: true }] } }, "Foreman Beaver", now), false);
+  assert.equal(hasBuiltCollectible({ collectibles: { "Foreman Beaver": [{ readyAt: 0 }] } }, "Foreman Beaver", now), false);
+
+  // Saltwort (12h = 43200s) and Crystal Leaf (24h = 86400s) without baseDurationMs
+  const emptyGame = { collectibles: {}, bumpkin: { skills: {} } };
+  const saltwortPlot = { crop: { name: "Saltwort", plantedAt: now } };
+  assert.equal(phaserCropReady(saltwortPlot, emptyGame, now + 60_000), false);
+  assert.equal(phaserCropReady(saltwortPlot, emptyGame, now + 43_199_000), false);
+  assert.equal(phaserCropReady(saltwortPlot, emptyGame, now + 43_200_000), true);
+
+  const crystalPlot = { crop: { name: "Crystal Leaf", plantedAt: now } };
+  assert.equal(phaserCropReady(crystalPlot, emptyGame, now + 60_000), false);
+  assert.equal(phaserCropReady(crystalPlot, emptyGame, now + 86_399_000), false);
+  assert.equal(phaserCropReady(crystalPlot, emptyGame, now + 86_400_000), true);
+});

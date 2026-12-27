@@ -221,9 +221,14 @@
       return Math.max(1, Number(tree.wood.baseDurationMs) / 1000);
     }
     let totalSec = 7200;
-    const colls = game?.collectibles || {};
     const hasBeaver = ["Apprentice Beaver", "Foreman Beaver"].some(name =>
-      Array.isArray(colls[name]) && colls[name].some(item => item?.coordinates));
+      typeof hasBuiltCollectible === "function"
+        ? hasBuiltCollectible(game, name)
+        : [game?.collectibles, game?.home?.collectibles, game?.interior?.ground?.collectibles, game?.interior?.level_one?.collectibles]
+            .filter(Boolean).some(s => Array.isArray(s?.[name]) && s[name].some(item =>
+              Boolean(item && item.coordinates !== undefined && item.coordinates !== null &&
+                Number(item.readyAt ?? 0) <= Date.now() && !item.used)))
+    );
     if (hasBeaver) totalSec *= 0.5;
     const tcVal = game?.bumpkin?.skills?.["Tree Charge"];
     if (tcVal) {
@@ -329,7 +334,14 @@
           const isNodeReady = n => typeof saltNodeReady === "function"
             ? saltNodeReady(n, now)
             : (Number(n?.salt?.storedCharges || 0) > 0 || (Number.isFinite(Number(n?.salt?.nextChargeAt)) && Number(n.salt.nextChargeAt) <= now));
-          const autoRake = typeof uiEl === "function" && Boolean(uiEl("salt-nodes")?.checked) && Number(game.inventory?.["Salt Rake"] || 0) >= 1;
+          const hasIdol = typeof hasBuiltCollectible === "function"
+            ? hasBuiltCollectible(game, "Ascended Idol", now)
+            : [game?.collectibles, game?.home?.collectibles, game?.interior?.ground?.collectibles, game?.interior?.level_one?.collectibles]
+                .filter(Boolean).some(s => Array.isArray(s?.["Ascended Idol"]) && s["Ascended Idol"].some(item =>
+                  Boolean(item && item.coordinates !== undefined && item.coordinates !== null &&
+                    Number(item.readyAt ?? 0) <= now && !item.used)));
+          const saltNodeOn = Boolean((typeof enabled !== "undefined" && enabled.saltNode) || (typeof uiEl === "function" && uiEl("auto-salt-node")?.checked));
+          const autoRake = saltNodeOn && (hasIdol || Number(game.inventory?.["Salt Rake"] || 0) >= 1);
           if (autoRake && nodes.some(isNodeReady)) {
             return { ok: false, reason: "Salt Surge chờ cào hết charge muối sẵn sàng." };
           }
@@ -352,8 +364,9 @@
           if (!animals.some(a => awakeOf(a) >= now)) {
             return { ok: false, reason: "Barnyard Rouse: chưa có thú nào đang ngủ." };
           }
-          const autoHen = typeof uiEl === "function" && Boolean(uiEl("hen-house")?.checked);
-          if (autoHen && animals.some(a => awakeOf(a) < now && a.state !== "sick")) {
+          const henAnimals = Object.values(game.henHouse?.animals || {});
+          const autoHen = Boolean((typeof enabled !== "undefined" && enabled.hen) || (typeof uiEl === "function" && uiEl("auto-hen")?.checked));
+          if (autoHen && henAnimals.some(a => awakeOf(a) < now && a.state !== "sick")) {
             return { ok: false, reason: "Barnyard Rouse chờ chăm xong thú đang thức." };
           }
           return { ok: true, reason: "" };
@@ -377,7 +390,8 @@
               : Number(fl.plantedAt || 0) + baseMs;
             return now > readyAt;
           };
-          const autoFlower = typeof uiEl === "function" && Boolean(uiEl("flower-plant")?.checked);
+          const flowerOn = Boolean((typeof enabled !== "undefined" && enabled.flower) || (typeof uiEl === "function" && uiEl("auto-flower")?.checked));
+          const autoFlower = flowerOn && typeof uiEl === "function" && Boolean(uiEl("auto-plant-flower")?.checked || uiEl("auto-harvest-flower")?.checked);
           if (autoFlower && beds.some(([, b]) => !b?.flower || isFlowerReady(b.flower))) {
             return { ok: false, reason: "Petal Blessed chờ thu & trồng kín luống hoa." };
           }

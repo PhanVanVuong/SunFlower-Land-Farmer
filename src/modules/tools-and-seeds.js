@@ -30,7 +30,13 @@
   }
   function minToolRequired(game, name) {
     if (name === "Axe") {
-      if (game?.collectibles?.["Foreman Beaver"]?.some(item => item?.coordinates)) return 0;
+      const hasForeman = typeof hasBuiltCollectible === "function"
+        ? hasBuiltCollectible(game, "Foreman Beaver")
+        : [game?.collectibles, game?.home?.collectibles, game?.interior?.ground?.collectibles, game?.interior?.level_one?.collectibles]
+            .filter(Boolean).some(s => Array.isArray(s?.["Foreman Beaver"]) && s["Foreman Beaver"].some(item =>
+              Boolean(item && item.coordinates !== undefined && item.coordinates !== null &&
+                Number(item.readyAt ?? 0) <= Date.now() && !item.used)));
+      if (hasForeman) return 0;
       const unit = Number(game?.inventory?.Logger || 0) >= 1 ? 0.5 : 1;
       const placed = Object.values(game?.trees || {}).filter(t => Number.isFinite(t?.x) && Number.isFinite(t?.y));
       const maxMult = placed.reduce((m, t) => Math.max(m, Number(t.multiplier || 1)), 1);
@@ -379,6 +385,8 @@
     "Kale Seed": [60, 7.0, 2155, "Crop Plot", 2.5],
     "Artichoke Seed": [60, 7.0, 3405, "Crop Plot", 2.5],
     "Barley Seed": [60, 10.0, 22905, "Crop Plot", 2.5],
+    "Saltwort Seed": [0, 10.0, 0, "Crop Plot", 2.5],
+    "Crystal Leaf Seed": [0, 10.0, 0, "Crop Plot", 2.5],
     "Tomato Seed": [20, 5.0, 18405, "Fruit Patch", 2.5],
     "Lemon Seed": [20, 15.0, 14405, "Fruit Patch", 2.5],
     "Blueberry Seed": [20, 30.0, 18405, "Fruit Patch", 2],
@@ -417,7 +425,9 @@
     if (!rule) return Infinity;
     const built = item => [game.collectibles, game.home?.collectibles,
       game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles]
-      .some(items => (items?.[item] || []).some(entry => Number(entry.readyAt ?? entry.createdAt) <= Date.now()));
+      .some(items => (items?.[item] || []).some(entry =>
+        Boolean(entry && !entry.used && (entry.coordinates === undefined || entry.coordinates !== null) &&
+          Number(entry.readyAt ?? entry.createdAt ?? 0) <= Date.now())));
     const flower = rule[3] === "Flower Bed", fruit = rule[3] === "Fruit Patch";
     const equipped = Object.values(game.bumpkin?.equipped || {});
     if (built("Kuebiko") || (flower && built("Hungry Caterpillar")) ||

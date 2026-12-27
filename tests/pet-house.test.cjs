@@ -311,3 +311,48 @@ test("009-US3: PET_REQUESTS.hard includes all 3 Truffle dishes (67 total) and pe
     "Popcorn", "Mashed Potato",
   ]);
 });
+
+test("010-US1: tickPetWake returns false and clears pending state when enabled.pet or pet-wake is disabled", () => {
+  const wakeStart = source.indexOf("  function tickPetWake(");
+  const wakeEnd = source.indexOf("  let deliveryTask =", wakeStart);
+  const wakeBody = source.slice(wakeStart, wakeEnd);
+  let clicked = 0;
+  function runWake({ petEnabled, wakeChecked, initialPending = null }) {
+    clicked = 0;
+    const deps = {
+      enabled: { pet: petEnabled },
+      uiEl: id => ({ checked: id === "pet-wake" ? wakeChecked : false }),
+      findSleepingPetCandidate: () => ({ id: "Barkley", el: {} }),
+      click: () => { clicked++; return true; },
+      log: () => {},
+      status: { textContent: "" },
+      performance: { now: () => 1000 },
+    };
+    const api = new Function(...Object.keys(deps), `
+      let petWakePending = ${JSON.stringify(initialPending)}, nextPetWakeCheck = 0,
+        pending = null, preparedTarget = null, itemSelection = null, power = null,
+        saving = null, woodRow = null, saltTask = null, axeRestockTask = null,
+        seedBuyTask = null, henTask = null, compostTask = null, honeyTask = null;
+      ${wakeBody}
+      return {
+        run: () => tickPetWake({ pets: { common: { Barkley: { pettedAt: 0 } } } }, [], { playing: true, autosaving: false, unsaved: 0 }),
+        getPending: () => petWakePending,
+      };
+    `)(...Object.values(deps));
+    const ret = api.run();
+    return { ret, pending: api.getPending(), clicked };
+  }
+  const offPet = runWake({ petEnabled: false, wakeChecked: true, initialPending: { id: "Barkley" } });
+  assert.equal(offPet.ret, false);
+  assert.equal(offPet.pending, null);
+  assert.equal(offPet.clicked, 0);
+
+  const offWake = runWake({ petEnabled: true, wakeChecked: false, initialPending: { id: "Barkley" } });
+  assert.equal(offWake.ret, false);
+  assert.equal(offWake.pending, null);
+  assert.equal(offWake.clicked, 0);
+
+  const onBoth = runWake({ petEnabled: true, wakeChecked: true });
+  assert.equal(onBoth.ret, true);
+  assert.equal(onBoth.clicked, 1);
+});

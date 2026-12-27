@@ -261,8 +261,14 @@
     return [game?.collectibles, game?.home?.collectibles,
       game?.interior?.ground?.collectibles, game?.interior?.level_one?.collectibles].filter(Boolean);
   }
-  function henHasPlacedCollectible(game, name) {
-    return henCollectibleSurfaces(game).some(s => s?.[name]?.some(i => i && i.coordinates !== undefined));
+  function henHasPlacedCollectible(game, name, now = Date.now()) {
+    if (typeof hasBuiltCollectible === "function") return hasBuiltCollectible(game, name, now);
+    return henCollectibleSurfaces(game).some(s =>
+      Array.isArray(s?.[name]) && s[name].some(i =>
+        Boolean(i && i.coordinates !== undefined && i.coordinates !== null &&
+          Number(i.readyAt ?? 0) <= now && !i.used)
+      )
+    );
   }
   function henHasActiveBantamShrine(game, now = Date.now()) {
     const ttl = 7 * 24 * 60 * 60 * 1000;

@@ -1,46 +1,33 @@
-  const CAPTCHA_SOLVER_CONFIG = {
-    // Build-dependent DOM selectors — UNVERIFIED, cần inspect lại bằng DevTools (F12) trên game thật
+const CAPTCHA_SOLVER_CONFIG = {
     rotate: {
-      selectors: {
-        modalContainer: '[data-testid="captcha-modal"]',
-        captchaImage: 'img[alt="captcha"]',
-        rotateLeftBtn: 'button[aria-label="Rotate Left"]',
-        rotateRightBtn: 'button[aria-label="Rotate Right"]',
-      },
-      clickDelayMs: 300, // uncalibrated
-      maxRotateClicks: 16,
+      stepDeg: 45,       // Verified from RotateCollectibleGame.tsx: STEPS = 8 (360 / 8)
+      clickDelayMs: 260, // uncalibrated: > 200ms CSS transition-transform duration-200
+      maxRotateClicks: 10,
       // Optional: endpoint nhận { imageBase64 } -> trả { stepsRight: 0 | 1 | 2 | 3 }
       visionApiUrl: null,
     },
-    jigsaw: {
-      selectors: {
-        modalContainer: '[data-testid="jigsaw-modal"]',
-        bgCanvasOrImg: 'canvas.jigsaw-bg, img.jigsaw-bg',
-        pieceCanvasOrImg: 'canvas.jigsaw-piece, img.jigsaw-piece',
-        sliderHandle: '[role="slider"], .slider-handle, input[type="range"]',
-      },
-      scan: {
-        minXRatio: 0.2,    // uncalibrated
-        maxXRatio: 0.92,   // uncalibrated
-        stepPx: 2,
-        edgeThreshold: 35, // uncalibrated
-      },
-      drag: {
-        steps: 24,         // uncalibrated
-        stepDelayMs: 16,   // uncalibrated
-        maxDistancePx: 500,
-      },
-    },
     dragCrop: {
-      // Verified from DOM dump: single <canvas> (~454x227) with onPointerDown/Move/Up
-      bgDiffThreshold: 55, // uncalibrated: L1 RGB distance from median grass background
-      minBlobPixels: 80,   // uncalibrated: filter out tiny grass tufts & decorative flowers
-      sampleStep: 2,       // downsample step for fast connected-component scan
-      dragSteps: 22,       // uncalibrated
-      stepDelayMs: 16,     // uncalibrated
+      // Verified from PuzzleDragGame.tsx: 300x150 canvas, PIECE_SIZE=36, TOLERANCE=12, silhouette=#3e2731
+      canvasWidth: 300,
+      canvasHeight: 150,
+      pieceSize: 36,
+      pieceStartX: 15,
+      slotRgb: [62, 39, 49], // #3e2731
+      slotColorTol: 24,      // uncalibrated: L1 RGB tolerance for #3e2731
+      minSlotPixels: 25,     // uncalibrated
+      bgDiffThreshold: 45,   // uncalibrated: L1 RGB distance from grass background
+      minCropPixels: 25,     // uncalibrated
+      dragSteps: 20,         // uncalibrated
+      stepDelayMs: 16,       // uncalibrated
+      releaseDelayMs: 24,    // uncalibrated: wait 1-2 frames before pointerup
     },
+    chest: {
+      clickDelayMs: 250,     // uncalibrated
+    },
+    // Verified from Captcha.tsx: 400ms snap (PuzzleDragGame) + 1800ms FEEDBACK_MS
+    feedbackWaitMs: 2400,
     cooldownMs: 3000,
-    maxAttemptsPerDialog: 3,
+    maxAttemptsPerDialog: 2, // Verified from Captcha.tsx: MAX_FAILURES = 2
   };
 
   let captchaSolving = false;
@@ -84,48 +71,96 @@
     }
   }
 
-  function findRotateContext(snapshot) {
-    let root = document.querySelector(CAPTCHA_SOLVER_CONFIG.rotate.selectors.modalContainer) ||
-      [...snapshot.allDialogs].reverse().find(el => /rotate the item until it is upright/i.test(el.textContent || "")) ||
-      null;
-    if (!root) {
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      let node;
-      while ((node = walker.nextNode())) {
-        if (node.nodeValue && /rotate the item until it is upright/i.test(node.nodeValue)) {
-          root = node.parentElement?.closest('[role="dialog"],[aria-modal="true"],div');
-          break;
-        }
+  function getCaptchaDialogs(snapshot) {
+    const dialogs = [...(snapshot?.allDialogs || [])].reverse().filter(visible);
+    if (dialogs.length) return dialogs;
+    return [...document.querySelectorAll('[role="dialog"],[aria-modal="true"]')].reverse().filter(visible);
+  }
+
+  function findCaptchaLockoutContext(snapshot) {
+    const rawLock = window.localStorage?.getItem("captcha.lockedUntil");
+    const lockedUntil = Number(rawLock);
+    const localLocked = Number.isFinite(lockedUntil) && lockedUntil > Date.now();
+
+    for (const root of getCaptchaDialogs(snapshot)) {
+      const hasStopwatch = [...root.querySelectorAll("img")].some(
+        el => visible(el) && /icons\/stopwatch/i.test(el.currentSrc || el.getAttribute("src") || "")
+      );
+      const hasGameControls = Boolean(
+        root.querySelector("canvas") ||
+        [...root.querySelectorAll("img")].some(el => /arrow_(?:left|right)/i.test(el.currentSrc || el.getAttribute("src") || ""))
+      );
+      if (hasStopwatch && !hasGameControls) {
+        return { root, lockedUntil: localLocked ? lockedUntil : null };
       }
     }
-    if (!root || !visible(root)) return null;
+    return null;
+  }
 
-    const media = [...root.querySelectorAll("img, canvas")].filter(visible);
-    // Verified from DOM dump: arrow_left/arrow_right are 24x26 icons inside buttons;
-    // the rotated item is the larger image (e.g. 91x91) outside buttons with CSS matrix transform.
-    const isArrowIcon = el => el.tagName === "IMG" && /arrow_(?:left|right)/i.test(el.currentSrc || el.getAttribute("src") || "");
-    const nonArrow = media.filter(el => !isArrowIcon(el) && !el.closest('button,[role="button"]'));
-    const img = root.querySelector(CAPTCHA_SOLVER_CONFIG.rotate.selectors.captchaImage) ||
-      nonArrow.find(el => getCssRotationDegrees(el) !== null) ||
-      nonArrow.sort((a, b) => {
-        const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
-        return (rb.width * rb.height) - (ra.width * ra.height);
-      })[0] ||
-      null;
+  function isCaptchaFeedbackVisible(root) {
+    if (!root || !root.isConnected || !visible(root)) return { done: true, outcome: "closed" };
+    const imgs = [...root.querySelectorAll("img")].filter(visible);
+    if (imgs.some(el => /icons\/confirm/i.test(el.currentSrc || el.getAttribute("src") || ""))) {
+      return { done: true, outcome: "correct" };
+    }
+    if (imgs.some(el => /icons\/cancel/i.test(el.currentSrc || el.getAttribute("src") || ""))) {
+      // Distinguish full-screen wrong feedback (w-12) from small failure counter icons
+      const bigCancel = imgs.some(el => {
+        if (!/icons\/cancel/i.test(el.currentSrc || el.getAttribute("src") || "")) return false;
+        const r = el.getBoundingClientRect();
+        return r.width >= 36;
+      });
+      if (bigCancel) return { done: true, outcome: "wrong" };
+    }
+    return { done: false, outcome: "pending" };
+  }
 
-    const buttons = [...root.querySelectorAll('button,[role="button"]')].filter(visible);
-    const submitBtn = buttons.find(b => b.textContent?.trim().toLowerCase() === "submit") || null;
-    const leftArrowImg = media.find(el => el.tagName === "IMG" && /arrow_left/i.test(el.currentSrc || el.getAttribute("src") || ""));
-    const rightArrowImg = media.find(el => el.tagName === "IMG" && /arrow_right/i.test(el.currentSrc || el.getAttribute("src") || ""));
-    const rotateLeftBtn = root.querySelector(CAPTCHA_SOLVER_CONFIG.rotate.selectors.rotateLeftBtn) ||
-      (leftArrowImg && clickableElement(leftArrowImg)) ||
-      buttons.find(b => b !== submitBtn) || null;
-    const rotateRightBtn = root.querySelector(CAPTCHA_SOLVER_CONFIG.rotate.selectors.rotateRightBtn) ||
-      (rightArrowImg && clickableElement(rightArrowImg)) ||
-      buttons.find(b => b !== submitBtn && b !== rotateLeftBtn) || null;
+  async function waitCaptchaOutcome(root, timeoutMs = CAPTCHA_SOLVER_CONFIG.feedbackWaitMs) {
+    const deadline = Date.now() + timeoutMs;
+    let sawCorrect = false;
+    while (Date.now() < deadline) {
+      if (!captchaCanRun()) return false;
+      const state = isCaptchaFeedbackVisible(root);
+      if (state.outcome === "closed") return true;
+      if (state.outcome === "wrong") return false;
+      if (state.outcome === "correct") sawCorrect = true;
+      await captchaSleep(150);
+    }
+    if (!root || !root.isConnected || !visible(root)) return true;
+    return sawCorrect;
+  }
 
-    if (!img || !rotateRightBtn || !submitBtn) return null;
-    return { root, img, rotateLeftBtn, rotateRightBtn, submitBtn };
+  function findRotateContext(snapshot) {
+    const dialogs = getCaptchaDialogs(snapshot);
+    for (const root of dialogs) {
+      const media = [...root.querySelectorAll("img")].filter(visible);
+      const leftArrowImg = media.find(el => /arrow_left/i.test(el.currentSrc || el.getAttribute("src") || ""));
+      const rightArrowImg = media.find(el => /arrow_right/i.test(el.currentSrc || el.getAttribute("src") || ""));
+      if (!leftArrowImg || !rightArrowImg) continue;
+
+      const rotateLeftBtn = clickableElement(leftArrowImg) || leftArrowImg.closest('button,[role="button"]');
+      const rotateRightBtn = clickableElement(rightArrowImg) || rightArrowImg.closest('button,[role="button"]');
+      if (!rotateLeftBtn || !rotateRightBtn || rotateLeftBtn === rotateRightBtn) continue;
+
+      const nonArrow = media.filter(el => el !== leftArrowImg && el !== rightArrowImg && !el.closest('button,[role="button"]'));
+      const img = nonArrow.find(el => getInlineCssRotationDegrees(el) !== null) ||
+        nonArrow.find(el => getCssRotationDegrees(el) !== null) ||
+        nonArrow.sort((a, b) => {
+          const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+          return (rb.width * rb.height) - (ra.width * ra.height);
+        })[0] ||
+        null;
+
+      const buttons = [...root.querySelectorAll('button,[role="button"]')].filter(visible);
+      const submitBtn = buttons.find(b => b !== rotateLeftBtn && b !== rotateRightBtn && b.textContent?.trim().toLowerCase() === "submit") ||
+        buttons.find(b => b !== rotateLeftBtn && b !== rotateRightBtn) ||
+        null;
+
+      if (img && submitBtn) {
+        return { root, img, rotateLeftBtn, rotateRightBtn, submitBtn };
+      }
+    }
+    return null;
   }
 
   function normalizeAngleDeg(deg) {
@@ -163,14 +198,20 @@
     return null;
   }
 
-  function getCssRotationDegrees(el) {
-    // 1. Prefer inline style first so CSS transition interpolation never causes overshoot
+  function getInlineCssRotationDegrees(el) {
     for (const target of [el, el.parentElement]) {
       if (!target || !target.style) continue;
       const inlineAngle = parseRotationString(target.style.transform) ??
         parseRotationString(target.style.rotate);
       if (inlineAngle !== null) return inlineAngle;
     }
+    return null;
+  }
+
+  function getCssRotationDegrees(el) {
+    // 1. Prefer inline style first so CSS transition interpolation never causes overshoot
+    const inlineAngle = getInlineCssRotationDegrees(el);
+    if (inlineAngle !== null) return inlineAngle;
     // 2. Fallback to computed style (supports matrix, matrix3d, and standalone CSS rotate)
     for (const target of [el, el.parentElement]) {
       if (!target) continue;
@@ -184,7 +225,7 @@
 
   async function detectRotateStepsFromPixels(imgEl) {
     if (!CAPTCHA_SOLVER_CONFIG.rotate.visionApiUrl) {
-      log("CAPTCHA Rotate: ảnh không dùng CSS transform và chưa cấu hình visionApiUrl; hãy xử lý thủ công.", "warn");
+      log("CAPTCHA Rotate: ảnh không có CSS rotate và chưa cấu hình visionApiUrl; hãy xử lý thủ công.", "warn");
       return null;
     }
     const imageBase64 = captchaElementToBase64(imgEl);
@@ -197,7 +238,7 @@
     if (!res.ok) throw new Error(`Vision API HTTP ${res.status}`);
     const data = await res.json();
     const steps = Number(data?.stepsRight);
-    return Number.isInteger(steps) && steps >= 0 && steps <= 3 ? steps : null;
+    return Number.isInteger(steps) && steps >= 0 && steps <= 7 ? steps : null;
   }
 
   function clickCaptchaButton(btn, root) {
@@ -216,40 +257,34 @@
 
   async function solveRotateCaptcha(ctx) {
     const { root, img, rotateLeftBtn, rotateRightBtn, submitBtn } = ctx;
-    let cssDeg = getCssRotationDegrees(img);
+    const cssDeg = getCssRotationDegrees(img);
 
     if (cssDeg === null) {
-      const style = window.getComputedStyle(img);
-      const transform = style.transform || style.webkitTransform;
-      if (transform === "none") {
-        cssDeg = 0;
-      } else {
-        const stepsRight = await detectRotateStepsFromPixels(img);
-        if (stepsRight === null) return false;
-        const plan = stepsRight === 3
-          ? { direction: "left", clicks: 1 }
-          : { direction: "right", clicks: stepsRight };
-        const clicks = Math.min(plan.clicks, CAPTCHA_SOLVER_CONFIG.rotate.maxRotateClicks);
-        const targetBtn = plan.direction === "left" && rotateLeftBtn ? rotateLeftBtn : rotateRightBtn;
-        for (let i = 0; i < clicks; i++) {
-          if (!captchaCanRun() || !targetBtn.isConnected || !visible(root)) return false;
-          if (!clickCaptchaButton(targetBtn, root)) return false;
-          await captchaSleep(CAPTCHA_SOLVER_CONFIG.rotate.clickDelayMs);
-        }
-        if (!captchaCanRun() || !submitBtn.isConnected || !visible(root)) return false;
-        if (clickCaptchaButton(submitBtn, root)) {
-          log("CAPTCHA Rotate: đã xoay và bấm Submit.", "success");
-          return true;
-        }
-        return false;
+      const stepsRight = await detectRotateStepsFromPixels(img);
+      if (stepsRight === null) return false;
+      const plan = stepsRight > 4
+        ? { direction: "left", clicks: 8 - stepsRight }
+        : { direction: "right", clicks: stepsRight };
+      const clicks = Math.min(plan.clicks, CAPTCHA_SOLVER_CONFIG.rotate.maxRotateClicks);
+      const targetBtn = plan.direction === "left" && rotateLeftBtn ? rotateLeftBtn : rotateRightBtn;
+      for (let i = 0; i < clicks; i++) {
+        if (!captchaCanRun() || !targetBtn.isConnected || !visible(root)) return false;
+        if (!clickCaptchaButton(targetBtn, root)) return false;
+        await captchaSleep(CAPTCHA_SOLVER_CONFIG.rotate.clickDelayMs);
       }
+      if (!captchaCanRun() || !submitBtn.isConnected || !visible(root)) return false;
+      if (!clickCaptchaButton(submitBtn, root)) return false;
+      const verified = await waitCaptchaOutcome(root);
+      if (verified) log("CAPTCHA Rotate (Vision): đã xoay và xác nhận thành công.", "success");
+      return verified;
     }
 
-    // Closed-loop CSS rotation: supports 15°/30°/45°/90°/any step size and auto-verifies direction
+    // Closed-loop CSS rotation (RotateCollectibleGame.tsx: 45°/step, inline style.transform)
     let preferLeft = cssDeg > 0 && cssDeg <= 180;
     let unchangedStreak = 0;
     for (let i = 0; i < CAPTCHA_SOLVER_CONFIG.rotate.maxRotateClicks; i++) {
-      const currentDeg = getCssRotationDegrees(img) ?? 0;
+      const currentDeg = getCssRotationDegrees(img);
+      if (currentDeg === null) return false;
       const distBefore = angleDistanceToZero(currentDeg);
       if (distBefore <= 5) break;
 
@@ -258,7 +293,8 @@
       if (!clickCaptchaButton(btn, root)) return false;
       await captchaSleep(CAPTCHA_SOLVER_CONFIG.rotate.clickDelayMs);
 
-      const nextDeg = getCssRotationDegrees(img) ?? 0;
+      const nextDeg = getCssRotationDegrees(img);
+      if (nextDeg === null) return false;
       const distAfter = angleDistanceToZero(nextDeg);
       if (distAfter <= 5) break;
       if (nextDeg === currentDeg) {
@@ -269,302 +305,118 @@
       if (distAfter > distBefore) preferLeft = !preferLeft;
     }
 
-    const finalDeg = getCssRotationDegrees(img) ?? 0;
-    if (angleDistanceToZero(finalDeg) > 5) {
+    const finalDeg = getCssRotationDegrees(img);
+    if (finalDeg === null || angleDistanceToZero(finalDeg) > 5) {
       log(`CAPTCHA Rotate: góc cuối còn ${finalDeg}° sau khi xoay; dừng để tránh bấm Submit sai.`, "warn");
       return false;
     }
 
     if (!captchaCanRun() || !submitBtn.isConnected || !visible(root)) return false;
-    if (clickCaptchaButton(submitBtn, root)) {
-      log("CAPTCHA Rotate: đã xoay về 0° và bấm Submit.", "success");
-      return true;
-    }
-    return false;
-  }
+    if (!clickCaptchaButton(submitBtn, root)) return false;
 
-  function findJigsawContext(snapshot) {
-    const root = document.querySelector(CAPTCHA_SOLVER_CONFIG.jigsaw.selectors.modalContainer) ||
-      snapshot.dialogs[0] || document;
-    const bgEl = root.querySelector(CAPTCHA_SOLVER_CONFIG.jigsaw.selectors.bgCanvasOrImg);
-    const pieceEl = root.querySelector(CAPTCHA_SOLVER_CONFIG.jigsaw.selectors.pieceCanvasOrImg);
-    const handleEl = root.querySelector(CAPTCHA_SOLVER_CONFIG.jigsaw.selectors.sliderHandle);
-    if (!bgEl || !pieceEl || !handleEl || !visible(bgEl) || !visible(handleEl)) return null;
-    return { root: root === document ? bgEl.closest("div") || document.body : root, bgEl, pieceEl, handleEl };
-  }
-
-  function toGrayscale(rgba, width, height) {
-    const gray = new Float32Array(width * height);
-    for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
-      gray[i] = 0.299 * rgba[p] + 0.587 * rgba[p + 1] + 0.114 * rgba[p + 2];
-    }
-    return gray;
-  }
-
-  function getPieceBounds(pieceImg) {
-    const { width, height, data } = pieceImg;
-    let minX = width, minY = height, maxX = -1, maxY = -1;
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        if (data[(y * width + x) * 4 + 3] > 128) {
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
-        }
-      }
-    }
-    if (maxX <= minX || maxY <= minY) return null;
-    return { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 };
-  }
-
-  function findJigsawOffsetX(bgImg, pieceImg) {
-    const bounds = getPieceBounds(pieceImg);
-    if (!bounds) return null;
-    const bgGray = toGrayscale(bgImg.data, bgImg.width, bgImg.height);
-    const pieceAlpha = pieceImg.data;
-    const edgePoints = [];
-
-    for (let y = bounds.y + 1; y < bounds.y + bounds.h - 1; y++) {
-      for (let x = bounds.x + 1; x < bounds.x + bounds.w - 1; x++) {
-        if (pieceAlpha[(y * pieceImg.width + x) * 4 + 3] <= 128) continue;
-        const leftA = pieceAlpha[(y * pieceImg.width + (x - 1)) * 4 + 3];
-        const rightA = pieceAlpha[(y * pieceImg.width + (x + 1)) * 4 + 3];
-        const upA = pieceAlpha[((y - 1) * pieceImg.width + x) * 4 + 3];
-        const downA = pieceAlpha[((y + 1) * pieceImg.width + x) * 4 + 3];
-        if (leftA <= 128 || rightA <= 128 || upA <= 128 || downA <= 128) {
-          edgePoints.push({ dx: x - bounds.x, dy: y - bounds.y });
-        }
-      }
-    }
-    if (!edgePoints.length) return null;
-
-    const { minXRatio, maxXRatio, stepPx, edgeThreshold } = CAPTCHA_SOLVER_CONFIG.jigsaw.scan;
-    const startX = Math.max(1, Math.floor(bgImg.width * minXRatio));
-    const endX = Math.min(bgImg.width - bounds.w - 2, Math.floor(bgImg.width * maxXRatio));
-    let bestX = null, bestScore = -1;
-
-    for (let candidateX = startX; candidateX <= endX; candidateX += stepPx) {
-      let score = 0;
-      for (let i = 0; i < edgePoints.length; i++) {
-        const px = candidateX + edgePoints[i].dx;
-        const py = bounds.y + edgePoints[i].dy;
-        if (px <= 0 || px >= bgImg.width - 1 || py <= 0 || py >= bgImg.height - 1) continue;
-        const idx = py * bgImg.width + px;
-        const grad = Math.abs(bgGray[idx + 1] - bgGray[idx - 1]) +
-          Math.abs(bgGray[idx + bgImg.width] - bgGray[idx - bgImg.width]);
-        if (grad >= edgeThreshold) score += grad;
-      }
-      if (score > bestScore) { bestScore = score; bestX = candidateX; }
-    }
-    return bestX === null ? null : Math.max(0, bestX - bounds.x);
-  }
-
-  async function dragJigsawSlider(handleEl, distancePx) {
-    const { steps, stepDelayMs, maxDistancePx } = CAPTCHA_SOLVER_CONFIG.jigsaw.drag;
-    if (!Number.isFinite(distancePx) || distancePx <= 0 || distancePx > maxDistancePx) return false;
-
-    if (handleEl.tagName === "INPUT" && handleEl.type === "range") {
-      if (!captchaCanRun()) return false;
-      const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
-      const min = Number(handleEl.min) || 0;
-      const max = Number(handleEl.max) || 100;
-      const trackWidth = handleEl.getBoundingClientRect().width || distancePx;
-      const ratio = Math.min(1, Math.max(0, distancePx / trackWidth));
-      const targetVal = String(Math.round(min + ratio * (max - min)));
-      if (nativeSetter) nativeSetter.call(handleEl, targetVal);
-      else handleEl.value = targetVal;
-      handleEl.dispatchEvent(new Event("input", { bubbles: true }));
-      handleEl.dispatchEvent(new Event("change", { bubbles: true }));
-      return true;
-    }
-
-    const rect = handleEl.getBoundingClientRect();
-    const startX = rect.left + rect.width / 2;
-    const startY = rect.top + rect.height / 2;
-    let lastX = startX, lastY = startY;
-    const firePointer = (type, clientX, clientY, buttons) => {
-      const opts = { bubbles: true, cancelable: true, composed: true, view: typeof unsafeWindow !== "undefined" ? unsafeWindow : window, clientX, clientY, buttons, button: 0 };
-      handleEl.dispatchEvent(new PointerEvent(type.replace("mouse", "pointer"), { ...opts, pointerId: 1, pointerType: "mouse", isPrimary: true }));
-      handleEl.dispatchEvent(new MouseEvent(type, opts));
-    };
-
-    firePointer("mousedown", startX, startY, 1);
-    try {
-      for (let i = 1; i <= steps; i++) {
-        if (!captchaCanRun() || !handleEl.isConnected) return false;
-        const t = i / steps;
-        const eased = 1 - Math.pow(1 - t, 3);
-        lastX = startX + distancePx * eased;
-        lastY = startY + (Math.random() - 0.5) * 2;
-        firePointer("mousemove", lastX, lastY, 1);
-        await captchaSleep(stepDelayMs);
-      }
-      lastX = startX + distancePx;
-      lastY = startY;
-      return true;
-    } finally {
-      if (handleEl.isConnected) firePointer("mouseup", lastX, lastY, 0);
-    }
-  }
-
-  async function solveJigsawCaptcha(ctx) {
-    const { bgEl, pieceEl, handleEl } = ctx;
-    const bgImg = captureCaptchaImageData(bgEl);
-    const pieceImg = captureCaptchaImageData(pieceEl);
-    if (!bgImg || !pieceImg) return false;
-    const rawOffsetX = findJigsawOffsetX(bgImg, pieceImg);
-    if (rawOffsetX === null) return false;
-    const scaleX = bgEl.getBoundingClientRect().width / bgImg.width;
-    const cssDistancePx = rawOffsetX * scaleX;
-    const ok = await dragJigsawSlider(handleEl, cssDistancePx);
-    if (ok) log(`CAPTCHA Jigsaw: đã kéo slider ${cssDistancePx.toFixed(1)}px.`, "success");
-    return ok;
+    const verified = await waitCaptchaOutcome(root);
+    if (verified) log("CAPTCHA Rotate: đã xoay về 0° và xác nhận thành công.", "success");
+    return verified;
   }
 
   function findDragCropContext(snapshot) {
-    let root = [...snapshot.allDialogs].reverse().find(el => /drag the crop into the empty slot/i.test(el.textContent || "")) || null;
-    if (!root) {
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      let node;
-      while ((node = walker.nextNode())) {
-        if (node.nodeValue && /drag the crop into the empty slot/i.test(node.nodeValue)) {
-          root = node.parentElement?.closest('[role="dialog"],[aria-modal="true"],div');
-          break;
-        }
-      }
+    for (const root of getCaptchaDialogs(snapshot)) {
+      const canvas = [...root.querySelectorAll("canvas")].find(el => {
+        if (!visible(el)) return false;
+        const r = el.getBoundingClientRect();
+        if (r.width < 150 || r.height < 80) return false;
+        // Verified from PuzzleDragGame.tsx: intrinsic 300x150 (aspect 2:1)
+        const isExact = el.width === CAPTCHA_SOLVER_CONFIG.dragCrop.canvasWidth &&
+          el.height === CAPTCHA_SOLVER_CONFIG.dragCrop.canvasHeight;
+        const ratio = r.width / r.height;
+        return isExact || (ratio >= 1.7 && ratio <= 2.3);
+      });
+      if (canvas) return { root, canvas };
     }
-    if (!root || !visible(root)) return null;
-    const canvas = [...root.querySelectorAll("canvas")].find(el => {
-      if (!visible(el)) return false;
-      const r = el.getBoundingClientRect();
-      return r.width >= 150 && r.height >= 100;
-    }) || null;
-    if (!canvas) return null;
-    return { root, canvas };
+    return null;
   }
 
   function analyzeDragCropCanvas(canvas) {
     const img = captureCaptchaImageData(canvas);
     if (!img) return null;
     const { width, height, data } = img;
-    const { bgDiffThreshold, minBlobPixels, sampleStep } = CAPTCHA_SOLVER_CONFIG.dragCrop;
+    const cfg = CAPTCHA_SOLVER_CONFIG.dragCrop;
+    const [slotR, slotG, slotB] = cfg.slotRgb;
+    const scaleX = width / cfg.canvasWidth;
+    const scaleY = height / cfg.canvasHeight;
 
-    // 1. Estimate dominant grass background color via coarse sampling
-    const rHist = new Uint32Array(16), gHist = new Uint32Array(16), bHist = new Uint32Array(16);
-    for (let y = 0; y < height; y += 4) {
-      for (let x = 0; x < width; x += 4) {
+    // 1. Find empty silhouette slot (#3e2731) in the right half (PuzzleDragGame.tsx: x >= CANVAS_WIDTH/2 + 20)
+    const slotMinX = Math.max(0, Math.floor(width * 0.5));
+    let slotCount = 0, slotSumX = 0, slotSumY = 0;
+    for (let y = 0; y < height; y++) {
+      for (let x = slotMinX; x < width; x++) {
         const p = (y * width + x) * 4;
         if (data[p + 3] < 200) continue;
-        rHist[data[p] >> 4]++;
-        gHist[data[p + 1] >> 4]++;
-        bHist[data[p + 2] >> 4]++;
+        const dist = Math.abs(data[p] - slotR) + Math.abs(data[p + 1] - slotG) + Math.abs(data[p + 2] - slotB);
+        if (dist <= cfg.slotColorTol) {
+          slotCount++;
+          slotSumX += x;
+          slotSumY += y;
+        }
       }
     }
-    const peakBin = hist => {
-      let best = 0;
-      for (let i = 1; i < hist.length; i++) if (hist[i] > hist[best]) best = i;
-      return best * 16 + 8;
-    };
-    const bgR = peakBin(rHist), bgG = peakBin(gHist), bgB = peakBin(bHist);
+    if (slotCount < cfg.minSlotPixels) return null;
+    const slot = { cx: slotSumX / slotCount, cy: slotSumY / slotCount };
 
-    // 2. Build downsampled foreground mask (pixels differing significantly from grass)
-    const gw = Math.ceil(width / sampleStep);
-    const gh = Math.ceil(height / sampleStep);
-    const mask = new Uint8Array(gw * gh);
-    const lumGrid = new Float32Array(gw * gh);
+    // 2. Estimate grass background color from the guaranteed-empty middle strip (x in [70..140])
+    const midX0 = Math.floor(70 * scaleX);
+    const midX1 = Math.min(width, Math.floor(140 * scaleX));
+    const bucketCounts = new Map();
+    let bestBucket = 0, bestCount = 0;
+    for (let y = 0; y < height; y += 2) {
+      for (let x = midX0; x < midX1; x += 2) {
+        const p = (y * width + x) * 4;
+        if (data[p + 3] < 200) continue;
+        const key = ((data[p] >> 4) << 8) | ((data[p + 1] >> 4) << 4) | (data[p + 2] >> 4);
+        const c = (bucketCounts.get(key) || 0) + 1;
+        bucketCounts.set(key, c);
+        if (c > bestCount) { bestCount = c; bestBucket = key; }
+      }
+    }
+    const bgR = ((bestBucket >> 8) & 0xf) * 16 + 8;
+    const bgG = ((bestBucket >> 4) & 0xf) * 16 + 8;
+    const bgB = (bestBucket & 0xf) * 16 + 8;
 
-    for (let gy = 0; gy < gh; gy++) {
-      const y = Math.min(height - 1, gy * sampleStep);
-      for (let gx = 0; gx < gw; gx++) {
-        const x = Math.min(width - 1, gx * sampleStep);
+    // 3. Find draggable crop inside its fixed left strip (PuzzleDragGame.tsx: x=15, size=36)
+    const cropX0 = Math.max(0, Math.floor((cfg.pieceStartX - 2) * scaleX));
+    const cropX1 = Math.min(width, Math.ceil((cfg.pieceStartX + cfg.pieceSize + 2) * scaleX));
+    const cropY0 = Math.max(0, Math.floor(8 * scaleY));
+    const cropY1 = Math.min(height, Math.ceil((cfg.canvasHeight - 8) * scaleY));
+
+    let cropCount = 0, cropSumX = 0, cropSumY = 0;
+    for (let y = cropY0; y < cropY1; y++) {
+      for (let x = cropX0; x < cropX1; x++) {
         const p = (y * width + x) * 4;
         if (data[p + 3] < 128) continue;
-        const r = data[p], g = data[p + 1], b = data[p + 2];
-        const diff = Math.abs(r - bgR) + Math.abs(g - bgG) + Math.abs(b - bgB);
-        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-        const idx = gy * gw + gx;
-        lumGrid[idx] = lum;
-        if (diff >= bgDiffThreshold || lum < 75) {
-          mask[idx] = 1;
+        const diff = Math.abs(data[p] - bgR) + Math.abs(data[p + 1] - bgG) + Math.abs(data[p + 2] - bgB);
+        if (diff >= cfg.bgDiffThreshold) {
+          cropCount++;
+          cropSumX += x;
+          cropSumY += y;
         }
       }
     }
+    if (cropCount < cfg.minCropPixels) return null;
+    const crop = { cx: cropSumX / cropCount, cy: cropSumY / cropCount };
 
-    // 3. Connected-components (radius-2 neighborhood so sprite parts merge into 1 blob)
-    const visited = new Uint8Array(gw * gh);
-    const blobs = [];
-    const minCells = Math.max(12, Math.floor(minBlobPixels / (sampleStep * sampleStep)));
-    const queue = new Int32Array(gw * gh);
-
-    for (let gy = 0; gy < gh; gy++) {
-      for (let gx = 0; gx < gw; gx++) {
-        const start = gy * gw + gx;
-        if (!mask[start] || visited[start]) continue;
-
-        let head = 0, tail = 0;
-        queue[tail++] = start;
-        visited[start] = 1;
-
-        let count = 0, sumX = 0, sumY = 0, sumLum = 0, sumLumSq = 0;
-        while (head < tail) {
-          const cur = queue[head++];
-          const cy = Math.floor(cur / gw);
-          const cx = cur - cy * gw;
-          count++;
-          sumX += cx;
-          sumY += cy;
-          const lum = lumGrid[cur];
-          sumLum += lum;
-          sumLumSq += lum * lum;
-
-          for (let dy = -2; dy <= 2; dy++) {
-            const ny = cy + dy;
-            if (ny < 0 || ny >= gh) continue;
-            for (let dx = -2; dx <= 2; dx++) {
-              const nx = cx + dx;
-              if (nx < 0 || nx >= gw) continue;
-              const nIdx = ny * gw + nx;
-              if (mask[nIdx] && !visited[nIdx]) {
-                visited[nIdx] = 1;
-                queue[tail++] = nIdx;
-              }
-            }
-          }
-        }
-
-        if (count >= minCells) {
-          const meanLum = sumLum / count;
-          const varLum = Math.max(0, (sumLumSq / count) - meanLum * meanLum);
-          blobs.push({
-            count,
-            cx: (sumX / count) * sampleStep,
-            cy: (sumY / count) * sampleStep,
-            meanLum,
-            stdLum: Math.sqrt(varLum),
-          });
-        }
-      }
+    if (!Number.isFinite(crop.cx) || !Number.isFinite(crop.cy) || !Number.isFinite(slot.cx) || !Number.isFinite(slot.cy)) {
+      return null;
     }
-
-    if (blobs.length < 2) return null;
-    blobs.sort((a, b) => b.count - a.count);
-    const [a, b] = blobs;
-
-    const scoreA = a.meanLum + a.stdLum * 0.8;
-    const scoreB = b.meanLum + b.stdLum * 0.8;
-    const crop = scoreA >= scoreB ? a : b;
-    const slot = scoreA >= scoreB ? b : a;
-
     return { width, height, crop, slot };
   }
 
   async function dragCanvasPointer(canvas, startX, startY, endX, endY) {
-    const { dragSteps, stepDelayMs } = CAPTCHA_SOLVER_CONFIG.dragCrop;
+    const { dragSteps, stepDelayMs, releaseDelayMs } = CAPTCHA_SOLVER_CONFIG.dragCrop;
     let lastX = startX, lastY = startY;
     const fire = (type, clientX, clientY, buttons) => {
       const opts = {
-        bubbles: true, cancelable: true, composed: true, view: typeof unsafeWindow !== "undefined" ? unsafeWindow : window,
+        bubbles: true, cancelable: true, composed: true,
+        view: typeof unsafeWindow !== "undefined" ? unsafeWindow : window,
         clientX, clientY, button: 0, buttons,
         pointerId: 1, pointerType: "mouse", isPrimary: true,
       };
@@ -584,6 +436,8 @@
       }
       lastX = endX;
       lastY = endY;
+      fire("pointermove", lastX, lastY, 1);
+      await captchaSleep(releaseDelayMs);
       return true;
     } finally {
       if (canvas.isConnected) fire("pointerup", lastX, lastY, 0);
@@ -591,10 +445,10 @@
   }
 
   async function solveDragCropCaptcha(ctx) {
-    const { canvas } = ctx;
+    const { root, canvas } = ctx;
     const analysis = analyzeDragCropCanvas(canvas);
     if (!analysis) {
-      log("CAPTCHA Drag Crop: không phân tách được cây và ô bóng đen trên canvas.", "warn");
+      log("CAPTCHA Drag Crop: không tìm thấy silhouette #3e2731 hoặc cây ở mép trái.", "warn");
       return false;
     }
 
@@ -606,27 +460,98 @@
     const endX = rect.left + analysis.slot.cx * scaleX;
     const endY = rect.top + analysis.slot.cy * scaleY;
 
-    const ok = await dragCanvasPointer(canvas, startX, startY, endX, endY);
-    if (ok) {
-      log(`CAPTCHA Drag Crop: đã kéo từ (${Math.round(analysis.crop.cx)}, ${Math.round(analysis.crop.cy)}) → (${Math.round(analysis.slot.cx)}, ${Math.round(analysis.slot.cy)}).`, "success");
+    const dragged = await dragCanvasPointer(canvas, startX, startY, endX, endY);
+    if (!dragged) return false;
+
+    const verified = await waitCaptchaOutcome(root);
+    if (verified) {
+      log(`CAPTCHA Drag Crop: đã kéo (${Math.round(analysis.crop.cx)}, ${Math.round(analysis.crop.cy)}) → (${Math.round(analysis.slot.cx)}, ${Math.round(analysis.slot.cy)}) và xác nhận thành công.`, "success");
     }
-    return ok;
+    return verified;
+  }
+
+  // Verified from ChestCaptcha.tsx: relative wrapper with full-width background <img> + absolute w-16 chest <img> with perspective(9cm)
+  function findChestCaptchaContext(snapshot) {
+    for (const root of getCaptchaDialogs(snapshot)) {
+      const containers = [...root.querySelectorAll("div.relative")].filter(visible);
+      for (const box of containers) {
+        const imgs = [...box.querySelectorAll("img")].filter(visible);
+        if (imgs.length !== 2) continue;
+        const chestImg = imgs.find(el =>
+          el.classList.contains("absolute") &&
+          (/perspective\(9cm\)/i.test(el.style.transform || "") || el.classList.contains("w-16"))
+        );
+        const bgImg = imgs.find(el => el !== chestImg);
+        if (!chestImg || !bgImg) continue;
+        const bgRect = bgImg.getBoundingClientRect();
+        const chestRect = chestImg.getBoundingClientRect();
+        if (bgRect.width >= 150 && chestRect.width >= 20 && chestRect.width < bgRect.width * 0.5) {
+          return { root, chestImg };
+        }
+      }
+    }
+    return null;
+  }
+
+  async function solveChestCaptcha(ctx) {
+    const { root, chestImg } = ctx;
+    if (!captchaCanRun() || !chestImg.isConnected || !visible(chestImg)) return false;
+    if (!clickCaptchaButton(chestImg, root)) return false;
+    await captchaSleep(CAPTCHA_SOLVER_CONFIG.chest.clickDelayMs);
+    const closed = !chestImg.isConnected || !visible(chestImg);
+    if (closed) log("CAPTCHA Chest: đã bấm trúng rương.", "success");
+    return closed;
+  }
+
+  // Verified from StopTheGoblins.tsx: 4x4 grid of 16 w-1/4 tiles with perspective(9cm) imgs; 3 fails triggers bot.detected
+  function findStopTheGoblinsContext(snapshot) {
+    for (const root of getCaptchaDialogs(snapshot)) {
+      const transformedImgs = [...root.querySelectorAll("img")].filter(
+        el => visible(el) && /perspective\(9cm\)/i.test(el.style.transform || "")
+      );
+      if (transformedImgs.length >= 10) {
+        return { root };
+      }
+    }
+    return null;
   }
 
   function trySolveCaptcha(snapshot = errorDialogSnapshot()) {
     if (!captchaCanRun() || !snapshot.blocked) return false;
     if (captchaSolving || Date.now() < nextCaptchaAttemptAt) return true;
 
+    const lockCtx = findCaptchaLockoutContext(snapshot);
+    if (lockCtx) {
+      const mins = lockCtx.lockedUntil ? Math.max(1, Math.ceil((lockCtx.lockedUntil - Date.now()) / 60000)) : 5;
+      status.textContent = `CAPTCHA đang bị khóa (~${mins} phút); dừng an toàn.`;
+      if (running) {
+        if (typeof playAlertBeep === "function") playAlertBeep();
+        stop(`Dừng an toàn: CAPTCHA đang bị khóa 5 phút; hãy chờ hết đếm ngược.`);
+      }
+      return true;
+    }
+
+    const goblinsCtx = findStopTheGoblinsContext(snapshot);
+    if (goblinsCtx) {
+      status.textContent = "Phát hiện CAPTCHA Stop the Goblins; cần bấm thủ công.";
+      if (running) {
+        if (typeof playAlertBeep === "function") playAlertBeep();
+        stop("Dừng an toàn: CAPTCHA Stop the Goblins (sai 3 lần sẽ báo bot.detected); hãy bấm thủ công.");
+      }
+      return true;
+    }
+
     const rotateCtx = findRotateContext(snapshot);
     const dragCropCtx = rotateCtx ? null : findDragCropContext(snapshot);
-    const jigsawCtx = (rotateCtx || dragCropCtx) ? null : findJigsawContext(snapshot);
-    const activeCtx = rotateCtx || dragCropCtx || jigsawCtx;
+    const chestCtx = (rotateCtx || dragCropCtx) ? null : findChestCaptchaContext(snapshot);
+    const activeCtx = rotateCtx || dragCropCtx || chestCtx;
     if (!activeCtx) return false;
 
-    const mode = rotateCtx ? "Rotate" : dragCropCtx ? "Drag Crop" : "Jigsaw";
-    const maxFails = Math.min(10, Math.max(1, Math.floor(Number(uiEl("captcha-max-fails")?.value || 3))));
+    const mode = rotateCtx ? "Rotate" : dragCropCtx ? "Drag Crop" : "Chest";
+    const maxFails = Math.min(10, Math.max(1, Math.floor(Number(uiEl("captcha-max-fails")?.value || CAPTCHA_SOLVER_CONFIG.maxAttemptsPerDialog))));
+    const attemptLimit = Math.min(maxFails, CAPTCHA_SOLVER_CONFIG.maxAttemptsPerDialog);
     const attempts = captchaDialogAttempts.get(activeCtx.root) || 0;
-    if (attempts >= CAPTCHA_SOLVER_CONFIG.maxAttemptsPerDialog) {
+    if (attempts >= attemptLimit) {
       status.textContent = `Tự giải CAPTCHA thất bại sau ${attempts} lần; hãy xử lý thủ công.`;
       if (running) {
         if (typeof playAlertBeep === "function") playAlertBeep();
@@ -643,7 +568,7 @@
       ? solveRotateCaptcha(rotateCtx)
       : dragCropCtx
         ? solveDragCropCaptcha(dragCropCtx)
-        : solveJigsawCaptcha(jigsawCtx);
+        : solveChestCaptcha(chestCtx);
 
     for (const t of [saltTask, cookingTask, axeRestockTask, seedBuyTask, henTask, henTask?.mix]) {
       if (t) t.captchaInterrupted = true;
@@ -680,8 +605,6 @@
   const captchaSuccessAttempts = new WeakMap();
   function tryContinueCaptchaSuccess(snapshot = errorDialogSnapshot()) {
     if (!captchaCanRun() || snapshot.blocked) return false;
-    // Scan innermost/topmost dialogs and nested modal panels so CAPTCHA Success is handled
-    // even when a building modal (e.g. Aging Shed, Deli, Market) is open underneath.
     let dialog = null, button = null;
     const containers = [];
     for (let i = snapshot.allDialogs.length - 1; i >= 0; i--) {
@@ -692,17 +615,18 @@
     }
     for (const candidate of containers) {
       const compact = (candidate.textContent || "").replace(/\s+/g, " ").trim();
-      if (!/\bsuccess!/i.test(compact) || compact.length > 120) continue;
-      const btn = powerButton(candidate, "Continue");
+      if (!(/\bsuccess!/i.test(compact) || /\bwoohoo/i.test(compact)) || compact.length > 160) continue;
+      const btn = powerButton(candidate, "Continue") || powerButton(candidate, "Claim") || powerButton(candidate, "Close");
       if (btn) { dialog = candidate; button = btn; break; }
     }
     if (!dialog && lastCaptchaSolvedAt && Date.now() - lastCaptchaSolvedAt < 30000) {
       for (const btn of document.querySelectorAll('button,[role="button"]')) {
         if (!visible(btn) || btn.closest('[disabled],[aria-disabled="true"],[inert]')) continue;
-        if ((btn.textContent || "").trim().toLowerCase() !== "continue") continue;
+        const label = (btn.textContent || "").trim().toLowerCase();
+        if (label !== "continue" && label !== "claim") continue;
         for (let p = btn.parentElement, depth = 0; p && depth < 6 && p !== document.body; p = p.parentElement, depth++) {
           const compact = (p.textContent || "").replace(/\s+/g, " ").trim();
-          if (/\bsuccess!/i.test(compact) && compact.length <= 120) {
+          if ((/\bsuccess!/i.test(compact) || /\bwoohoo/i.test(compact)) && compact.length <= 160) {
             dialog = p; button = btn; break;
           }
         }
@@ -714,15 +638,14 @@
     const prev = captchaSuccessAttempts.get(dialog);
     if (prev && Date.now() - prev.at < 2000) return true;
     if (prev?.count >= 3) {
-      status.textContent = "CAPTCHA Success: chưa đóng sau 3 lần bấm Continue; hãy bấm thủ công.";
+      status.textContent = "CAPTCHA Success/Reward: chưa đóng sau 3 lần bấm; hãy bấm thủ công.";
       return true;
     }
 
     if (clickCaptchaButton(button, dialog)) {
       captchaConsecutiveFails = 0;
       captchaSuccessAttempts.set(dialog, { at: Date.now(), count: (prev?.count || 0) + 1 });
-      log("CAPTCHA Success: đã bấm Continue; chờ đóng hộp thoại.", "success");
+      log("CAPTCHA Success/Reward: đã bấm xác nhận; chờ đóng hộp thoại.", "success");
     }
     return true;
   }
-

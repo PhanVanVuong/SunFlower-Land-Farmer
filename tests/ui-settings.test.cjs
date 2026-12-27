@@ -172,3 +172,119 @@ test("Auto Reward Box setting #auto-reward-box defaults to checked, has descript
   const oldBackup = parseSettingsBackup(JSON.stringify({ controls: { "auto-close-dialog": true } }));
   assert.equal("auto-reward-box" in oldBackup.controls, false);
 });
+
+test("010-US1: gift-target-farm clear/validation, syncPanelTabDots, #start toggles, RUN_STATE_KEY, checkAutoReload & stop() cleanup", () => {
+  // 1. saveSettings handles gift-target-farm clear ("") and validation without restoring stale ID
+  const saveStart = source.indexOf("  function saveSettings()");
+  const saveEnd = source.indexOf("  let uiInitComplete = false;", saveStart);
+  const saveBody = source.slice(saveStart, saveEnd);
+  const giftInput = { id: "gift-target-farm", type: "text", tagName: "INPUT", value: "" };
+  const stored = {};
+  const runSave = new Function(
+    "settingsControls", "settingName", "savedSettings", "kinds", "stoneSection", "prioritySection",
+    "settingsGroups", "ui", "isMinimized", "isWide", "powerSkillSelections", "deliveryDisabledNpcs",
+    "seasonalPresets", "autoCloseBeforePower", "localStorage", "settingsKey", "uiInitComplete",
+    `${saveBody}; return { save: () => { saveSettings(); return savedSettings; }, setSaved: s => { savedSettings = s; } };`
+  )(
+    [giftInput], i => i.id, { controls: { "gift-target-farm": "12345" } }, [], { open: false }, { open: false },
+    [], { querySelectorAll: () => [], querySelector: () => null }, false, false, {}, new Set(),
+    {}, null, { setItem: (k, v) => { stored[k] = v; } }, "k", false
+  );
+  // Clearing input saves ""
+  giftInput.value = "   ";
+  assert.equal(runSave.save().controls["gift-target-farm"], "");
+  // Valid positive safe integer saves trimmed
+  giftInput.value = "  987654321  ";
+  assert.equal(runSave.save().controls["gift-target-farm"], "987654321");
+  // Invalid input preserves previous valid value
+  giftInput.value = "abc";
+  assert.equal(runSave.save().controls["gift-target-farm"], "987654321");
+  giftInput.value = "0";
+  assert.equal(runSave.save().controls["gift-target-farm"], "987654321");
+
+  // 2. syncPanelTabDots includes auto-gift-claim in social & daily/reward/giant in settings
+  const tabDotsStart = source.indexOf("  function syncPanelTabDots()");
+  const tabDotsEnd = source.indexOf("  showPanelTab(", tabDotsStart);
+  const tabDotsBlock = source.slice(tabDotsStart, tabDotsEnd);
+  assert.ok(tabDotsBlock.includes('uiEl("auto-gift-claim")?.checked'), "social tab dot must include auto-gift-claim");
+  for (const id of ["auto-daily-reward", "auto-reward-box", "auto-giant-fruit"]) {
+    assert.ok(tabDotsBlock.includes(`uiEl("${id}")?.checked`), `settings tab dot must include ${id}`);
+  }
+
+  // 3. #start handler accepts all 9 new toggles individually
+  const startBlock = source.slice(
+    source.indexOf('  uiEl("start").addEventListener("click"'),
+    source.indexOf('  uiEl("stop").addEventListener("click"')
+  );
+  for (const id of [
+    "auto-buy-axe", "auto-buy-pickaxe", "auto-daily-shipment", "auto-axe-restock",
+    "auto-daily-reward", "auto-reward-box", "auto-gift-claim", "auto-gift-send", "auto-giant-fruit",
+  ]) {
+    assert.ok(startBlock.includes(`uiEl("${id}")?.checked`), `#start must check ${id}`);
+  }
+
+  // 4. RUN_STATE_KEY === "0" prevents auto-start on page load, while "1" and null auto-start
+  const autoStartBlock = source.slice(source.indexOf("  // Respect saved RUN_STATE_KEY"));
+  for (const [val, expectStart] of [["0", false], ["1", true], [null, true]]) {
+    let timerScheduled = false;
+    const logs = [];
+    const fn = new Function(
+      "RUN_STATE_KEY", "localStorage", "log", "danger", "handleWaitingDialog", "status",
+      "stop", "scan", "uiEl", "window",
+      `let autoStartPending = false, autoStartTimer = 0; const DIALOG_WAIT = "W"; ${autoStartBlock.replace(/\}\)\(\);\s*$/, "")}; return { autoStartPending };`
+    );
+    const res = fn(
+      "sfl-auto-farmer-running",
+      { getItem: () => val },
+      msg => logs.push(msg),
+      () => "",
+      () => {},
+      {},
+      () => {},
+      () => ({ saveState: { playing: false }, game: {} }),
+      () => null,
+      { setTimeout: () => { timerScheduled = true; return 1; } }
+    );
+    assert.equal(res.autoStartPending, expectStart, `RUN_STATE_KEY=${val}`);
+    assert.equal(timerScheduled, expectStart, `timerScheduled for RUN_STATE_KEY=${val}`);
+    if (!expectStart) assert.ok(logs.some(m => /Đang tắt/.test(m)));
+  }
+
+  // 5. hasActiveBlockingTask() blocks checkAutoReload() when any task is active
+  const reloadStart = source.indexOf("  let reloadTimer = 0, reloadAt = 0, reloading = false;");
+  const reloadEnd = source.indexOf("  function scheduleAutoReload()", reloadStart);
+  const reloadBody = source.slice(reloadStart, reloadEnd);
+  let reloaded = 0;
+  const checkReloadWith = taskName => {
+    reloaded = 0;
+    const vars = [
+      "socialTask", "flowerPlantTask", "cookingTask", "henTask", "petTask", "saltTask",
+      "saltNodeTask", "craftingTask", "deliveryTask", "axeRestockTask", "seedBuyTask",
+      "giantFruitTask", "dailyRewardTask", "giftTask", "rewardBoxTask", "compostTask",
+      "honeyTask", "power", "saving", "pending", "woodRow", "preparedTarget", "itemSelection",
+    ];
+    const decls = vars.map(v => `let ${v} = ${v === taskName ? "{}" : "null"};`).join(" ");
+    const fn = new Function(
+      "uiEl", "stop", "window",
+      `${decls} ${reloadBody} reloadAt = Date.now() - 1000; checkAutoReload(); return hasActiveBlockingTask();`
+    );
+    return fn(() => ({ checked: true }), () => {}, { location: { reload: () => { reloaded++; } } });
+  };
+  assert.equal(checkReloadWith("dailyRewardTask"), true);
+  assert.equal(reloaded, 0);
+  assert.equal(checkReloadWith("henTask"), true);
+  assert.equal(reloaded, 0);
+  assert.equal(checkReloadWith("woodRow"), true);
+  assert.equal(reloaded, 0);
+  assert.equal(checkReloadWith(null), false);
+  assert.equal(reloaded, 1);
+
+  // 6. stop() resets tick._errCount & giftClaimFailCount, and tick() prunes rewardBoxSkippedIds
+  const stopStart = source.indexOf("  function stop(reason,");
+  const stopEnd = source.indexOf("  function danger(", stopStart);
+  const stopBody = source.slice(stopStart, stopEnd);
+  assert.ok(stopBody.includes("tick._errCount = 0;"));
+  assert.ok(stopBody.includes("giftClaimFailCount = 0;"));
+  const pruneSlice = source.slice(source.indexOf("const maps = ["), source.indexOf("const dailySet ="));
+  assert.ok(pruneSlice.includes("rewardBoxSkippedIds"));
+});

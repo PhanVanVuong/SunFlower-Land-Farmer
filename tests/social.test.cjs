@@ -181,3 +181,44 @@ test('per-farm flags (:h, :c, :-) run only selected actions per ID and skip mute
   assert.equal(s.api.get(), null);
   assert.equal(s.events.some(e => e.type === 'VISIT' && e.landId === 4), false);
 });
+
+test('010-US2: tickGiantFruit skips unfinished or used giant fruits and triggers only for built ones', () => {
+  const gfStart = source.indexOf('  const GIANT_FRUITS =');
+  const gfEnd = source.indexOf('  function tickSocial(', gfStart);
+  const gfBody = source.slice(gfStart, gfEnd);
+  let opened = 0;
+  const runGiant = collectibles => {
+    opened = 0;
+    const game = {
+      collectibles,
+      socialFarming: { villageProjects: { 'Big Orange': { cheers: 25 } } },
+    };
+    const deps = {
+      SOCIAL_PROJECT_CHEERS: { 'Big Orange': 25, 'Big Apple': 50, 'Big Banana': 200 },
+      uiEl: () => ({ checked: true }),
+      errorDialogSnapshot: () => ({ blocked: false, dialogs: [] }),
+      fibers: () => [],
+      reactRoot: () => null,
+      gameContext: () => ({ gameService: { getSnapshot: () => ({ context: { state: game }, matches: () => true }) } }),
+      openPhaserModal: () => { opened++; return true; },
+      workbenchClick: () => true,
+      workbenchCloseButton: () => null,
+      powerButton: () => null,
+      visible: () => true,
+      log: () => {},
+    };
+    const fn = new Function(...Object.keys(deps), `
+      let activeKind = null, pending = null, preparedTarget = null, itemSelection = null,
+        saving = null, power = null, henTask = null, compostTask = null, honeyTask = null,
+        seedBuyTask = null, axeRestockTask = null, saltTask = null, cookingTask = null,
+        flowerPlantTask = null, socialTask = null;
+      ${gfBody}
+      return tickGiantFruit;
+    `)(...Object.values(deps));
+    return fn(game);
+  };
+  assert.equal(runGiant({ 'Big Orange': [{ coordinates: { x: 0, y: 0 }, readyAt: Date.now() + 60000 }] }), false);
+  assert.equal(runGiant({ 'Big Orange': [{ coordinates: { x: 0, y: 0 }, readyAt: 0, used: true }] }), false);
+  assert.equal(runGiant({ 'Big Orange': [{ coordinates: { x: 0, y: 0 }, readyAt: 0 }] }), true);
+  assert.equal(opened, 1);
+});

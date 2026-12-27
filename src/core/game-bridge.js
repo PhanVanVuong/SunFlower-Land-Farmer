@@ -200,6 +200,7 @@
     Beetroot: 14400, Pepper: 14400, Cauliflower: 28800, Parsnip: 43200,
     Eggplant: 57600, Corn: 72000, Onion: 72000, Radish: 86400, Wheat: 86400,
     Turnip: 86400, Kale: 129600, Artichoke: 129600, Barley: 172800,
+    Saltwort: 43200, "Crystal Leaf": 86400,
   };
   const FRUIT_GROW_SECONDS = {
     Tomato: 7200, Lemon: 14400, Blueberry: 21600, Orange: 28800,
@@ -232,6 +233,14 @@
   const ONE_DAY_WEATHER_FROM = Date.UTC(2026, 11, 28);
   function collectibleSurfaces(game) {
     return [game?.collectibles, game?.home?.collectibles, game?.interior?.ground?.collectibles, game?.interior?.level_one?.collectibles].filter(Boolean);
+  }
+  function hasBuiltCollectible(game, name, now = Date.now()) {
+    return collectibleSurfaces(game).some(s =>
+      Array.isArray(s?.[name]) && s[name].some(item =>
+        Boolean(item && item.coordinates !== undefined && item.coordinates !== null &&
+          Number(item.readyAt ?? 0) <= now && !item.used)
+      )
+    );
   }
   function goldenShrinePeriods(game) {
     const periods = [];

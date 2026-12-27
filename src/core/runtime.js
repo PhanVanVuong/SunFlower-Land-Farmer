@@ -82,8 +82,35 @@
   });
 
   let reloadTimer = 0, reloadAt = 0, reloading = false;
+  function hasActiveBlockingTask() {
+    return Boolean(
+      (typeof socialTask !== "undefined" && socialTask) ||
+      (typeof flowerPlantTask !== "undefined" && flowerPlantTask) ||
+      (typeof cookingTask !== "undefined" && cookingTask) ||
+      (typeof henTask !== "undefined" && henTask) ||
+      (typeof petTask !== "undefined" && petTask) ||
+      (typeof saltTask !== "undefined" && saltTask) ||
+      (typeof saltNodeTask !== "undefined" && saltNodeTask) ||
+      (typeof craftingTask !== "undefined" && craftingTask) ||
+      (typeof deliveryTask !== "undefined" && deliveryTask) ||
+      (typeof axeRestockTask !== "undefined" && axeRestockTask) ||
+      (typeof seedBuyTask !== "undefined" && seedBuyTask) ||
+      (typeof giantFruitTask !== "undefined" && giantFruitTask) ||
+      (typeof dailyRewardTask !== "undefined" && dailyRewardTask) ||
+      (typeof giftTask !== "undefined" && giftTask) ||
+      (typeof rewardBoxTask !== "undefined" && rewardBoxTask) ||
+      (typeof compostTask !== "undefined" && compostTask) ||
+      (typeof honeyTask !== "undefined" && honeyTask) ||
+      (typeof power !== "undefined" && power) ||
+      (typeof saving !== "undefined" && saving) ||
+      (typeof pending !== "undefined" && pending) ||
+      (typeof woodRow !== "undefined" && woodRow) ||
+      (typeof preparedTarget !== "undefined" && preparedTarget) ||
+      (typeof itemSelection !== "undefined" && itemSelection)
+    );
+  }
   function checkAutoReload() {
-    if (socialTask || flowerPlantTask || cookingTask) return;
+    if (hasActiveBlockingTask()) return;
     if (reloading || !uiEl("auto-reload").checked ||
       !reloadAt || Date.now() < reloadAt) return;
     reloading = true;
@@ -203,11 +230,13 @@
     if (typeof dailyRewardScheduler !== "undefined") dailyRewardScheduler.nextCheck = 0;
     if (typeof giftTask !== "undefined") giftTask = null;
     if (typeof giftClaimNextCheck !== "undefined") giftClaimNextCheck = 0;
+    if (typeof giftClaimFailCount !== "undefined") giftClaimFailCount = 0;
     if (typeof giftSendScheduler !== "undefined") giftSendScheduler.nextCheck = 0;
     if (typeof rewardBoxTask !== "undefined") rewardBoxTask = null;
     if (typeof rewardBoxNextCheck !== "undefined") rewardBoxNextCheck = 0;
     if (typeof rewardBoxFailCount !== "undefined") rewardBoxFailCount = 0;
     if (typeof rewardBoxSkippedIds !== "undefined") rewardBoxSkippedIds.clear();
+    if (typeof tick === "function") tick._errCount = 0;
     honeyTask = null;
     compostTask = null;
     stopKeepAlive();

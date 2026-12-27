@@ -139,7 +139,12 @@
       activeKind || pending || preparedTarget || itemSelection || power || saving ||
       woodRow || saltTask || axeRestockTask || seedBuyTask || henTask || compostTask ||
       honeyTask || !saveState.playing || saveState.autosaving) return false;
-    const hasIdol = Boolean(game.collectibles?.["Ascended Idol"]?.some(item => item.coordinates));
+    const hasIdol = typeof hasBuiltCollectible === "function"
+      ? hasBuiltCollectible(game, "Ascended Idol")
+      : [game?.collectibles, game?.home?.collectibles, game?.interior?.ground?.collectibles, game?.interior?.level_one?.collectibles]
+          .filter(Boolean).some(s => Array.isArray(s?.["Ascended Idol"]) && s["Ascended Idol"].some(item =>
+            Boolean(item && item.coordinates !== undefined && item.coordinates !== null &&
+              Number(item.readyAt ?? 0) <= Date.now() && !item.used)));
     if (!hasIdol && Number(game.inventory?.["Salt Rake"] || 0) < 1) return false;
     nextSaltNodeCheck = Date.now() + 5000;
     const candidate = findSaltNodeCandidate(game, nodes);
@@ -266,6 +271,32 @@
     const until = Number(deferMap.get(saltDeferKey(rack, recipe)) || 0);
     return until > now;
   }
+  const AGING_FISH_BASE_XP = {
+    Anchovy: 80, Angelfish: 250, "Barred Knifejaw": 580, Blowfish: 170,
+    "Blue Marlin": 200, Butterflyfish: 110, Clownfish: 210, Cobia: 310,
+    Coelacanth: 410, "Football fish": 200, Halibut: 220, "Hammerhead shark": 750,
+    "Horse Mackerel": 250, "Mahi Mahi": 200, "Moray Eel": 220, Muskellunge: 250,
+    Napoleanfish: 180, Oarfish: 220, "Olive Flounder": 180, Parrotfish: 440,
+    Porgy: 250, Ray: 430, "Red Snapper": 100, "Rock Blackfish": 320,
+    "Saw Shark": 1920, "Sea Bass": 140, "Sea Horse": 240, Squid: 250,
+    Sunfish: 200, Surgeonfish: 210, Tilapia: 190, Trout: 330,
+    Tuna: 200, Walleye: 210, Weakfish: 210, "Whale Shark": 1370,
+    "White Shark": 2000, "Zebra Turkeyfish": 220,
+  };
+  function agingSaltCost(fish, game) {
+    const baseXP = AGING_FISH_BASE_XP[fish];
+    const maxXP = baseXP
+      ? (baseXP <= 200 ? baseXP * 3 : baseXP <= 330 ? baseXP * 4 : baseXP * 5)
+      : 0;
+    const baseCost = baseXP ? Math.round(maxXP / 50) : 1;
+    const ager = Math.max(0, Math.min(3, Math.floor(Number(game?.bumpkin?.skills?.Ager || 0))));
+    const mult = ager ? ager + 1 : 1;
+    let cost = baseCost * mult;
+    const hasSurferHair = Object.values(game?.bumpkin?.equipped || {}).includes("Surfer Hair") ||
+      Object.values(game?.farmHands?.bumpkins || {}).some(h => Object.values(h?.equipped || {}).includes("Surfer Hair"));
+    if (hasSurferHair) cost *= 0.5;
+    return cost;
+  }
   function saltCanStartJob(game, rack, recipe, agingCap = null, now = Date.now(), deferMap = null) {
     const placed = (game?.buildings?.["Aging Shed"] || []).some(b => b.coordinates && Number(b.readyAt) <= now);
     const spiceJobs = game?.agingShed?.racks?.spice;
@@ -279,13 +310,55 @@
     const mult = ager ? ager + 1 : 1;
     if (normRack === "aging") {
       if (agingJobs.length >= cap) return false;
-      return Number(game.inventory?.[recipe] || 0) >= 1 * mult && Number(game.inventory?.Salt || 0) >= 1 * mult;
+      return Number(game.inventory?.[recipe] || 0) >= 1 * mult && Number(game.inventory?.Salt || 0) >= agingSaltCost(recipe, game);
     }
     if (spiceJobs.length >= slots) return false;
     return Number(game.inventory?.Salt || 0) >= 10 * mult;
   }
   function tickSalt(startGame = null, sharedNodes = null) {
     const isDeliverySalt = typeof deliverySaltRequest !== "undefined" && Boolean(deliverySaltRequest);
+    const resolveSaltDispatch = (nodes, context) => {
+      const service = context?.gameService;
+      const bridge = typeof gameBridge === "function" ? gameBridge(nodes) : null;
+      return bridge?.dispatch ? (evt => bridge.dispatch(evt)) : (service?.send ? (evt => service.send(evt)) : null);
+    };
+    const startSaltDirect = (work, game, dispatch) => {
+      const now = Date.now();
+      const rack = work.rack === "aging" ? "aging" : "spice";
+      const recipe = work.recipe || (rack === "spice" ? "Refined Salt" : "");
+      const rackJobs = game.agingShed?.racks?.[rack] || [];
+      const jobId = work.action === "Start"
+        ? (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10))
+        : null;
+      const evt = rack === "aging"
+        ? (work.action === "Collect" ? { type: "agingRack.collected" } : { type: "agingRack.started", fish: recipe, slotId: jobId })
+        : (work.action === "Collect" ? { type: "spiceRack.collected" } : { type: "spiceRack.started", recipe, jobId });
+      try {
+        dispatch(evt);
+      } catch (err) {
+        if (rack === "aging" && /slot/i.test(err?.message || "") && rackJobs.length > 0) {
+          agingRackCap = rackJobs.length;
+        }
+        const nextReady = rackJobs.map(j => Number(j.readyAt)).filter(t => Number.isFinite(t) && t > now);
+        const deferAt = nextReady.length ? Math.min(...nextReady) + 1000 : now + 60000;
+        if (work.action === "Start" && typeof saltDeferUntil !== "undefined") {
+          saltDeferUntil.set(saltDeferKey(rack, recipe), deferAt);
+        }
+        if (work.deliveryItem && typeof deliveryCookBlocked !== "undefined") {
+          deliveryCookBlocked.set(work.deliveryItem, deferAt);
+        }
+        log(`${rack === "aging" ? "Aging cá" : "Refined Salt"}: gửi lệnh trực tiếp thất bại (${err?.message || "lỗi"}); hoãn ${recipe || work.action}.`, "warn");
+        saltTask = null;
+        if (typeof deliverySaltRequest !== "undefined" && deliverySaltRequest && !saltWork(game)) {
+          deliverySaltRequest = null;
+        }
+        nextSaltCheck = now + 3000;
+        return false;
+      }
+      saltTask = { ...work, rack, recipe, stage: "direct", jobId, before: rackJobs.map(j => j.id), at: now };
+      if (typeof _snapTick === "number") _snapTick = -1;
+      return true;
+    };
     if (!saltTask) {
       if (!startGame || (!uiEl("auto-salt").checked && !isDeliverySalt) || Date.now() < nextSaltCheck ||
         activeKind || pending || preparedTarget || itemSelection || saving || power || henTask ||
@@ -300,9 +373,7 @@
       const ferm = !isDeliverySalt && typeof fermentationWork === "function" ? fermentationWork(startGame) : null;
       if (ferm) {
         const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
-        const service = context?.gameService;
-        const bridge = typeof gameBridge === "function" ? gameBridge(nodes) : null;
-        const dispatch = bridge?.dispatch ? (evt => bridge.dispatch(evt)) : (service ? evt => service.send(evt) : null);
+        const dispatch = resolveSaltDispatch(nodes, context);
         if (dispatch) {
           const now = Date.now();
           const jobId = ferm.action === "Start"
@@ -321,10 +392,80 @@
       }
       const work = saltWork(startGame);
       if (!work) return false;
+      const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
+      const dispatch = resolveSaltDispatch(nodes, context);
+      if (dispatch) {
+        return startSaltDirect(work, startGame, dispatch);
+      }
       saltTask = { ...work, stage: "open", at: Date.now() };
     }
     const task = saltTask, snapshot = errorDialogSnapshot();
     if (taskGuardCaptcha(task, snapshot.blocked)) return true;
+    if (task.stage === "direct") {
+      const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
+      const state = context?.gameService?.getSnapshot?.() ?? context?.gameService?.state;
+      const game = state?.context?.state;
+      if (!game || !state.matches?.("playing")) return true;
+      const rack = task.rack === "aging" ? "aging" : "spice";
+      const directTimeout = taskEvaluateTimeout(task, Date.now(), {
+        timeoutMs: 15000,
+        hasPendingAction: true,
+        autoRecover: typeof uiEl === "function" && Boolean(uiEl("auto-recover")?.checked),
+      });
+      if (directTimeout.action !== "none") {
+        if (directTimeout.action === "recover" || directTimeout.action === "recover-keep-pending") {
+          if (task.action === "Start" && typeof saltDeferUntil !== "undefined") {
+            saltDeferUntil.set(saltDeferKey(rack, task.recipe || "Refined Salt"), Date.now() + directTimeout.deferMs);
+          }
+          if (task.deliveryItem && typeof deliveryCookBlocked !== "undefined") {
+            deliveryCookBlocked.set(task.deliveryItem, Date.now() + 60000);
+          }
+          if (typeof deliverySaltRequest !== "undefined" && deliverySaltRequest) deliverySaltRequest = null;
+          saltTask = null;
+          log(`${rack === "aging" ? "Aging cá" : "Refined Salt"}: quá thời gian xác nhận trực tiếp (${task.action}); tự phục hồi sau 30s.`, "warn");
+          nextSaltCheck = Date.now() + directTimeout.deferMs;
+          return false;
+        }
+        saltTask = null;
+        stop(`${rack === "aging" ? "Aging cá" : "Refined Salt"}: chưa xác nhận ${task.action}; đã dừng để tránh gửi lặp.`);
+        return true;
+      }
+      const rackJobs = game.agingShed?.racks?.[rack] || [];
+      const confirmed = task.action === "Collect"
+        ? (!rackJobs.some(j => j.id === task.id) && !rackJobs.some(j => Number(j.readyAt) <= task.at))
+        : rackJobs.some(j => j.id === task.jobId || ((rack === "aging" ? j.fish : j.recipe) === (task.recipe || "Refined Salt") && !task.before.includes(j.id)));
+      if (!confirmed) return true;
+      if (task.action === "Start" && rack === "aging" && Number.isInteger(task.rank)) {
+        const amount = uiEl(`salt-fish-amount-${task.rank}`);
+        const fish = uiEl(`salt-fish-${task.rank}`);
+        if (amount && fish?.value === task.recipe) {
+          amount.value = String(Math.max(0, Number(amount.value || 0) - 1));
+          saveSettings();
+        }
+      } else if (task.action === "Start" && rack === "spice" &&
+        (task.recipe || "Refined Salt") === "Refined Salt" && !task.deliveryItem) {
+        const rAmt = uiEl("refined-salt-amount");
+        if (rAmt && String(rAmt.value ?? "").trim() !== "") {
+          const cur = Number(rAmt.value);
+          if (Number.isInteger(cur) && cur > 0) {
+            rAmt.value = String(cur - 1);
+            saveSettings();
+          }
+        }
+      }
+      log(`${rack === "aging" ? "Aging cá" : "Refined Salt"}: đã xác nhận ${task.action}.`, "success");
+      saltTask = null;
+      const saltActive = uiEl("auto-salt")?.checked || isDeliverySalt;
+      const nextWork = saltActive ? saltWork(game) : null;
+      if (nextWork) {
+        const dispatch = resolveSaltDispatch(nodes, context);
+        if (dispatch) return startSaltDirect(nextWork, game, dispatch);
+      }
+      if (state.context?.actions?.length && !saving) saving = { started: Date.now(), clicked: false };
+      if (typeof deliverySaltRequest !== "undefined" && deliverySaltRequest) deliverySaltRequest = null;
+      nextSaltCheck = Date.now() + 3000;
+      return true;
+    }
     if (task.stage === "ferm") {
       const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
       const state = context?.gameService?.getSnapshot?.() ?? context?.gameService?.state;

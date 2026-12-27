@@ -355,6 +355,10 @@
   }
 
   function tickPetWake(game, nodes, saveState) {
+    if ((typeof enabled !== "undefined" && !enabled.pet) || !uiEl("pet-wake")?.checked) {
+      petWakePending = null;
+      return false;
+    }
     if (petWakePending) {
       const current = petWakePending.isNft
         ? game.pets?.nfts?.[petWakePending.id]

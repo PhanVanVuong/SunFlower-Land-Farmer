@@ -24,6 +24,7 @@
           typeof seedBuyRetry !== "undefined" ? seedBuyRetry : null,
           typeof seedBuyBlocked !== "undefined" ? seedBuyBlocked : null,
           typeof henBlockedMeals !== "undefined" ? henBlockedMeals : null,
+          typeof rewardBoxSkippedIds !== "undefined" ? rewardBoxSkippedIds : null,
         ];
         const dailySet = typeof socialDailyMemory !== "undefined" ? socialDailyMemory : null;
         if (typeof pruneExpiredMaps === "function") pruneExpiredMaps(maps, tickNow, dailySet, todayPrefix);
@@ -466,7 +467,12 @@
       !["crop", "fruit", "flower"].some(kind => uiEl(`buy-seed-${kind}`).checked) &&
       !uiEl("social-help").checked && !uiEl("social-cheer").checked &&
       !uiEl("auto-plant-flower").checked && !uiEl("auto-harvest-flower").checked &&
-      !uiEl("auto-salt-node")?.checked && !uiEl("auto-buy-salt-rake")?.checked)
+      !uiEl("auto-salt-node")?.checked && !uiEl("auto-buy-salt-rake")?.checked &&
+      !uiEl("auto-buy-axe")?.checked && !uiEl("auto-buy-pickaxe")?.checked &&
+      !uiEl("auto-daily-shipment")?.checked && !uiEl("auto-axe-restock")?.checked &&
+      !uiEl("auto-daily-reward")?.checked && !uiEl("auto-reward-box")?.checked &&
+      !uiEl("auto-gift-claim")?.checked && !uiEl("auto-gift-send")?.checked &&
+      !uiEl("auto-giant-fruit")?.checked)
       return log("Hãy bật ít nhất một tính năng.", "warn");
     running = true;
     startKeepAlive();
@@ -518,35 +524,41 @@
 
   log("Sẵn sàng. Chọn tab để thiết lập; bật/tắt nhóm chạy và thứ tự ưu tiên trong Cài đặt.");
 
-  // Always start on a new page session; Stop/Escape still cancel this session.
+  // Respect saved RUN_STATE_KEY on page load ("0" stays stopped; "1" or null auto-starts).
   {
-    autoStartPending = true;
-    log("Tự động bật Auto Farmer: đang chờ game sẵn sàng.");
-    let attempts = 0;
-    function startWhenReady() {
-      if (!autoStartPending) return;
-      const reason = danger();
-      if (reason === DIALOG_WAIT) {
-        handleWaitingDialog();
-        if (status) status.textContent = "Đang chờ hộp thoại đóng.";
+    let savedRunState = null;
+    try { savedRunState = localStorage.getItem(RUN_STATE_KEY); } catch {}
+    if (savedRunState === "0") {
+      log("Đang tắt.");
+    } else {
+      autoStartPending = true;
+      log("Tự động bật Auto Farmer: đang chờ game sẵn sàng.");
+      let attempts = 0;
+      function startWhenReady() {
+        if (!autoStartPending) return;
+        const reason = danger();
+        if (reason === DIALOG_WAIT) {
+          handleWaitingDialog();
+          if (status) status.textContent = "Đang chờ hộp thoại đóng.";
+          autoStartTimer = window.setTimeout(startWhenReady, 1000);
+          return;
+        }
+        if (reason) return stop(reason);
+        let ready = false;
+        try {
+          const state = scan();
+          ready = state.saveState.playing && !!state.game.fruitPatches;
+        } catch {}
+        if (ready) {
+          const startBtn = uiEl("start");
+          if (startBtn) startBtn.click();
+          return;
+        }
+        if (++attempts >= 120)
+          return stop("Game chưa sẵn sàng sau 2 phút; hãy kiểm tra rồi bấm Bật.");
         autoStartTimer = window.setTimeout(startWhenReady, 1000);
-        return;
       }
-      if (reason) return stop(reason);
-      let ready = false;
-      try {
-        const state = scan();
-        ready = state.saveState.playing && !!state.game.fruitPatches;
-      } catch {}
-      if (ready) {
-        const startBtn = uiEl("start");
-        if (startBtn) startBtn.click();
-        return;
-      }
-      if (++attempts >= 120)
-        return stop("Game chưa sẵn sàng sau 2 phút; hãy kiểm tra rồi bấm Bật.");
       autoStartTimer = window.setTimeout(startWhenReady, 1000);
     }
-    autoStartTimer = window.setTimeout(startWhenReady, 1000);
   }
 })();

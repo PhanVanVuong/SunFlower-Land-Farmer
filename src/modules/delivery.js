@@ -12,7 +12,7 @@
     Carrot: 0.8, Yam: 0.8, Cabbage: 1.5, Broccoli: 1.5, Soybean: 2.3,
     Beetroot: 2.8, Pepper: 3, Cauliflower: 4.25, Parsnip: 6.5, Eggplant: 8,
     Corn: 9, Onion: 10, Radish: 9.5, Wheat: 7, Turnip: 8, Kale: 10,
-    Artichoke: 12, Barley: 12, Saltwort: 50,
+    Artichoke: 12, Barley: 12, Saltwort: 50, "Crystal Leaf": 50,
     Rice: 320, Olive: 400,
     Tomato: 2, Lemon: 6, Blueberry: 12, Orange: 18, Apple: 25, Banana: 25,
     Celestine: 200, Lunara: 500, Duskberry: 1000,

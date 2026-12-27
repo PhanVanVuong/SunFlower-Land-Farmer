@@ -311,6 +311,17 @@
         controls[input.id] = input.value;
         continue;
       }
+      if (input.id === "gift-target-farm") {
+        const raw = input.value.trim();
+        if (raw === "") {
+          controls[input.id] = "";
+        } else if (/^\d+$/.test(raw) && Number(raw) > 0 && Number.isSafeInteger(Number(raw))) {
+          controls[input.id] = raw;
+        } else {
+          controls[input.id] = savedSettings.controls?.[input.id] ?? "";
+        }
+        continue;
+      }
       if (/^(axe|pickaxe|salt-rake)-buy-amount$/.test(input.id) && input.value.trim().toLowerCase() === "max") {
         controls[settingName(input)] = "max";
         continue;
@@ -1260,14 +1271,26 @@
       cooking: Boolean(enabled.firepit || enabled.kitchen || enabled.bakery || enabled.deli || enabled.smoothie || enabled.fishmarket || enabled.salt),
       craft: Boolean(enabled.crafting),
       delivery: Boolean(enabled.delivery),
-      social: Boolean(uiEl("social-help")?.checked || uiEl("social-cheer")?.checked || uiEl("auto-gift-send")?.checked),
-      settings: Boolean(uiEl("power")?.checked),
+      social: Boolean(uiEl("social-help")?.checked || uiEl("social-cheer")?.checked || uiEl("auto-gift-claim")?.checked || uiEl("auto-gift-send")?.checked),
+      settings: Boolean(uiEl("power")?.checked || uiEl("auto-daily-reward")?.checked || uiEl("auto-reward-box")?.checked || uiEl("auto-giant-fruit")?.checked),
     };
     for (const btn of panelNav.querySelectorAll("button[data-tab]")) {
       btn.classList.toggle("has-active", Boolean(activeTabs[btn.dataset.tab]));
     }
   }
   showPanelTab(panelTabs.some(([tab]) => tab === savedSettings.uiTab) ? savedSettings.uiTab : "farm");
+  uiEl("gift-target-farm")?.addEventListener("change", () => {
+    const input = uiEl("gift-target-farm");
+    if (!input) return;
+    const raw = input.value.trim();
+    if (raw === "") {
+      input.value = "";
+    } else if (/^\d+$/.test(raw) && Number(raw) > 0 && Number.isSafeInteger(Number(raw))) {
+      input.value = raw;
+    } else {
+      input.value = savedSettings.controls?.["gift-target-farm"] ?? "";
+    }
+  });
   syncPanelTabDots();
   syncCardBadges();
   uiInitComplete = true;

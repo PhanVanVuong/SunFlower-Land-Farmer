@@ -92,20 +92,30 @@ test('does not open Market if every seed is unavailable', () => {
     const kinds = ['crop']; ${body}; return tickSeedBuy;`)(...Object.values(deps));
   assert.equal(tick(g, 'crop'), false);
 });
-test('ended Chapter Crop Week event seeds are excluded from seasonal list and Market buy rules', () => {
+test('ended Chapter Crop Week event seeds stay unbuyable in Market, hidden when unowned, and selectable when owned', () => {
   const g = farm();
   g.stock['Crystal Leaf Seed'] = 36;
   g.stock['Saltwort Seed'] = 36;
-  g.inventory['Crystal Leaf Seed'] = 5;
+  g.inventory['Crystal Leaf Seed'] = 0;
+  g.inventory['Saltwort Seed'] = 0;
   g.features = { CHAPTER_CROP_WEEK_EARLY_ACCESS: true };
   assert.equal(rules.canBuySeed('Crystal Leaf Seed', g), false);
   assert.equal(rules.canBuySeed('Saltwort Seed', g), false);
+  assert.equal(rules.seedBuyPrice('Crystal Leaf Seed', g), 10);
+  assert.equal(rules.seedBuyPrice('Saltwort Seed', g), 10);
   const seasonSlice = source.slice(source.indexOf('  const CROP_SEASONS ='), source.indexOf('  const _uiCache ='));
   const seasonalCropSeeds = new Function(`${seasonSlice}; return seasonalCropSeeds;`)();
   for (const s of ['spring', 'summer', 'autumn', 'winter']) {
-    const list = seasonalCropSeeds(s, g);
-    assert.equal(list.includes('Crystal Leaf Seed'), false);
-    assert.equal(list.includes('Saltwort Seed'), false);
+    const emptyList = seasonalCropSeeds(s, g);
+    assert.equal(emptyList.includes('Crystal Leaf Seed'), false);
+    assert.equal(emptyList.includes('Saltwort Seed'), false);
+  }
+  g.inventory['Crystal Leaf Seed'] = 5;
+  g.inventory['Saltwort Seed'] = 2;
+  for (const s of ['spring', 'summer', 'autumn', 'winter']) {
+    const ownedList = seasonalCropSeeds(s, g);
+    assert.equal(ownedList.includes('Crystal Leaf Seed'), true);
+    assert.equal(ownedList.includes('Saltwort Seed'), true);
   }
 });
 

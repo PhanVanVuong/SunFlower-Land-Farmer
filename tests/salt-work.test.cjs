@@ -404,3 +404,73 @@ test('009-US2: Tornado guard blocks Aging Shed in tickSalt and Composters in tic
   assert.equal(opened.length, 0);
   assert.ok((api.compostRetry.get('Compost Bin') || 0) > Date.now());
 });
+
+test('010-US3: tickSalt prefers direct dispatch for Aging Rack & Spice Rack and decrements quotas on confirm', () => {
+  const tickBody = source.slice(source.indexOf('  function tickSalt('), source.indexOf('  let honeyTask ='));
+  const sent = [];
+  let savedCount = 0;
+  const now = Date.now();
+  const game = farm();
+  game.agingShed.level = 2;
+  game.agingShed.racks.aging = [{ id: 'done-a', fish: 'Anchovy', readyAt: now - 1000 }];
+  game.agingShed.racks.spice = [{ id: 'done-s', recipe: 'Refined Salt', readyAt: now - 1000 }];
+  game.inventory = { Salt: 50, Anchovy: 5 };
+  const controls = {
+    'auto-salt': { checked: true },
+    'auto-salt-fish': { checked: true },
+    'auto-refined-salt': { checked: true },
+    'salt-fish-1': { value: 'Anchovy' },
+    'salt-fish-amount-1': { value: '1' },
+    'refined-salt-amount': { value: '2' },
+    'auto-recover': { checked: true },
+  };
+  const deps = {
+    ui: { querySelector: () => controls['auto-salt'] },
+    uiEl: id => controls[id] || null,
+    selectedSaltFish: () => Number(controls['salt-fish-amount-1'].value) > 0
+      ? { fish: 'Anchovy', amount: Number(controls['salt-fish-amount-1'].value), rank: 1 } : null,
+    errorDialogSnapshot: () => ({ dialogs: [], blocked: false }),
+    reactRoot: () => null,
+    fibers: () => [],
+    gameBridge: () => ({ dispatch: evt => sent.push(evt) }),
+    gameContext: () => ({ gameService: { getSnapshot: () => ({ context: { state: game, actions: [{}] }, matches: () => true }) } }),
+    log: () => {},
+    stop: m => assert.fail(m),
+    saveSettings: () => { savedCount++; },
+  };
+  const api = new Function(...Object.keys(deps), `
+    let saltTask = null, nextSaltCheck = 0, agingRackCap = null, saving = null,
+      activeKind = null, pending = null, preparedTarget = null, itemSelection = null,
+      power = null, henTask = null, compostTask = null, honeyTask = null, seedBuyTask = null, axeRestockTask = null;
+    ${body}
+    ${runnerBody}
+    ${tickBody}
+    return { tickSalt, getTask: () => saltTask, getSaving: () => saving };
+  `)(...Object.values(deps));
+
+  // 1. Collect ready aging fish
+  assert.equal(api.tickSalt(game), true);
+  assert.deepEqual(sent[0], { type: 'agingRack.collected' });
+  game.agingShed.racks.aging = [];
+  // 2. Confirm aging collect -> chains directly to spiceRack.collected
+  assert.equal(api.tickSalt(), true);
+  assert.deepEqual(sent[1], { type: 'spiceRack.collected' });
+  game.agingShed.racks.spice = [];
+  // 3. Confirm spice collect -> chains directly to agingRack.started
+  assert.equal(api.tickSalt(), true);
+  assert.equal(sent[2].type, 'agingRack.started');
+  assert.equal(sent[2].fish, 'Anchovy');
+  assert.ok(sent[2].slotId);
+  game.agingShed.racks.aging.push({ id: sent[2].slotId, fish: 'Anchovy', readyAt: Date.now() + 60000 });
+  // 4. Confirm aging start -> decrements salt-fish-amount-1 to 0, chains to spiceRack.started
+  assert.equal(api.tickSalt(), true);
+  assert.equal(controls['salt-fish-amount-1'].value, '0');
+  assert.equal(sent[3].type, 'spiceRack.started');
+  assert.equal(sent[3].recipe, 'Refined Salt');
+  assert.ok(sent[3].jobId);
+  game.agingShed.racks.spice.push({ id: sent[3].jobId, recipe: 'Refined Salt', readyAt: Date.now() + 60000 });
+  // 5. Confirm spice start -> decrements refined-salt-amount to 1
+  assert.equal(api.tickSalt(), true);
+  assert.equal(controls['refined-salt-amount'].value, '1');
+  assert.equal(savedCount, 2);
+});

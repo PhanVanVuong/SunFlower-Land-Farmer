@@ -43,8 +43,13 @@
     return [...seeds, ...["Celestine Seed", "Lunara Seed", "Duskberry Seed"]
       .filter(seed => Number(game.inventory?.[seed] ?? 0) >= 1)];
   }
-  function seasonalCropSeeds(season) {
-    return (CROP_SEASONS[season] || []).map(name => `${name} Seed`);
+  function seasonalCropSeeds(season, game = null) {
+    const crops = CROP_SEASONS[season];
+    if (!crops) return [];
+    const base = crops.map(name => `${name} Seed`);
+    const ownedEvent = ["Saltwort Seed", "Crystal Leaf Seed"]
+      .filter(seed => Number(game?.inventory?.[seed] ?? 0) >= 1);
+    return [...base, ...ownedEvent];
   }
 
   const _uiCache = new Map();

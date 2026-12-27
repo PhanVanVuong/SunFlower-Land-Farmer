@@ -465,3 +465,18 @@ test("assets audit: cookingIcon, SALT_FISH_ICONS, fermentationIcon, and flower p
   }
   assert.equal(source.includes("sfl.world/img/flowers"), false);
 });
+
+test("010-US4: DELIVERY_BETTY_SELL_PRICES includes Crystal Leaf at 50 coins", () => {
+  const priceSlice = source.slice(
+    source.indexOf("  const DELIVERY_BETTY_SELL_PRICES ="),
+    source.indexOf("  function deliverySyncCoinsPerFlower(")
+  );
+  const { DELIVERY_BETTY_SELL_PRICES, deliveryBestCoinRate } = new Function(
+    `${priceSlice}; return { DELIVERY_BETTY_SELL_PRICES, deliveryBestCoinRate };`
+  )();
+  assert.equal(DELIVERY_BETTY_SELL_PRICES["Crystal Leaf"], 50);
+  assert.equal(DELIVERY_BETTY_SELL_PRICES.Saltwort, 50);
+  const res = deliveryBestCoinRate({ "Crystal Leaf": 0.1 });
+  assert.equal(res.item, "Crystal Leaf");
+  assert.equal(res.rate, 500);
+});

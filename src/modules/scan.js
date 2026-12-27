@@ -319,7 +319,11 @@
     if (isPhaser) {
       const now = Date.now();
       const surfaces = [game.collectibles, game.home?.collectibles, game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles].filter(Boolean);
-      const hasBuilt = name => surfaces.some(s => s?.[name]?.some(item => item?.coordinates));
+      const hasBuilt = name => typeof hasBuiltCollectible === "function"
+        ? hasBuiltCollectible(game, name, now)
+        : surfaces.some(s => Array.isArray(s?.[name]) && s[name].some(item =>
+            Boolean(item && item.coordinates !== undefined && item.coordinates !== null &&
+              Number(item.readyAt ?? 0) <= now && !item.used)));
       if (enabled.crop) {
         const seed = cropSeed;
         const allowedCrops = seasonalCropSeeds(game.season?.season, game);

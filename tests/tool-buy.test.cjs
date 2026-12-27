@@ -414,4 +414,15 @@ test('upgraded trees/rocks raise Axe and Pickaxe buy/restock thresholds; Foreman
   game.inventory.Pickaxe = 3;
   game.collectibles = { 'Foreman Beaver': [{ coordinates: { x: 0, y: 0 } }] };
   assert.equal(api.choice(game), undefined);
+
+  // Foreman Beaver placed in home.collectibles or interior.level_one.collectibles -> Axe req = 0
+  game.collectibles = {};
+  game.home = { collectibles: { 'Foreman Beaver': [{ coordinates: { x: 1, y: 1 }, readyAt: 0 }] } };
+  assert.equal(api.choice(game), undefined);
+  // Unfinished (readyAt > now) or used -> NOT active, Axe still required
+  game.home.collectibles['Foreman Beaver'][0].readyAt = Date.now() + 60000;
+  assert.equal(api.choice(game)?.name, 'Axe');
+  game.home.collectibles['Foreman Beaver'][0].readyAt = 0;
+  game.home.collectibles['Foreman Beaver'][0].used = true;
+  assert.equal(api.choice(game)?.name, 'Axe');
 });

@@ -293,9 +293,9 @@ test("new Power Skills default unchecked and enforce anti-waste guards when opte
     ...saltGame,
     saltFarm: { nodes: { 0: { salt: { storedCharges: 1, nextChargeAt: now + 3600000 } } } },
   };
-  assert.deepEqual(runWith(saltReadyGame, { "Salt Surge": true }, new Map(), { power: true, "salt-nodes": true }), []);
+  assert.deepEqual(runWith(saltReadyGame, { "Salt Surge": true }, new Map(), { power: true, "auto-salt-node": true }), []);
   // Fires once all nodes have 0 ready charges
-  assert.deepEqual(runWith(saltGame, { "Salt Surge": true }, new Map(), { power: true, "salt-nodes": true }), [
+  assert.deepEqual(runWith(saltGame, { "Salt Surge": true }, new Map(), { power: true, "auto-salt-node": true }), [
     { type: "skill.used", skill: "Salt Surge" },
   ]);
 
@@ -595,4 +595,62 @@ test("006-US3: Petal Blessed, Greenhouse Guru, and Grease Lightning use synced b
     bumpkin: { skills: { "Grease Lightning": 1 }, previousPowerUseAt: {} },
   };
   assert.equal(runSkill("Grease Lightning", oilFloodGame, t0 + 150_000).length, 1);
+});
+
+test("010-US2: tickPower checks real DOM IDs for Salt Surge (incl. Ascended Idol), Barnyard Rouse (henHouse only) & Petal Blessed", () => {
+  const now = 1000 + 200 * 3600000;
+  function runWith(skill, game, toggles = {}, enabledMap = {}) {
+    const dispatched = [];
+    const deps = {
+      uiEl: id => ({ checked: Boolean(toggles[id] ?? (id === "power")) }),
+      SUPPORTED_POWER_SKILLS: [skill],
+      powerSkillSelections: { [skill]: true },
+      renderPowerSkills: () => {},
+      enabled: enabledMap,
+      Date: { now: () => now },
+      log: () => {},
+      powerStatus: () => {},
+      gameBridge: () => ({ dispatch: evt => dispatched.push(evt) }),
+      stop: () => {},
+    };
+    const tick = new Function(...Object.keys(deps),
+      `let power=null, nextPowerCheck=0, pending=null, saving=null; ${body} return tickPower;`)(...Object.values(deps));
+    tick(game, new Map(), new Map());
+    return dispatched;
+  }
+
+  // Salt Surge: with Ascended Idol placed in home.collectibles and 0 Salt Rakes, still waits for ready salt node
+  const saltIdolGame = {
+    bumpkin: { skills: { "Salt Surge": 1 }, previousPowerUseAt: {} },
+    inventory: { "Salt Rake": 0 },
+    home: { collectibles: { "Ascended Idol": [{ coordinates: { x: 1, y: 1 }, readyAt: 0 }] } },
+    saltFarm: { nodes: { 0: { salt: { storedCharges: 1, nextChargeAt: now + 3600000 } } } },
+  };
+  assert.equal(runWith("Salt Surge", saltIdolGame, { power: true, "auto-salt-node": true }).length, 0);
+  saltIdolGame.saltFarm.nodes[0].salt.storedCharges = 0;
+  assert.equal(runWith("Salt Surge", saltIdolGame, { power: true, "auto-salt-node": true }).length, 1);
+
+  // Barnyard Rouse: waits for awake henHouse chicken when auto-hen is ON, but is NOT blocked by awake Barn animal
+  const henGame = {
+    bumpkin: { skills: { "Barnyard Rouse": 1 }, previousPowerUseAt: {} },
+    henHouse: { animals: { 1: { awakeAt: now + 3600000 }, 2: { awakeAt: now - 1000, state: "idle" } } },
+    barn: { animals: { 10: { awakeAt: now - 1000, state: "idle" } } },
+  };
+  assert.equal(runWith("Barnyard Rouse", henGame, { power: true, "auto-hen": true }).length, 0);
+  henGame.henHouse.animals[2].awakeAt = now + 3600000;
+  assert.equal(runWith("Barnyard Rouse", henGame, { power: true, "auto-hen": true }).length, 1);
+
+  // Petal Blessed: waits when auto-flower + auto-plant-flower are ON and a bed is empty
+  const flowerGame = {
+    bumpkin: { skills: { "Petal Blessed": 1 }, previousPowerUseAt: {} },
+    flowers: {
+      flowerBeds: {
+        1: { x: 0, y: 0, flower: { name: "Red Pansy", plantedAt: now - 1000, baseDurationMs: 86400000 } },
+        2: { x: 1, y: 0 },
+      },
+    },
+  };
+  assert.equal(runWith("Petal Blessed", flowerGame, { power: true, "auto-flower": true, "auto-plant-flower": true }).length, 0);
+  flowerGame.flowers.flowerBeds[2].flower = { name: "Red Pansy", plantedAt: now - 1000, baseDurationMs: 86400000 };
+  assert.equal(runWith("Petal Blessed", flowerGame, { power: true, "auto-flower": true, "auto-plant-flower": true }).length, 1);
 });

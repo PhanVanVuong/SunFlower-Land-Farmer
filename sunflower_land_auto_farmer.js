@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.54
+// @version      1.5.55
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -444,8 +444,13 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     return [...seeds, ...["Celestine Seed", "Lunara Seed", "Duskberry Seed"]
       .filter(seed => Number(game.inventory?.[seed] ?? 0) >= 1)];
   }
-  function seasonalCropSeeds(season) {
-    return (CROP_SEASONS[season] || []).map(name => `${name} Seed`);
+  function seasonalCropSeeds(season, game = null) {
+    const crops = CROP_SEASONS[season];
+    if (!crops) return [];
+    const base = crops.map(name => `${name} Seed`);
+    const ownedEvent = ["Saltwort Seed", "Crystal Leaf Seed"]
+      .filter(seed => Number(game?.inventory?.[seed] ?? 0) >= 1);
+    return [...base, ...ownedEvent];
   }
 
   const _uiCache = new Map();
@@ -708,7 +713,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     </style>
     <section>
       <div id="drag-handle" title="Giữ và kéo để di chuyển bảng">
-        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.54"}</span></span></div><span id="run-state">Đang tắt</span>
+        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.55"}</span></span></div><span id="run-state">Đang tắt</span>
         <div class="header-actions"><button id="mini-toggle-btn" type="button" title="Bật Auto Farmer" aria-label="Bật Auto Farmer">▶</button><button id="width-btn" type="button" title="Đổi cỡ bảng: Gọn (320px) ↔ Rộng (400px)" aria-label="Mở rộng chiều ngang bảng">↔</button><button id="minimize-btn" type="button" title="Thu nhỏ / Mở rộng" aria-label="Thu nhỏ bảng" aria-expanded="true">−</button></div>
       </div>
       <div id="panel-controls">
@@ -1417,6 +1422,17 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       }
       if (input.id === "social-farms" || input.id === "delivery-blacklist") {
         controls[input.id] = input.value;
+        continue;
+      }
+      if (input.id === "gift-target-farm") {
+        const raw = input.value.trim();
+        if (raw === "") {
+          controls[input.id] = "";
+        } else if (/^\d+$/.test(raw) && Number(raw) > 0 && Number.isSafeInteger(Number(raw))) {
+          controls[input.id] = raw;
+        } else {
+          controls[input.id] = savedSettings.controls?.[input.id] ?? "";
+        }
         continue;
       }
       if (/^(axe|pickaxe|salt-rake)-buy-amount$/.test(input.id) && input.value.trim().toLowerCase() === "max") {
@@ -2368,14 +2384,26 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       cooking: Boolean(enabled.firepit || enabled.kitchen || enabled.bakery || enabled.deli || enabled.smoothie || enabled.fishmarket || enabled.salt),
       craft: Boolean(enabled.crafting),
       delivery: Boolean(enabled.delivery),
-      social: Boolean(uiEl("social-help")?.checked || uiEl("social-cheer")?.checked || uiEl("auto-gift-send")?.checked),
-      settings: Boolean(uiEl("power")?.checked),
+      social: Boolean(uiEl("social-help")?.checked || uiEl("social-cheer")?.checked || uiEl("auto-gift-claim")?.checked || uiEl("auto-gift-send")?.checked),
+      settings: Boolean(uiEl("power")?.checked || uiEl("auto-daily-reward")?.checked || uiEl("auto-reward-box")?.checked || uiEl("auto-giant-fruit")?.checked),
     };
     for (const btn of panelNav.querySelectorAll("button[data-tab]")) {
       btn.classList.toggle("has-active", Boolean(activeTabs[btn.dataset.tab]));
     }
   }
   showPanelTab(panelTabs.some(([tab]) => tab === savedSettings.uiTab) ? savedSettings.uiTab : "farm");
+  uiEl("gift-target-farm")?.addEventListener("change", () => {
+    const input = uiEl("gift-target-farm");
+    if (!input) return;
+    const raw = input.value.trim();
+    if (raw === "") {
+      input.value = "";
+    } else if (/^\d+$/.test(raw) && Number(raw) > 0 && Number.isSafeInteger(Number(raw))) {
+      input.value = raw;
+    } else {
+      input.value = savedSettings.controls?.["gift-target-farm"] ?? "";
+    }
+  });
   syncPanelTabDots();
   syncCardBadges();
   uiInitComplete = true;
@@ -2868,8 +2896,35 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   });
 
   let reloadTimer = 0, reloadAt = 0, reloading = false;
+  function hasActiveBlockingTask() {
+    return Boolean(
+      (typeof socialTask !== "undefined" && socialTask) ||
+      (typeof flowerPlantTask !== "undefined" && flowerPlantTask) ||
+      (typeof cookingTask !== "undefined" && cookingTask) ||
+      (typeof henTask !== "undefined" && henTask) ||
+      (typeof petTask !== "undefined" && petTask) ||
+      (typeof saltTask !== "undefined" && saltTask) ||
+      (typeof saltNodeTask !== "undefined" && saltNodeTask) ||
+      (typeof craftingTask !== "undefined" && craftingTask) ||
+      (typeof deliveryTask !== "undefined" && deliveryTask) ||
+      (typeof axeRestockTask !== "undefined" && axeRestockTask) ||
+      (typeof seedBuyTask !== "undefined" && seedBuyTask) ||
+      (typeof giantFruitTask !== "undefined" && giantFruitTask) ||
+      (typeof dailyRewardTask !== "undefined" && dailyRewardTask) ||
+      (typeof giftTask !== "undefined" && giftTask) ||
+      (typeof rewardBoxTask !== "undefined" && rewardBoxTask) ||
+      (typeof compostTask !== "undefined" && compostTask) ||
+      (typeof honeyTask !== "undefined" && honeyTask) ||
+      (typeof power !== "undefined" && power) ||
+      (typeof saving !== "undefined" && saving) ||
+      (typeof pending !== "undefined" && pending) ||
+      (typeof woodRow !== "undefined" && woodRow) ||
+      (typeof preparedTarget !== "undefined" && preparedTarget) ||
+      (typeof itemSelection !== "undefined" && itemSelection)
+    );
+  }
   function checkAutoReload() {
-    if (socialTask || flowerPlantTask || cookingTask) return;
+    if (hasActiveBlockingTask()) return;
     if (reloading || !uiEl("auto-reload").checked ||
       !reloadAt || Date.now() < reloadAt) return;
     reloading = true;
@@ -2989,11 +3044,13 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (typeof dailyRewardScheduler !== "undefined") dailyRewardScheduler.nextCheck = 0;
     if (typeof giftTask !== "undefined") giftTask = null;
     if (typeof giftClaimNextCheck !== "undefined") giftClaimNextCheck = 0;
+    if (typeof giftClaimFailCount !== "undefined") giftClaimFailCount = 0;
     if (typeof giftSendScheduler !== "undefined") giftSendScheduler.nextCheck = 0;
     if (typeof rewardBoxTask !== "undefined") rewardBoxTask = null;
     if (typeof rewardBoxNextCheck !== "undefined") rewardBoxNextCheck = 0;
     if (typeof rewardBoxFailCount !== "undefined") rewardBoxFailCount = 0;
     if (typeof rewardBoxSkippedIds !== "undefined") rewardBoxSkippedIds.clear();
+    if (typeof tick === "function") tick._errCount = 0;
     honeyTask = null;
     compostTask = null;
     stopKeepAlive();
@@ -3123,49 +3180,36 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (_tickId) { _snapTick = _tickId; _snapVal = snap; }
     return snap;
   }
-  const CAPTCHA_SOLVER_CONFIG = {
-    // Build-dependent DOM selectors — UNVERIFIED, cần inspect lại bằng DevTools (F12) trên game thật
+const CAPTCHA_SOLVER_CONFIG = {
     rotate: {
-      selectors: {
-        modalContainer: '[data-testid="captcha-modal"]',
-        captchaImage: 'img[alt="captcha"]',
-        rotateLeftBtn: 'button[aria-label="Rotate Left"]',
-        rotateRightBtn: 'button[aria-label="Rotate Right"]',
-      },
-      clickDelayMs: 300, // uncalibrated
-      maxRotateClicks: 16,
+      stepDeg: 45,       // Verified from RotateCollectibleGame.tsx: STEPS = 8 (360 / 8)
+      clickDelayMs: 260, // uncalibrated: > 200ms CSS transition-transform duration-200
+      maxRotateClicks: 10,
       // Optional: endpoint nhận { imageBase64 } -> trả { stepsRight: 0 | 1 | 2 | 3 }
       visionApiUrl: null,
     },
-    jigsaw: {
-      selectors: {
-        modalContainer: '[data-testid="jigsaw-modal"]',
-        bgCanvasOrImg: 'canvas.jigsaw-bg, img.jigsaw-bg',
-        pieceCanvasOrImg: 'canvas.jigsaw-piece, img.jigsaw-piece',
-        sliderHandle: '[role="slider"], .slider-handle, input[type="range"]',
-      },
-      scan: {
-        minXRatio: 0.2,    // uncalibrated
-        maxXRatio: 0.92,   // uncalibrated
-        stepPx: 2,
-        edgeThreshold: 35, // uncalibrated
-      },
-      drag: {
-        steps: 24,         // uncalibrated
-        stepDelayMs: 16,   // uncalibrated
-        maxDistancePx: 500,
-      },
-    },
     dragCrop: {
-      // Verified from DOM dump: single <canvas> (~454x227) with onPointerDown/Move/Up
-      bgDiffThreshold: 55, // uncalibrated: L1 RGB distance from median grass background
-      minBlobPixels: 80,   // uncalibrated: filter out tiny grass tufts & decorative flowers
-      sampleStep: 2,       // downsample step for fast connected-component scan
-      dragSteps: 22,       // uncalibrated
-      stepDelayMs: 16,     // uncalibrated
+      // Verified from PuzzleDragGame.tsx: 300x150 canvas, PIECE_SIZE=36, TOLERANCE=12, silhouette=#3e2731
+      canvasWidth: 300,
+      canvasHeight: 150,
+      pieceSize: 36,
+      pieceStartX: 15,
+      slotRgb: [62, 39, 49], // #3e2731
+      slotColorTol: 24,      // uncalibrated: L1 RGB tolerance for #3e2731
+      minSlotPixels: 25,     // uncalibrated
+      bgDiffThreshold: 45,   // uncalibrated: L1 RGB distance from grass background
+      minCropPixels: 25,     // uncalibrated
+      dragSteps: 20,         // uncalibrated
+      stepDelayMs: 16,       // uncalibrated
+      releaseDelayMs: 24,    // uncalibrated: wait 1-2 frames before pointerup
     },
+    chest: {
+      clickDelayMs: 250,     // uncalibrated
+    },
+    // Verified from Captcha.tsx: 400ms snap (PuzzleDragGame) + 1800ms FEEDBACK_MS
+    feedbackWaitMs: 2400,
     cooldownMs: 3000,
-    maxAttemptsPerDialog: 3,
+    maxAttemptsPerDialog: 2, // Verified from Captcha.tsx: MAX_FAILURES = 2
   };
 
   let captchaSolving = false;
@@ -3209,48 +3253,96 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     }
   }
 
-  function findRotateContext(snapshot) {
-    let root = document.querySelector(CAPTCHA_SOLVER_CONFIG.rotate.selectors.modalContainer) ||
-      [...snapshot.allDialogs].reverse().find(el => /rotate the item until it is upright/i.test(el.textContent || "")) ||
-      null;
-    if (!root) {
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      let node;
-      while ((node = walker.nextNode())) {
-        if (node.nodeValue && /rotate the item until it is upright/i.test(node.nodeValue)) {
-          root = node.parentElement?.closest('[role="dialog"],[aria-modal="true"],div');
-          break;
-        }
+  function getCaptchaDialogs(snapshot) {
+    const dialogs = [...(snapshot?.allDialogs || [])].reverse().filter(visible);
+    if (dialogs.length) return dialogs;
+    return [...document.querySelectorAll('[role="dialog"],[aria-modal="true"]')].reverse().filter(visible);
+  }
+
+  function findCaptchaLockoutContext(snapshot) {
+    const rawLock = window.localStorage?.getItem("captcha.lockedUntil");
+    const lockedUntil = Number(rawLock);
+    const localLocked = Number.isFinite(lockedUntil) && lockedUntil > Date.now();
+
+    for (const root of getCaptchaDialogs(snapshot)) {
+      const hasStopwatch = [...root.querySelectorAll("img")].some(
+        el => visible(el) && /icons\/stopwatch/i.test(el.currentSrc || el.getAttribute("src") || "")
+      );
+      const hasGameControls = Boolean(
+        root.querySelector("canvas") ||
+        [...root.querySelectorAll("img")].some(el => /arrow_(?:left|right)/i.test(el.currentSrc || el.getAttribute("src") || ""))
+      );
+      if (hasStopwatch && !hasGameControls) {
+        return { root, lockedUntil: localLocked ? lockedUntil : null };
       }
     }
-    if (!root || !visible(root)) return null;
+    return null;
+  }
 
-    const media = [...root.querySelectorAll("img, canvas")].filter(visible);
-    // Verified from DOM dump: arrow_left/arrow_right are 24x26 icons inside buttons;
-    // the rotated item is the larger image (e.g. 91x91) outside buttons with CSS matrix transform.
-    const isArrowIcon = el => el.tagName === "IMG" && /arrow_(?:left|right)/i.test(el.currentSrc || el.getAttribute("src") || "");
-    const nonArrow = media.filter(el => !isArrowIcon(el) && !el.closest('button,[role="button"]'));
-    const img = root.querySelector(CAPTCHA_SOLVER_CONFIG.rotate.selectors.captchaImage) ||
-      nonArrow.find(el => getCssRotationDegrees(el) !== null) ||
-      nonArrow.sort((a, b) => {
-        const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
-        return (rb.width * rb.height) - (ra.width * ra.height);
-      })[0] ||
-      null;
+  function isCaptchaFeedbackVisible(root) {
+    if (!root || !root.isConnected || !visible(root)) return { done: true, outcome: "closed" };
+    const imgs = [...root.querySelectorAll("img")].filter(visible);
+    if (imgs.some(el => /icons\/confirm/i.test(el.currentSrc || el.getAttribute("src") || ""))) {
+      return { done: true, outcome: "correct" };
+    }
+    if (imgs.some(el => /icons\/cancel/i.test(el.currentSrc || el.getAttribute("src") || ""))) {
+      // Distinguish full-screen wrong feedback (w-12) from small failure counter icons
+      const bigCancel = imgs.some(el => {
+        if (!/icons\/cancel/i.test(el.currentSrc || el.getAttribute("src") || "")) return false;
+        const r = el.getBoundingClientRect();
+        return r.width >= 36;
+      });
+      if (bigCancel) return { done: true, outcome: "wrong" };
+    }
+    return { done: false, outcome: "pending" };
+  }
 
-    const buttons = [...root.querySelectorAll('button,[role="button"]')].filter(visible);
-    const submitBtn = buttons.find(b => b.textContent?.trim().toLowerCase() === "submit") || null;
-    const leftArrowImg = media.find(el => el.tagName === "IMG" && /arrow_left/i.test(el.currentSrc || el.getAttribute("src") || ""));
-    const rightArrowImg = media.find(el => el.tagName === "IMG" && /arrow_right/i.test(el.currentSrc || el.getAttribute("src") || ""));
-    const rotateLeftBtn = root.querySelector(CAPTCHA_SOLVER_CONFIG.rotate.selectors.rotateLeftBtn) ||
-      (leftArrowImg && clickableElement(leftArrowImg)) ||
-      buttons.find(b => b !== submitBtn) || null;
-    const rotateRightBtn = root.querySelector(CAPTCHA_SOLVER_CONFIG.rotate.selectors.rotateRightBtn) ||
-      (rightArrowImg && clickableElement(rightArrowImg)) ||
-      buttons.find(b => b !== submitBtn && b !== rotateLeftBtn) || null;
+  async function waitCaptchaOutcome(root, timeoutMs = CAPTCHA_SOLVER_CONFIG.feedbackWaitMs) {
+    const deadline = Date.now() + timeoutMs;
+    let sawCorrect = false;
+    while (Date.now() < deadline) {
+      if (!captchaCanRun()) return false;
+      const state = isCaptchaFeedbackVisible(root);
+      if (state.outcome === "closed") return true;
+      if (state.outcome === "wrong") return false;
+      if (state.outcome === "correct") sawCorrect = true;
+      await captchaSleep(150);
+    }
+    if (!root || !root.isConnected || !visible(root)) return true;
+    return sawCorrect;
+  }
 
-    if (!img || !rotateRightBtn || !submitBtn) return null;
-    return { root, img, rotateLeftBtn, rotateRightBtn, submitBtn };
+  function findRotateContext(snapshot) {
+    const dialogs = getCaptchaDialogs(snapshot);
+    for (const root of dialogs) {
+      const media = [...root.querySelectorAll("img")].filter(visible);
+      const leftArrowImg = media.find(el => /arrow_left/i.test(el.currentSrc || el.getAttribute("src") || ""));
+      const rightArrowImg = media.find(el => /arrow_right/i.test(el.currentSrc || el.getAttribute("src") || ""));
+      if (!leftArrowImg || !rightArrowImg) continue;
+
+      const rotateLeftBtn = clickableElement(leftArrowImg) || leftArrowImg.closest('button,[role="button"]');
+      const rotateRightBtn = clickableElement(rightArrowImg) || rightArrowImg.closest('button,[role="button"]');
+      if (!rotateLeftBtn || !rotateRightBtn || rotateLeftBtn === rotateRightBtn) continue;
+
+      const nonArrow = media.filter(el => el !== leftArrowImg && el !== rightArrowImg && !el.closest('button,[role="button"]'));
+      const img = nonArrow.find(el => getInlineCssRotationDegrees(el) !== null) ||
+        nonArrow.find(el => getCssRotationDegrees(el) !== null) ||
+        nonArrow.sort((a, b) => {
+          const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+          return (rb.width * rb.height) - (ra.width * ra.height);
+        })[0] ||
+        null;
+
+      const buttons = [...root.querySelectorAll('button,[role="button"]')].filter(visible);
+      const submitBtn = buttons.find(b => b !== rotateLeftBtn && b !== rotateRightBtn && b.textContent?.trim().toLowerCase() === "submit") ||
+        buttons.find(b => b !== rotateLeftBtn && b !== rotateRightBtn) ||
+        null;
+
+      if (img && submitBtn) {
+        return { root, img, rotateLeftBtn, rotateRightBtn, submitBtn };
+      }
+    }
+    return null;
   }
 
   function normalizeAngleDeg(deg) {
@@ -3288,14 +3380,20 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     return null;
   }
 
-  function getCssRotationDegrees(el) {
-    // 1. Prefer inline style first so CSS transition interpolation never causes overshoot
+  function getInlineCssRotationDegrees(el) {
     for (const target of [el, el.parentElement]) {
       if (!target || !target.style) continue;
       const inlineAngle = parseRotationString(target.style.transform) ??
         parseRotationString(target.style.rotate);
       if (inlineAngle !== null) return inlineAngle;
     }
+    return null;
+  }
+
+  function getCssRotationDegrees(el) {
+    // 1. Prefer inline style first so CSS transition interpolation never causes overshoot
+    const inlineAngle = getInlineCssRotationDegrees(el);
+    if (inlineAngle !== null) return inlineAngle;
     // 2. Fallback to computed style (supports matrix, matrix3d, and standalone CSS rotate)
     for (const target of [el, el.parentElement]) {
       if (!target) continue;
@@ -3309,7 +3407,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
 
   async function detectRotateStepsFromPixels(imgEl) {
     if (!CAPTCHA_SOLVER_CONFIG.rotate.visionApiUrl) {
-      log("CAPTCHA Rotate: ảnh không dùng CSS transform và chưa cấu hình visionApiUrl; hãy xử lý thủ công.", "warn");
+      log("CAPTCHA Rotate: ảnh không có CSS rotate và chưa cấu hình visionApiUrl; hãy xử lý thủ công.", "warn");
       return null;
     }
     const imageBase64 = captchaElementToBase64(imgEl);
@@ -3322,7 +3420,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (!res.ok) throw new Error(`Vision API HTTP ${res.status}`);
     const data = await res.json();
     const steps = Number(data?.stepsRight);
-    return Number.isInteger(steps) && steps >= 0 && steps <= 3 ? steps : null;
+    return Number.isInteger(steps) && steps >= 0 && steps <= 7 ? steps : null;
   }
 
   function clickCaptchaButton(btn, root) {
@@ -3341,40 +3439,34 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
 
   async function solveRotateCaptcha(ctx) {
     const { root, img, rotateLeftBtn, rotateRightBtn, submitBtn } = ctx;
-    let cssDeg = getCssRotationDegrees(img);
+    const cssDeg = getCssRotationDegrees(img);
 
     if (cssDeg === null) {
-      const style = window.getComputedStyle(img);
-      const transform = style.transform || style.webkitTransform;
-      if (transform === "none") {
-        cssDeg = 0;
-      } else {
-        const stepsRight = await detectRotateStepsFromPixels(img);
-        if (stepsRight === null) return false;
-        const plan = stepsRight === 3
-          ? { direction: "left", clicks: 1 }
-          : { direction: "right", clicks: stepsRight };
-        const clicks = Math.min(plan.clicks, CAPTCHA_SOLVER_CONFIG.rotate.maxRotateClicks);
-        const targetBtn = plan.direction === "left" && rotateLeftBtn ? rotateLeftBtn : rotateRightBtn;
-        for (let i = 0; i < clicks; i++) {
-          if (!captchaCanRun() || !targetBtn.isConnected || !visible(root)) return false;
-          if (!clickCaptchaButton(targetBtn, root)) return false;
-          await captchaSleep(CAPTCHA_SOLVER_CONFIG.rotate.clickDelayMs);
-        }
-        if (!captchaCanRun() || !submitBtn.isConnected || !visible(root)) return false;
-        if (clickCaptchaButton(submitBtn, root)) {
-          log("CAPTCHA Rotate: đã xoay và bấm Submit.", "success");
-          return true;
-        }
-        return false;
+      const stepsRight = await detectRotateStepsFromPixels(img);
+      if (stepsRight === null) return false;
+      const plan = stepsRight > 4
+        ? { direction: "left", clicks: 8 - stepsRight }
+        : { direction: "right", clicks: stepsRight };
+      const clicks = Math.min(plan.clicks, CAPTCHA_SOLVER_CONFIG.rotate.maxRotateClicks);
+      const targetBtn = plan.direction === "left" && rotateLeftBtn ? rotateLeftBtn : rotateRightBtn;
+      for (let i = 0; i < clicks; i++) {
+        if (!captchaCanRun() || !targetBtn.isConnected || !visible(root)) return false;
+        if (!clickCaptchaButton(targetBtn, root)) return false;
+        await captchaSleep(CAPTCHA_SOLVER_CONFIG.rotate.clickDelayMs);
       }
+      if (!captchaCanRun() || !submitBtn.isConnected || !visible(root)) return false;
+      if (!clickCaptchaButton(submitBtn, root)) return false;
+      const verified = await waitCaptchaOutcome(root);
+      if (verified) log("CAPTCHA Rotate (Vision): đã xoay và xác nhận thành công.", "success");
+      return verified;
     }
 
-    // Closed-loop CSS rotation: supports 15°/30°/45°/90°/any step size and auto-verifies direction
+    // Closed-loop CSS rotation (RotateCollectibleGame.tsx: 45°/step, inline style.transform)
     let preferLeft = cssDeg > 0 && cssDeg <= 180;
     let unchangedStreak = 0;
     for (let i = 0; i < CAPTCHA_SOLVER_CONFIG.rotate.maxRotateClicks; i++) {
-      const currentDeg = getCssRotationDegrees(img) ?? 0;
+      const currentDeg = getCssRotationDegrees(img);
+      if (currentDeg === null) return false;
       const distBefore = angleDistanceToZero(currentDeg);
       if (distBefore <= 5) break;
 
@@ -3383,7 +3475,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       if (!clickCaptchaButton(btn, root)) return false;
       await captchaSleep(CAPTCHA_SOLVER_CONFIG.rotate.clickDelayMs);
 
-      const nextDeg = getCssRotationDegrees(img) ?? 0;
+      const nextDeg = getCssRotationDegrees(img);
+      if (nextDeg === null) return false;
       const distAfter = angleDistanceToZero(nextDeg);
       if (distAfter <= 5) break;
       if (nextDeg === currentDeg) {
@@ -3394,302 +3487,118 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       if (distAfter > distBefore) preferLeft = !preferLeft;
     }
 
-    const finalDeg = getCssRotationDegrees(img) ?? 0;
-    if (angleDistanceToZero(finalDeg) > 5) {
+    const finalDeg = getCssRotationDegrees(img);
+    if (finalDeg === null || angleDistanceToZero(finalDeg) > 5) {
       log(`CAPTCHA Rotate: góc cuối còn ${finalDeg}° sau khi xoay; dừng để tránh bấm Submit sai.`, "warn");
       return false;
     }
 
     if (!captchaCanRun() || !submitBtn.isConnected || !visible(root)) return false;
-    if (clickCaptchaButton(submitBtn, root)) {
-      log("CAPTCHA Rotate: đã xoay về 0° và bấm Submit.", "success");
-      return true;
-    }
-    return false;
-  }
+    if (!clickCaptchaButton(submitBtn, root)) return false;
 
-  function findJigsawContext(snapshot) {
-    const root = document.querySelector(CAPTCHA_SOLVER_CONFIG.jigsaw.selectors.modalContainer) ||
-      snapshot.dialogs[0] || document;
-    const bgEl = root.querySelector(CAPTCHA_SOLVER_CONFIG.jigsaw.selectors.bgCanvasOrImg);
-    const pieceEl = root.querySelector(CAPTCHA_SOLVER_CONFIG.jigsaw.selectors.pieceCanvasOrImg);
-    const handleEl = root.querySelector(CAPTCHA_SOLVER_CONFIG.jigsaw.selectors.sliderHandle);
-    if (!bgEl || !pieceEl || !handleEl || !visible(bgEl) || !visible(handleEl)) return null;
-    return { root: root === document ? bgEl.closest("div") || document.body : root, bgEl, pieceEl, handleEl };
-  }
-
-  function toGrayscale(rgba, width, height) {
-    const gray = new Float32Array(width * height);
-    for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
-      gray[i] = 0.299 * rgba[p] + 0.587 * rgba[p + 1] + 0.114 * rgba[p + 2];
-    }
-    return gray;
-  }
-
-  function getPieceBounds(pieceImg) {
-    const { width, height, data } = pieceImg;
-    let minX = width, minY = height, maxX = -1, maxY = -1;
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        if (data[(y * width + x) * 4 + 3] > 128) {
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
-        }
-      }
-    }
-    if (maxX <= minX || maxY <= minY) return null;
-    return { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 };
-  }
-
-  function findJigsawOffsetX(bgImg, pieceImg) {
-    const bounds = getPieceBounds(pieceImg);
-    if (!bounds) return null;
-    const bgGray = toGrayscale(bgImg.data, bgImg.width, bgImg.height);
-    const pieceAlpha = pieceImg.data;
-    const edgePoints = [];
-
-    for (let y = bounds.y + 1; y < bounds.y + bounds.h - 1; y++) {
-      for (let x = bounds.x + 1; x < bounds.x + bounds.w - 1; x++) {
-        if (pieceAlpha[(y * pieceImg.width + x) * 4 + 3] <= 128) continue;
-        const leftA = pieceAlpha[(y * pieceImg.width + (x - 1)) * 4 + 3];
-        const rightA = pieceAlpha[(y * pieceImg.width + (x + 1)) * 4 + 3];
-        const upA = pieceAlpha[((y - 1) * pieceImg.width + x) * 4 + 3];
-        const downA = pieceAlpha[((y + 1) * pieceImg.width + x) * 4 + 3];
-        if (leftA <= 128 || rightA <= 128 || upA <= 128 || downA <= 128) {
-          edgePoints.push({ dx: x - bounds.x, dy: y - bounds.y });
-        }
-      }
-    }
-    if (!edgePoints.length) return null;
-
-    const { minXRatio, maxXRatio, stepPx, edgeThreshold } = CAPTCHA_SOLVER_CONFIG.jigsaw.scan;
-    const startX = Math.max(1, Math.floor(bgImg.width * minXRatio));
-    const endX = Math.min(bgImg.width - bounds.w - 2, Math.floor(bgImg.width * maxXRatio));
-    let bestX = null, bestScore = -1;
-
-    for (let candidateX = startX; candidateX <= endX; candidateX += stepPx) {
-      let score = 0;
-      for (let i = 0; i < edgePoints.length; i++) {
-        const px = candidateX + edgePoints[i].dx;
-        const py = bounds.y + edgePoints[i].dy;
-        if (px <= 0 || px >= bgImg.width - 1 || py <= 0 || py >= bgImg.height - 1) continue;
-        const idx = py * bgImg.width + px;
-        const grad = Math.abs(bgGray[idx + 1] - bgGray[idx - 1]) +
-          Math.abs(bgGray[idx + bgImg.width] - bgGray[idx - bgImg.width]);
-        if (grad >= edgeThreshold) score += grad;
-      }
-      if (score > bestScore) { bestScore = score; bestX = candidateX; }
-    }
-    return bestX === null ? null : Math.max(0, bestX - bounds.x);
-  }
-
-  async function dragJigsawSlider(handleEl, distancePx) {
-    const { steps, stepDelayMs, maxDistancePx } = CAPTCHA_SOLVER_CONFIG.jigsaw.drag;
-    if (!Number.isFinite(distancePx) || distancePx <= 0 || distancePx > maxDistancePx) return false;
-
-    if (handleEl.tagName === "INPUT" && handleEl.type === "range") {
-      if (!captchaCanRun()) return false;
-      const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
-      const min = Number(handleEl.min) || 0;
-      const max = Number(handleEl.max) || 100;
-      const trackWidth = handleEl.getBoundingClientRect().width || distancePx;
-      const ratio = Math.min(1, Math.max(0, distancePx / trackWidth));
-      const targetVal = String(Math.round(min + ratio * (max - min)));
-      if (nativeSetter) nativeSetter.call(handleEl, targetVal);
-      else handleEl.value = targetVal;
-      handleEl.dispatchEvent(new Event("input", { bubbles: true }));
-      handleEl.dispatchEvent(new Event("change", { bubbles: true }));
-      return true;
-    }
-
-    const rect = handleEl.getBoundingClientRect();
-    const startX = rect.left + rect.width / 2;
-    const startY = rect.top + rect.height / 2;
-    let lastX = startX, lastY = startY;
-    const firePointer = (type, clientX, clientY, buttons) => {
-      const opts = { bubbles: true, cancelable: true, composed: true, view: typeof unsafeWindow !== "undefined" ? unsafeWindow : window, clientX, clientY, buttons, button: 0 };
-      handleEl.dispatchEvent(new PointerEvent(type.replace("mouse", "pointer"), { ...opts, pointerId: 1, pointerType: "mouse", isPrimary: true }));
-      handleEl.dispatchEvent(new MouseEvent(type, opts));
-    };
-
-    firePointer("mousedown", startX, startY, 1);
-    try {
-      for (let i = 1; i <= steps; i++) {
-        if (!captchaCanRun() || !handleEl.isConnected) return false;
-        const t = i / steps;
-        const eased = 1 - Math.pow(1 - t, 3);
-        lastX = startX + distancePx * eased;
-        lastY = startY + (Math.random() - 0.5) * 2;
-        firePointer("mousemove", lastX, lastY, 1);
-        await captchaSleep(stepDelayMs);
-      }
-      lastX = startX + distancePx;
-      lastY = startY;
-      return true;
-    } finally {
-      if (handleEl.isConnected) firePointer("mouseup", lastX, lastY, 0);
-    }
-  }
-
-  async function solveJigsawCaptcha(ctx) {
-    const { bgEl, pieceEl, handleEl } = ctx;
-    const bgImg = captureCaptchaImageData(bgEl);
-    const pieceImg = captureCaptchaImageData(pieceEl);
-    if (!bgImg || !pieceImg) return false;
-    const rawOffsetX = findJigsawOffsetX(bgImg, pieceImg);
-    if (rawOffsetX === null) return false;
-    const scaleX = bgEl.getBoundingClientRect().width / bgImg.width;
-    const cssDistancePx = rawOffsetX * scaleX;
-    const ok = await dragJigsawSlider(handleEl, cssDistancePx);
-    if (ok) log(`CAPTCHA Jigsaw: đã kéo slider ${cssDistancePx.toFixed(1)}px.`, "success");
-    return ok;
+    const verified = await waitCaptchaOutcome(root);
+    if (verified) log("CAPTCHA Rotate: đã xoay về 0° và xác nhận thành công.", "success");
+    return verified;
   }
 
   function findDragCropContext(snapshot) {
-    let root = [...snapshot.allDialogs].reverse().find(el => /drag the crop into the empty slot/i.test(el.textContent || "")) || null;
-    if (!root) {
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      let node;
-      while ((node = walker.nextNode())) {
-        if (node.nodeValue && /drag the crop into the empty slot/i.test(node.nodeValue)) {
-          root = node.parentElement?.closest('[role="dialog"],[aria-modal="true"],div');
-          break;
-        }
-      }
+    for (const root of getCaptchaDialogs(snapshot)) {
+      const canvas = [...root.querySelectorAll("canvas")].find(el => {
+        if (!visible(el)) return false;
+        const r = el.getBoundingClientRect();
+        if (r.width < 150 || r.height < 80) return false;
+        // Verified from PuzzleDragGame.tsx: intrinsic 300x150 (aspect 2:1)
+        const isExact = el.width === CAPTCHA_SOLVER_CONFIG.dragCrop.canvasWidth &&
+          el.height === CAPTCHA_SOLVER_CONFIG.dragCrop.canvasHeight;
+        const ratio = r.width / r.height;
+        return isExact || (ratio >= 1.7 && ratio <= 2.3);
+      });
+      if (canvas) return { root, canvas };
     }
-    if (!root || !visible(root)) return null;
-    const canvas = [...root.querySelectorAll("canvas")].find(el => {
-      if (!visible(el)) return false;
-      const r = el.getBoundingClientRect();
-      return r.width >= 150 && r.height >= 100;
-    }) || null;
-    if (!canvas) return null;
-    return { root, canvas };
+    return null;
   }
 
   function analyzeDragCropCanvas(canvas) {
     const img = captureCaptchaImageData(canvas);
     if (!img) return null;
     const { width, height, data } = img;
-    const { bgDiffThreshold, minBlobPixels, sampleStep } = CAPTCHA_SOLVER_CONFIG.dragCrop;
+    const cfg = CAPTCHA_SOLVER_CONFIG.dragCrop;
+    const [slotR, slotG, slotB] = cfg.slotRgb;
+    const scaleX = width / cfg.canvasWidth;
+    const scaleY = height / cfg.canvasHeight;
 
-    // 1. Estimate dominant grass background color via coarse sampling
-    const rHist = new Uint32Array(16), gHist = new Uint32Array(16), bHist = new Uint32Array(16);
-    for (let y = 0; y < height; y += 4) {
-      for (let x = 0; x < width; x += 4) {
+    // 1. Find empty silhouette slot (#3e2731) in the right half (PuzzleDragGame.tsx: x >= CANVAS_WIDTH/2 + 20)
+    const slotMinX = Math.max(0, Math.floor(width * 0.5));
+    let slotCount = 0, slotSumX = 0, slotSumY = 0;
+    for (let y = 0; y < height; y++) {
+      for (let x = slotMinX; x < width; x++) {
         const p = (y * width + x) * 4;
         if (data[p + 3] < 200) continue;
-        rHist[data[p] >> 4]++;
-        gHist[data[p + 1] >> 4]++;
-        bHist[data[p + 2] >> 4]++;
+        const dist = Math.abs(data[p] - slotR) + Math.abs(data[p + 1] - slotG) + Math.abs(data[p + 2] - slotB);
+        if (dist <= cfg.slotColorTol) {
+          slotCount++;
+          slotSumX += x;
+          slotSumY += y;
+        }
       }
     }
-    const peakBin = hist => {
-      let best = 0;
-      for (let i = 1; i < hist.length; i++) if (hist[i] > hist[best]) best = i;
-      return best * 16 + 8;
-    };
-    const bgR = peakBin(rHist), bgG = peakBin(gHist), bgB = peakBin(bHist);
+    if (slotCount < cfg.minSlotPixels) return null;
+    const slot = { cx: slotSumX / slotCount, cy: slotSumY / slotCount };
 
-    // 2. Build downsampled foreground mask (pixels differing significantly from grass)
-    const gw = Math.ceil(width / sampleStep);
-    const gh = Math.ceil(height / sampleStep);
-    const mask = new Uint8Array(gw * gh);
-    const lumGrid = new Float32Array(gw * gh);
+    // 2. Estimate grass background color from the guaranteed-empty middle strip (x in [70..140])
+    const midX0 = Math.floor(70 * scaleX);
+    const midX1 = Math.min(width, Math.floor(140 * scaleX));
+    const bucketCounts = new Map();
+    let bestBucket = 0, bestCount = 0;
+    for (let y = 0; y < height; y += 2) {
+      for (let x = midX0; x < midX1; x += 2) {
+        const p = (y * width + x) * 4;
+        if (data[p + 3] < 200) continue;
+        const key = ((data[p] >> 4) << 8) | ((data[p + 1] >> 4) << 4) | (data[p + 2] >> 4);
+        const c = (bucketCounts.get(key) || 0) + 1;
+        bucketCounts.set(key, c);
+        if (c > bestCount) { bestCount = c; bestBucket = key; }
+      }
+    }
+    const bgR = ((bestBucket >> 8) & 0xf) * 16 + 8;
+    const bgG = ((bestBucket >> 4) & 0xf) * 16 + 8;
+    const bgB = (bestBucket & 0xf) * 16 + 8;
 
-    for (let gy = 0; gy < gh; gy++) {
-      const y = Math.min(height - 1, gy * sampleStep);
-      for (let gx = 0; gx < gw; gx++) {
-        const x = Math.min(width - 1, gx * sampleStep);
+    // 3. Find draggable crop inside its fixed left strip (PuzzleDragGame.tsx: x=15, size=36)
+    const cropX0 = Math.max(0, Math.floor((cfg.pieceStartX - 2) * scaleX));
+    const cropX1 = Math.min(width, Math.ceil((cfg.pieceStartX + cfg.pieceSize + 2) * scaleX));
+    const cropY0 = Math.max(0, Math.floor(8 * scaleY));
+    const cropY1 = Math.min(height, Math.ceil((cfg.canvasHeight - 8) * scaleY));
+
+    let cropCount = 0, cropSumX = 0, cropSumY = 0;
+    for (let y = cropY0; y < cropY1; y++) {
+      for (let x = cropX0; x < cropX1; x++) {
         const p = (y * width + x) * 4;
         if (data[p + 3] < 128) continue;
-        const r = data[p], g = data[p + 1], b = data[p + 2];
-        const diff = Math.abs(r - bgR) + Math.abs(g - bgG) + Math.abs(b - bgB);
-        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-        const idx = gy * gw + gx;
-        lumGrid[idx] = lum;
-        if (diff >= bgDiffThreshold || lum < 75) {
-          mask[idx] = 1;
+        const diff = Math.abs(data[p] - bgR) + Math.abs(data[p + 1] - bgG) + Math.abs(data[p + 2] - bgB);
+        if (diff >= cfg.bgDiffThreshold) {
+          cropCount++;
+          cropSumX += x;
+          cropSumY += y;
         }
       }
     }
+    if (cropCount < cfg.minCropPixels) return null;
+    const crop = { cx: cropSumX / cropCount, cy: cropSumY / cropCount };
 
-    // 3. Connected-components (radius-2 neighborhood so sprite parts merge into 1 blob)
-    const visited = new Uint8Array(gw * gh);
-    const blobs = [];
-    const minCells = Math.max(12, Math.floor(minBlobPixels / (sampleStep * sampleStep)));
-    const queue = new Int32Array(gw * gh);
-
-    for (let gy = 0; gy < gh; gy++) {
-      for (let gx = 0; gx < gw; gx++) {
-        const start = gy * gw + gx;
-        if (!mask[start] || visited[start]) continue;
-
-        let head = 0, tail = 0;
-        queue[tail++] = start;
-        visited[start] = 1;
-
-        let count = 0, sumX = 0, sumY = 0, sumLum = 0, sumLumSq = 0;
-        while (head < tail) {
-          const cur = queue[head++];
-          const cy = Math.floor(cur / gw);
-          const cx = cur - cy * gw;
-          count++;
-          sumX += cx;
-          sumY += cy;
-          const lum = lumGrid[cur];
-          sumLum += lum;
-          sumLumSq += lum * lum;
-
-          for (let dy = -2; dy <= 2; dy++) {
-            const ny = cy + dy;
-            if (ny < 0 || ny >= gh) continue;
-            for (let dx = -2; dx <= 2; dx++) {
-              const nx = cx + dx;
-              if (nx < 0 || nx >= gw) continue;
-              const nIdx = ny * gw + nx;
-              if (mask[nIdx] && !visited[nIdx]) {
-                visited[nIdx] = 1;
-                queue[tail++] = nIdx;
-              }
-            }
-          }
-        }
-
-        if (count >= minCells) {
-          const meanLum = sumLum / count;
-          const varLum = Math.max(0, (sumLumSq / count) - meanLum * meanLum);
-          blobs.push({
-            count,
-            cx: (sumX / count) * sampleStep,
-            cy: (sumY / count) * sampleStep,
-            meanLum,
-            stdLum: Math.sqrt(varLum),
-          });
-        }
-      }
+    if (!Number.isFinite(crop.cx) || !Number.isFinite(crop.cy) || !Number.isFinite(slot.cx) || !Number.isFinite(slot.cy)) {
+      return null;
     }
-
-    if (blobs.length < 2) return null;
-    blobs.sort((a, b) => b.count - a.count);
-    const [a, b] = blobs;
-
-    const scoreA = a.meanLum + a.stdLum * 0.8;
-    const scoreB = b.meanLum + b.stdLum * 0.8;
-    const crop = scoreA >= scoreB ? a : b;
-    const slot = scoreA >= scoreB ? b : a;
-
     return { width, height, crop, slot };
   }
 
   async function dragCanvasPointer(canvas, startX, startY, endX, endY) {
-    const { dragSteps, stepDelayMs } = CAPTCHA_SOLVER_CONFIG.dragCrop;
+    const { dragSteps, stepDelayMs, releaseDelayMs } = CAPTCHA_SOLVER_CONFIG.dragCrop;
     let lastX = startX, lastY = startY;
     const fire = (type, clientX, clientY, buttons) => {
       const opts = {
-        bubbles: true, cancelable: true, composed: true, view: typeof unsafeWindow !== "undefined" ? unsafeWindow : window,
+        bubbles: true, cancelable: true, composed: true,
+        view: typeof unsafeWindow !== "undefined" ? unsafeWindow : window,
         clientX, clientY, button: 0, buttons,
         pointerId: 1, pointerType: "mouse", isPrimary: true,
       };
@@ -3709,6 +3618,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       }
       lastX = endX;
       lastY = endY;
+      fire("pointermove", lastX, lastY, 1);
+      await captchaSleep(releaseDelayMs);
       return true;
     } finally {
       if (canvas.isConnected) fire("pointerup", lastX, lastY, 0);
@@ -3716,10 +3627,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   }
 
   async function solveDragCropCaptcha(ctx) {
-    const { canvas } = ctx;
+    const { root, canvas } = ctx;
     const analysis = analyzeDragCropCanvas(canvas);
     if (!analysis) {
-      log("CAPTCHA Drag Crop: không phân tách được cây và ô bóng đen trên canvas.", "warn");
+      log("CAPTCHA Drag Crop: không tìm thấy silhouette #3e2731 hoặc cây ở mép trái.", "warn");
       return false;
     }
 
@@ -3731,27 +3642,98 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const endX = rect.left + analysis.slot.cx * scaleX;
     const endY = rect.top + analysis.slot.cy * scaleY;
 
-    const ok = await dragCanvasPointer(canvas, startX, startY, endX, endY);
-    if (ok) {
-      log(`CAPTCHA Drag Crop: đã kéo từ (${Math.round(analysis.crop.cx)}, ${Math.round(analysis.crop.cy)}) → (${Math.round(analysis.slot.cx)}, ${Math.round(analysis.slot.cy)}).`, "success");
+    const dragged = await dragCanvasPointer(canvas, startX, startY, endX, endY);
+    if (!dragged) return false;
+
+    const verified = await waitCaptchaOutcome(root);
+    if (verified) {
+      log(`CAPTCHA Drag Crop: đã kéo (${Math.round(analysis.crop.cx)}, ${Math.round(analysis.crop.cy)}) → (${Math.round(analysis.slot.cx)}, ${Math.round(analysis.slot.cy)}) và xác nhận thành công.`, "success");
     }
-    return ok;
+    return verified;
+  }
+
+  // Verified from ChestCaptcha.tsx: relative wrapper with full-width background <img> + absolute w-16 chest <img> with perspective(9cm)
+  function findChestCaptchaContext(snapshot) {
+    for (const root of getCaptchaDialogs(snapshot)) {
+      const containers = [...root.querySelectorAll("div.relative")].filter(visible);
+      for (const box of containers) {
+        const imgs = [...box.querySelectorAll("img")].filter(visible);
+        if (imgs.length !== 2) continue;
+        const chestImg = imgs.find(el =>
+          el.classList.contains("absolute") &&
+          (/perspective\(9cm\)/i.test(el.style.transform || "") || el.classList.contains("w-16"))
+        );
+        const bgImg = imgs.find(el => el !== chestImg);
+        if (!chestImg || !bgImg) continue;
+        const bgRect = bgImg.getBoundingClientRect();
+        const chestRect = chestImg.getBoundingClientRect();
+        if (bgRect.width >= 150 && chestRect.width >= 20 && chestRect.width < bgRect.width * 0.5) {
+          return { root, chestImg };
+        }
+      }
+    }
+    return null;
+  }
+
+  async function solveChestCaptcha(ctx) {
+    const { root, chestImg } = ctx;
+    if (!captchaCanRun() || !chestImg.isConnected || !visible(chestImg)) return false;
+    if (!clickCaptchaButton(chestImg, root)) return false;
+    await captchaSleep(CAPTCHA_SOLVER_CONFIG.chest.clickDelayMs);
+    const closed = !chestImg.isConnected || !visible(chestImg);
+    if (closed) log("CAPTCHA Chest: đã bấm trúng rương.", "success");
+    return closed;
+  }
+
+  // Verified from StopTheGoblins.tsx: 4x4 grid of 16 w-1/4 tiles with perspective(9cm) imgs; 3 fails triggers bot.detected
+  function findStopTheGoblinsContext(snapshot) {
+    for (const root of getCaptchaDialogs(snapshot)) {
+      const transformedImgs = [...root.querySelectorAll("img")].filter(
+        el => visible(el) && /perspective\(9cm\)/i.test(el.style.transform || "")
+      );
+      if (transformedImgs.length >= 10) {
+        return { root };
+      }
+    }
+    return null;
   }
 
   function trySolveCaptcha(snapshot = errorDialogSnapshot()) {
     if (!captchaCanRun() || !snapshot.blocked) return false;
     if (captchaSolving || Date.now() < nextCaptchaAttemptAt) return true;
 
+    const lockCtx = findCaptchaLockoutContext(snapshot);
+    if (lockCtx) {
+      const mins = lockCtx.lockedUntil ? Math.max(1, Math.ceil((lockCtx.lockedUntil - Date.now()) / 60000)) : 5;
+      status.textContent = `CAPTCHA đang bị khóa (~${mins} phút); dừng an toàn.`;
+      if (running) {
+        if (typeof playAlertBeep === "function") playAlertBeep();
+        stop(`Dừng an toàn: CAPTCHA đang bị khóa 5 phút; hãy chờ hết đếm ngược.`);
+      }
+      return true;
+    }
+
+    const goblinsCtx = findStopTheGoblinsContext(snapshot);
+    if (goblinsCtx) {
+      status.textContent = "Phát hiện CAPTCHA Stop the Goblins; cần bấm thủ công.";
+      if (running) {
+        if (typeof playAlertBeep === "function") playAlertBeep();
+        stop("Dừng an toàn: CAPTCHA Stop the Goblins (sai 3 lần sẽ báo bot.detected); hãy bấm thủ công.");
+      }
+      return true;
+    }
+
     const rotateCtx = findRotateContext(snapshot);
     const dragCropCtx = rotateCtx ? null : findDragCropContext(snapshot);
-    const jigsawCtx = (rotateCtx || dragCropCtx) ? null : findJigsawContext(snapshot);
-    const activeCtx = rotateCtx || dragCropCtx || jigsawCtx;
+    const chestCtx = (rotateCtx || dragCropCtx) ? null : findChestCaptchaContext(snapshot);
+    const activeCtx = rotateCtx || dragCropCtx || chestCtx;
     if (!activeCtx) return false;
 
-    const mode = rotateCtx ? "Rotate" : dragCropCtx ? "Drag Crop" : "Jigsaw";
-    const maxFails = Math.min(10, Math.max(1, Math.floor(Number(uiEl("captcha-max-fails")?.value || 3))));
+    const mode = rotateCtx ? "Rotate" : dragCropCtx ? "Drag Crop" : "Chest";
+    const maxFails = Math.min(10, Math.max(1, Math.floor(Number(uiEl("captcha-max-fails")?.value || CAPTCHA_SOLVER_CONFIG.maxAttemptsPerDialog))));
+    const attemptLimit = Math.min(maxFails, CAPTCHA_SOLVER_CONFIG.maxAttemptsPerDialog);
     const attempts = captchaDialogAttempts.get(activeCtx.root) || 0;
-    if (attempts >= CAPTCHA_SOLVER_CONFIG.maxAttemptsPerDialog) {
+    if (attempts >= attemptLimit) {
       status.textContent = `Tự giải CAPTCHA thất bại sau ${attempts} lần; hãy xử lý thủ công.`;
       if (running) {
         if (typeof playAlertBeep === "function") playAlertBeep();
@@ -3768,7 +3750,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       ? solveRotateCaptcha(rotateCtx)
       : dragCropCtx
         ? solveDragCropCaptcha(dragCropCtx)
-        : solveJigsawCaptcha(jigsawCtx);
+        : solveChestCaptcha(chestCtx);
 
     for (const t of [saltTask, cookingTask, axeRestockTask, seedBuyTask, henTask, henTask?.mix]) {
       if (t) t.captchaInterrupted = true;
@@ -3805,8 +3787,6 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   const captchaSuccessAttempts = new WeakMap();
   function tryContinueCaptchaSuccess(snapshot = errorDialogSnapshot()) {
     if (!captchaCanRun() || snapshot.blocked) return false;
-    // Scan innermost/topmost dialogs and nested modal panels so CAPTCHA Success is handled
-    // even when a building modal (e.g. Aging Shed, Deli, Market) is open underneath.
     let dialog = null, button = null;
     const containers = [];
     for (let i = snapshot.allDialogs.length - 1; i >= 0; i--) {
@@ -3817,17 +3797,18 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     }
     for (const candidate of containers) {
       const compact = (candidate.textContent || "").replace(/\s+/g, " ").trim();
-      if (!/\bsuccess!/i.test(compact) || compact.length > 120) continue;
-      const btn = powerButton(candidate, "Continue");
+      if (!(/\bsuccess!/i.test(compact) || /\bwoohoo/i.test(compact)) || compact.length > 160) continue;
+      const btn = powerButton(candidate, "Continue") || powerButton(candidate, "Claim") || powerButton(candidate, "Close");
       if (btn) { dialog = candidate; button = btn; break; }
     }
     if (!dialog && lastCaptchaSolvedAt && Date.now() - lastCaptchaSolvedAt < 30000) {
       for (const btn of document.querySelectorAll('button,[role="button"]')) {
         if (!visible(btn) || btn.closest('[disabled],[aria-disabled="true"],[inert]')) continue;
-        if ((btn.textContent || "").trim().toLowerCase() !== "continue") continue;
+        const label = (btn.textContent || "").trim().toLowerCase();
+        if (label !== "continue" && label !== "claim") continue;
         for (let p = btn.parentElement, depth = 0; p && depth < 6 && p !== document.body; p = p.parentElement, depth++) {
           const compact = (p.textContent || "").replace(/\s+/g, " ").trim();
-          if (/\bsuccess!/i.test(compact) && compact.length <= 120) {
+          if ((/\bsuccess!/i.test(compact) || /\bwoohoo/i.test(compact)) && compact.length <= 160) {
             dialog = p; button = btn; break;
           }
         }
@@ -3839,19 +3820,17 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const prev = captchaSuccessAttempts.get(dialog);
     if (prev && Date.now() - prev.at < 2000) return true;
     if (prev?.count >= 3) {
-      status.textContent = "CAPTCHA Success: chưa đóng sau 3 lần bấm Continue; hãy bấm thủ công.";
+      status.textContent = "CAPTCHA Success/Reward: chưa đóng sau 3 lần bấm; hãy bấm thủ công.";
       return true;
     }
 
     if (clickCaptchaButton(button, dialog)) {
       captchaConsecutiveFails = 0;
       captchaSuccessAttempts.set(dialog, { at: Date.now(), count: (prev?.count || 0) + 1 });
-      log("CAPTCHA Success: đã bấm Continue; chờ đóng hộp thoại.", "success");
+      log("CAPTCHA Success/Reward: đã bấm xác nhận; chờ đóng hộp thoại.", "success");
     }
     return true;
-  }
-
-  let nextDialogActionAt = 0;
+  }  let nextDialogActionAt = 0;
   function handleWaitingDialog(snapshot = errorDialogSnapshot()) {
     if ((!running && !autoStartPending) || Date.now() < nextDialogActionAt) return;
     nextDialogActionAt = Date.now() + 1000;
@@ -4419,6 +4398,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     Beetroot: 14400, Pepper: 14400, Cauliflower: 28800, Parsnip: 43200,
     Eggplant: 57600, Corn: 72000, Onion: 72000, Radish: 86400, Wheat: 86400,
     Turnip: 86400, Kale: 129600, Artichoke: 129600, Barley: 172800,
+    Saltwort: 43200, "Crystal Leaf": 86400,
   };
   const FRUIT_GROW_SECONDS = {
     Tomato: 7200, Lemon: 14400, Blueberry: 21600, Orange: 28800,
@@ -4451,6 +4431,14 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   const ONE_DAY_WEATHER_FROM = Date.UTC(2026, 11, 28);
   function collectibleSurfaces(game) {
     return [game?.collectibles, game?.home?.collectibles, game?.interior?.ground?.collectibles, game?.interior?.level_one?.collectibles].filter(Boolean);
+  }
+  function hasBuiltCollectible(game, name, now = Date.now()) {
+    return collectibleSurfaces(game).some(s =>
+      Array.isArray(s?.[name]) && s[name].some(item =>
+        Boolean(item && item.coordinates !== undefined && item.coordinates !== null &&
+          Number(item.readyAt ?? 0) <= now && !item.used)
+      )
+    );
   }
   function goldenShrinePeriods(game) {
     const periods = [];
@@ -5154,7 +5142,11 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (isPhaser) {
       const now = Date.now();
       const surfaces = [game.collectibles, game.home?.collectibles, game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles].filter(Boolean);
-      const hasBuilt = name => surfaces.some(s => s?.[name]?.some(item => item?.coordinates));
+      const hasBuilt = name => typeof hasBuiltCollectible === "function"
+        ? hasBuiltCollectible(game, name, now)
+        : surfaces.some(s => Array.isArray(s?.[name]) && s[name].some(item =>
+            Boolean(item && item.coordinates !== undefined && item.coordinates !== null &&
+              Number(item.readyAt ?? 0) <= now && !item.used)));
       if (enabled.crop) {
         const seed = cropSeed;
         const allowedCrops = seasonalCropSeeds(game.season?.season, game);
@@ -5537,9 +5529,14 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       return Math.max(1, Number(tree.wood.baseDurationMs) / 1000);
     }
     let totalSec = 7200;
-    const colls = game?.collectibles || {};
     const hasBeaver = ["Apprentice Beaver", "Foreman Beaver"].some(name =>
-      Array.isArray(colls[name]) && colls[name].some(item => item?.coordinates));
+      typeof hasBuiltCollectible === "function"
+        ? hasBuiltCollectible(game, name)
+        : [game?.collectibles, game?.home?.collectibles, game?.interior?.ground?.collectibles, game?.interior?.level_one?.collectibles]
+            .filter(Boolean).some(s => Array.isArray(s?.[name]) && s[name].some(item =>
+              Boolean(item && item.coordinates !== undefined && item.coordinates !== null &&
+                Number(item.readyAt ?? 0) <= Date.now() && !item.used)))
+    );
     if (hasBeaver) totalSec *= 0.5;
     const tcVal = game?.bumpkin?.skills?.["Tree Charge"];
     if (tcVal) {
@@ -5645,7 +5642,14 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           const isNodeReady = n => typeof saltNodeReady === "function"
             ? saltNodeReady(n, now)
             : (Number(n?.salt?.storedCharges || 0) > 0 || (Number.isFinite(Number(n?.salt?.nextChargeAt)) && Number(n.salt.nextChargeAt) <= now));
-          const autoRake = typeof uiEl === "function" && Boolean(uiEl("salt-nodes")?.checked) && Number(game.inventory?.["Salt Rake"] || 0) >= 1;
+          const hasIdol = typeof hasBuiltCollectible === "function"
+            ? hasBuiltCollectible(game, "Ascended Idol", now)
+            : [game?.collectibles, game?.home?.collectibles, game?.interior?.ground?.collectibles, game?.interior?.level_one?.collectibles]
+                .filter(Boolean).some(s => Array.isArray(s?.["Ascended Idol"]) && s["Ascended Idol"].some(item =>
+                  Boolean(item && item.coordinates !== undefined && item.coordinates !== null &&
+                    Number(item.readyAt ?? 0) <= now && !item.used)));
+          const saltNodeOn = Boolean((typeof enabled !== "undefined" && enabled.saltNode) || (typeof uiEl === "function" && uiEl("auto-salt-node")?.checked));
+          const autoRake = saltNodeOn && (hasIdol || Number(game.inventory?.["Salt Rake"] || 0) >= 1);
           if (autoRake && nodes.some(isNodeReady)) {
             return { ok: false, reason: "Salt Surge chờ cào hết charge muối sẵn sàng." };
           }
@@ -5668,8 +5672,9 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           if (!animals.some(a => awakeOf(a) >= now)) {
             return { ok: false, reason: "Barnyard Rouse: chưa có thú nào đang ngủ." };
           }
-          const autoHen = typeof uiEl === "function" && Boolean(uiEl("hen-house")?.checked);
-          if (autoHen && animals.some(a => awakeOf(a) < now && a.state !== "sick")) {
+          const henAnimals = Object.values(game.henHouse?.animals || {});
+          const autoHen = Boolean((typeof enabled !== "undefined" && enabled.hen) || (typeof uiEl === "function" && uiEl("auto-hen")?.checked));
+          if (autoHen && henAnimals.some(a => awakeOf(a) < now && a.state !== "sick")) {
             return { ok: false, reason: "Barnyard Rouse chờ chăm xong thú đang thức." };
           }
           return { ok: true, reason: "" };
@@ -5693,7 +5698,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
               : Number(fl.plantedAt || 0) + baseMs;
             return now > readyAt;
           };
-          const autoFlower = typeof uiEl === "function" && Boolean(uiEl("flower-plant")?.checked);
+          const flowerOn = Boolean((typeof enabled !== "undefined" && enabled.flower) || (typeof uiEl === "function" && uiEl("auto-flower")?.checked));
+          const autoFlower = flowerOn && typeof uiEl === "function" && Boolean(uiEl("auto-plant-flower")?.checked || uiEl("auto-harvest-flower")?.checked);
           if (autoFlower && beds.some(([, b]) => !b?.flower || isFlowerReady(b.flower))) {
             return { ok: false, reason: "Petal Blessed chờ thu & trồng kín luống hoa." };
           }
@@ -6252,7 +6258,12 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       activeKind || pending || preparedTarget || itemSelection || power || saving ||
       woodRow || saltTask || axeRestockTask || seedBuyTask || henTask || compostTask ||
       honeyTask || !saveState.playing || saveState.autosaving) return false;
-    const hasIdol = Boolean(game.collectibles?.["Ascended Idol"]?.some(item => item.coordinates));
+    const hasIdol = typeof hasBuiltCollectible === "function"
+      ? hasBuiltCollectible(game, "Ascended Idol")
+      : [game?.collectibles, game?.home?.collectibles, game?.interior?.ground?.collectibles, game?.interior?.level_one?.collectibles]
+          .filter(Boolean).some(s => Array.isArray(s?.["Ascended Idol"]) && s["Ascended Idol"].some(item =>
+            Boolean(item && item.coordinates !== undefined && item.coordinates !== null &&
+              Number(item.readyAt ?? 0) <= Date.now() && !item.used)));
     if (!hasIdol && Number(game.inventory?.["Salt Rake"] || 0) < 1) return false;
     nextSaltNodeCheck = Date.now() + 5000;
     const candidate = findSaltNodeCandidate(game, nodes);
@@ -6379,6 +6390,32 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const until = Number(deferMap.get(saltDeferKey(rack, recipe)) || 0);
     return until > now;
   }
+  const AGING_FISH_BASE_XP = {
+    Anchovy: 80, Angelfish: 250, "Barred Knifejaw": 580, Blowfish: 170,
+    "Blue Marlin": 200, Butterflyfish: 110, Clownfish: 210, Cobia: 310,
+    Coelacanth: 410, "Football fish": 200, Halibut: 220, "Hammerhead shark": 750,
+    "Horse Mackerel": 250, "Mahi Mahi": 200, "Moray Eel": 220, Muskellunge: 250,
+    Napoleanfish: 180, Oarfish: 220, "Olive Flounder": 180, Parrotfish: 440,
+    Porgy: 250, Ray: 430, "Red Snapper": 100, "Rock Blackfish": 320,
+    "Saw Shark": 1920, "Sea Bass": 140, "Sea Horse": 240, Squid: 250,
+    Sunfish: 200, Surgeonfish: 210, Tilapia: 190, Trout: 330,
+    Tuna: 200, Walleye: 210, Weakfish: 210, "Whale Shark": 1370,
+    "White Shark": 2000, "Zebra Turkeyfish": 220,
+  };
+  function agingSaltCost(fish, game) {
+    const baseXP = AGING_FISH_BASE_XP[fish];
+    const maxXP = baseXP
+      ? (baseXP <= 200 ? baseXP * 3 : baseXP <= 330 ? baseXP * 4 : baseXP * 5)
+      : 0;
+    const baseCost = baseXP ? Math.round(maxXP / 50) : 1;
+    const ager = Math.max(0, Math.min(3, Math.floor(Number(game?.bumpkin?.skills?.Ager || 0))));
+    const mult = ager ? ager + 1 : 1;
+    let cost = baseCost * mult;
+    const hasSurferHair = Object.values(game?.bumpkin?.equipped || {}).includes("Surfer Hair") ||
+      Object.values(game?.farmHands?.bumpkins || {}).some(h => Object.values(h?.equipped || {}).includes("Surfer Hair"));
+    if (hasSurferHair) cost *= 0.5;
+    return cost;
+  }
   function saltCanStartJob(game, rack, recipe, agingCap = null, now = Date.now(), deferMap = null) {
     const placed = (game?.buildings?.["Aging Shed"] || []).some(b => b.coordinates && Number(b.readyAt) <= now);
     const spiceJobs = game?.agingShed?.racks?.spice;
@@ -6392,13 +6429,55 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const mult = ager ? ager + 1 : 1;
     if (normRack === "aging") {
       if (agingJobs.length >= cap) return false;
-      return Number(game.inventory?.[recipe] || 0) >= 1 * mult && Number(game.inventory?.Salt || 0) >= 1 * mult;
+      return Number(game.inventory?.[recipe] || 0) >= 1 * mult && Number(game.inventory?.Salt || 0) >= agingSaltCost(recipe, game);
     }
     if (spiceJobs.length >= slots) return false;
     return Number(game.inventory?.Salt || 0) >= 10 * mult;
   }
   function tickSalt(startGame = null, sharedNodes = null) {
     const isDeliverySalt = typeof deliverySaltRequest !== "undefined" && Boolean(deliverySaltRequest);
+    const resolveSaltDispatch = (nodes, context) => {
+      const service = context?.gameService;
+      const bridge = typeof gameBridge === "function" ? gameBridge(nodes) : null;
+      return bridge?.dispatch ? (evt => bridge.dispatch(evt)) : (service?.send ? (evt => service.send(evt)) : null);
+    };
+    const startSaltDirect = (work, game, dispatch) => {
+      const now = Date.now();
+      const rack = work.rack === "aging" ? "aging" : "spice";
+      const recipe = work.recipe || (rack === "spice" ? "Refined Salt" : "");
+      const rackJobs = game.agingShed?.racks?.[rack] || [];
+      const jobId = work.action === "Start"
+        ? (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10))
+        : null;
+      const evt = rack === "aging"
+        ? (work.action === "Collect" ? { type: "agingRack.collected" } : { type: "agingRack.started", fish: recipe, slotId: jobId })
+        : (work.action === "Collect" ? { type: "spiceRack.collected" } : { type: "spiceRack.started", recipe, jobId });
+      try {
+        dispatch(evt);
+      } catch (err) {
+        if (rack === "aging" && /slot/i.test(err?.message || "") && rackJobs.length > 0) {
+          agingRackCap = rackJobs.length;
+        }
+        const nextReady = rackJobs.map(j => Number(j.readyAt)).filter(t => Number.isFinite(t) && t > now);
+        const deferAt = nextReady.length ? Math.min(...nextReady) + 1000 : now + 60000;
+        if (work.action === "Start" && typeof saltDeferUntil !== "undefined") {
+          saltDeferUntil.set(saltDeferKey(rack, recipe), deferAt);
+        }
+        if (work.deliveryItem && typeof deliveryCookBlocked !== "undefined") {
+          deliveryCookBlocked.set(work.deliveryItem, deferAt);
+        }
+        log(`${rack === "aging" ? "Aging cá" : "Refined Salt"}: gửi lệnh trực tiếp thất bại (${err?.message || "lỗi"}); hoãn ${recipe || work.action}.`, "warn");
+        saltTask = null;
+        if (typeof deliverySaltRequest !== "undefined" && deliverySaltRequest && !saltWork(game)) {
+          deliverySaltRequest = null;
+        }
+        nextSaltCheck = now + 3000;
+        return false;
+      }
+      saltTask = { ...work, rack, recipe, stage: "direct", jobId, before: rackJobs.map(j => j.id), at: now };
+      if (typeof _snapTick === "number") _snapTick = -1;
+      return true;
+    };
     if (!saltTask) {
       if (!startGame || (!uiEl("auto-salt").checked && !isDeliverySalt) || Date.now() < nextSaltCheck ||
         activeKind || pending || preparedTarget || itemSelection || saving || power || henTask ||
@@ -6413,9 +6492,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       const ferm = !isDeliverySalt && typeof fermentationWork === "function" ? fermentationWork(startGame) : null;
       if (ferm) {
         const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
-        const service = context?.gameService;
-        const bridge = typeof gameBridge === "function" ? gameBridge(nodes) : null;
-        const dispatch = bridge?.dispatch ? (evt => bridge.dispatch(evt)) : (service ? evt => service.send(evt) : null);
+        const dispatch = resolveSaltDispatch(nodes, context);
         if (dispatch) {
           const now = Date.now();
           const jobId = ferm.action === "Start"
@@ -6434,10 +6511,80 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       }
       const work = saltWork(startGame);
       if (!work) return false;
+      const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
+      const dispatch = resolveSaltDispatch(nodes, context);
+      if (dispatch) {
+        return startSaltDirect(work, startGame, dispatch);
+      }
       saltTask = { ...work, stage: "open", at: Date.now() };
     }
     const task = saltTask, snapshot = errorDialogSnapshot();
     if (taskGuardCaptcha(task, snapshot.blocked)) return true;
+    if (task.stage === "direct") {
+      const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
+      const state = context?.gameService?.getSnapshot?.() ?? context?.gameService?.state;
+      const game = state?.context?.state;
+      if (!game || !state.matches?.("playing")) return true;
+      const rack = task.rack === "aging" ? "aging" : "spice";
+      const directTimeout = taskEvaluateTimeout(task, Date.now(), {
+        timeoutMs: 15000,
+        hasPendingAction: true,
+        autoRecover: typeof uiEl === "function" && Boolean(uiEl("auto-recover")?.checked),
+      });
+      if (directTimeout.action !== "none") {
+        if (directTimeout.action === "recover" || directTimeout.action === "recover-keep-pending") {
+          if (task.action === "Start" && typeof saltDeferUntil !== "undefined") {
+            saltDeferUntil.set(saltDeferKey(rack, task.recipe || "Refined Salt"), Date.now() + directTimeout.deferMs);
+          }
+          if (task.deliveryItem && typeof deliveryCookBlocked !== "undefined") {
+            deliveryCookBlocked.set(task.deliveryItem, Date.now() + 60000);
+          }
+          if (typeof deliverySaltRequest !== "undefined" && deliverySaltRequest) deliverySaltRequest = null;
+          saltTask = null;
+          log(`${rack === "aging" ? "Aging cá" : "Refined Salt"}: quá thời gian xác nhận trực tiếp (${task.action}); tự phục hồi sau 30s.`, "warn");
+          nextSaltCheck = Date.now() + directTimeout.deferMs;
+          return false;
+        }
+        saltTask = null;
+        stop(`${rack === "aging" ? "Aging cá" : "Refined Salt"}: chưa xác nhận ${task.action}; đã dừng để tránh gửi lặp.`);
+        return true;
+      }
+      const rackJobs = game.agingShed?.racks?.[rack] || [];
+      const confirmed = task.action === "Collect"
+        ? (!rackJobs.some(j => j.id === task.id) && !rackJobs.some(j => Number(j.readyAt) <= task.at))
+        : rackJobs.some(j => j.id === task.jobId || ((rack === "aging" ? j.fish : j.recipe) === (task.recipe || "Refined Salt") && !task.before.includes(j.id)));
+      if (!confirmed) return true;
+      if (task.action === "Start" && rack === "aging" && Number.isInteger(task.rank)) {
+        const amount = uiEl(`salt-fish-amount-${task.rank}`);
+        const fish = uiEl(`salt-fish-${task.rank}`);
+        if (amount && fish?.value === task.recipe) {
+          amount.value = String(Math.max(0, Number(amount.value || 0) - 1));
+          saveSettings();
+        }
+      } else if (task.action === "Start" && rack === "spice" &&
+        (task.recipe || "Refined Salt") === "Refined Salt" && !task.deliveryItem) {
+        const rAmt = uiEl("refined-salt-amount");
+        if (rAmt && String(rAmt.value ?? "").trim() !== "") {
+          const cur = Number(rAmt.value);
+          if (Number.isInteger(cur) && cur > 0) {
+            rAmt.value = String(cur - 1);
+            saveSettings();
+          }
+        }
+      }
+      log(`${rack === "aging" ? "Aging cá" : "Refined Salt"}: đã xác nhận ${task.action}.`, "success");
+      saltTask = null;
+      const saltActive = uiEl("auto-salt")?.checked || isDeliverySalt;
+      const nextWork = saltActive ? saltWork(game) : null;
+      if (nextWork) {
+        const dispatch = resolveSaltDispatch(nodes, context);
+        if (dispatch) return startSaltDirect(nextWork, game, dispatch);
+      }
+      if (state.context?.actions?.length && !saving) saving = { started: Date.now(), clicked: false };
+      if (typeof deliverySaltRequest !== "undefined" && deliverySaltRequest) deliverySaltRequest = null;
+      nextSaltCheck = Date.now() + 3000;
+      return true;
+    }
     if (task.stage === "ferm") {
       const nodes = sharedNodes || fibers(reactRoot()), context = gameContext(nodes);
       const state = context?.gameService?.getSnapshot?.() ?? context?.gameService?.state;
@@ -6915,7 +7062,13 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   }
   function minToolRequired(game, name) {
     if (name === "Axe") {
-      if (game?.collectibles?.["Foreman Beaver"]?.some(item => item?.coordinates)) return 0;
+      const hasForeman = typeof hasBuiltCollectible === "function"
+        ? hasBuiltCollectible(game, "Foreman Beaver")
+        : [game?.collectibles, game?.home?.collectibles, game?.interior?.ground?.collectibles, game?.interior?.level_one?.collectibles]
+            .filter(Boolean).some(s => Array.isArray(s?.["Foreman Beaver"]) && s["Foreman Beaver"].some(item =>
+              Boolean(item && item.coordinates !== undefined && item.coordinates !== null &&
+                Number(item.readyAt ?? 0) <= Date.now() && !item.used)));
+      if (hasForeman) return 0;
       const unit = Number(game?.inventory?.Logger || 0) >= 1 ? 0.5 : 1;
       const placed = Object.values(game?.trees || {}).filter(t => Number.isFinite(t?.x) && Number.isFinite(t?.y));
       const maxMult = placed.reduce((m, t) => Math.max(m, Number(t.multiplier || 1)), 1);
@@ -7264,6 +7417,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     "Kale Seed": [60, 7.0, 2155, "Crop Plot", 2.5],
     "Artichoke Seed": [60, 7.0, 3405, "Crop Plot", 2.5],
     "Barley Seed": [60, 10.0, 22905, "Crop Plot", 2.5],
+    "Saltwort Seed": [0, 10.0, 0, "Crop Plot", 2.5],
+    "Crystal Leaf Seed": [0, 10.0, 0, "Crop Plot", 2.5],
     "Tomato Seed": [20, 5.0, 18405, "Fruit Patch", 2.5],
     "Lemon Seed": [20, 15.0, 14405, "Fruit Patch", 2.5],
     "Blueberry Seed": [20, 30.0, 18405, "Fruit Patch", 2],
@@ -7302,7 +7457,9 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     if (!rule) return Infinity;
     const built = item => [game.collectibles, game.home?.collectibles,
       game.interior?.ground?.collectibles, game.interior?.level_one?.collectibles]
-      .some(items => (items?.[item] || []).some(entry => Number(entry.readyAt ?? entry.createdAt) <= Date.now()));
+      .some(items => (items?.[item] || []).some(entry =>
+        Boolean(entry && !entry.used && (entry.coordinates === undefined || entry.coordinates !== null) &&
+          Number(entry.readyAt ?? entry.createdAt ?? 0) <= Date.now())));
     const flower = rule[3] === "Flower Bed", fruit = rule[3] === "Fruit Patch";
     const equipped = Object.values(game.bumpkin?.equipped || {});
     if (built("Kuebiko") || (flower && built("Hungry Caterpillar")) ||
@@ -7773,8 +7930,14 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     return [game?.collectibles, game?.home?.collectibles,
       game?.interior?.ground?.collectibles, game?.interior?.level_one?.collectibles].filter(Boolean);
   }
-  function henHasPlacedCollectible(game, name) {
-    return henCollectibleSurfaces(game).some(s => s?.[name]?.some(i => i && i.coordinates !== undefined));
+  function henHasPlacedCollectible(game, name, now = Date.now()) {
+    if (typeof hasBuiltCollectible === "function") return hasBuiltCollectible(game, name, now);
+    return henCollectibleSurfaces(game).some(s =>
+      Array.isArray(s?.[name]) && s[name].some(i =>
+        Boolean(i && i.coordinates !== undefined && i.coordinates !== null &&
+          Number(i.readyAt ?? 0) <= now && !i.used)
+      )
+    );
   }
   function henHasActiveBantamShrine(game, now = Date.now()) {
     const ttl = 7 * 24 * 60 * 60 * 1000;
@@ -9151,8 +9314,14 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         activeKind || pending || preparedTarget || itemSelection || saving || power || henTask ||
         compostTask || honeyTask || seedBuyTask || axeRestockTask || saltTask || cookingTask ||
         flowerPlantTask || socialTask) return false;
+      const hasFruit = name => typeof hasBuiltCollectible === "function"
+        ? hasBuiltCollectible(startGame, name)
+        : [startGame?.collectibles, startGame?.home?.collectibles, startGame?.interior?.ground?.collectibles, startGame?.interior?.level_one?.collectibles]
+            .filter(Boolean).some(s => Array.isArray(s?.[name]) && s[name].some(item =>
+              Boolean(item && item.coordinates !== undefined && item.coordinates !== null &&
+                Number(item.readyAt ?? 0) <= Date.now() && !item.used)));
       const target = GIANT_FRUITS.find(name =>
-        startGame.collectibles?.[name]?.some(item => item.coordinates) &&
+        hasFruit(name) &&
         (startGame.socialFarming?.villageProjects?.[name]?.cheers || 0) >= SOCIAL_PROJECT_CHEERS[name]);
       if (!target) return false;
       giantFruitTask = { name: target, stage: "open", at: Date.now() };
@@ -9987,6 +10156,10 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   }
 
   function tickPetWake(game, nodes, saveState) {
+    if ((typeof enabled !== "undefined" && !enabled.pet) || !uiEl("pet-wake")?.checked) {
+      petWakePending = null;
+      return false;
+    }
     if (petWakePending) {
       const current = petWakePending.isNft
         ? game.pets?.nfts?.[petWakePending.id]
@@ -10044,7 +10217,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     Carrot: 0.8, Yam: 0.8, Cabbage: 1.5, Broccoli: 1.5, Soybean: 2.3,
     Beetroot: 2.8, Pepper: 3, Cauliflower: 4.25, Parsnip: 6.5, Eggplant: 8,
     Corn: 9, Onion: 10, Radish: 9.5, Wheat: 7, Turnip: 8, Kale: 10,
-    Artichoke: 12, Barley: 12, Saltwort: 50,
+    Artichoke: 12, Barley: 12, Saltwort: 50, "Crystal Leaf": 50,
     Rice: 320, Olive: 400,
     Tomato: 2, Lemon: 6, Blueberry: 12, Orange: 18, Apple: 25, Banana: 25,
     Celestine: 200, Lunara: 500, Duskberry: 1000,
@@ -12368,6 +12541,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           typeof seedBuyRetry !== "undefined" ? seedBuyRetry : null,
           typeof seedBuyBlocked !== "undefined" ? seedBuyBlocked : null,
           typeof henBlockedMeals !== "undefined" ? henBlockedMeals : null,
+          typeof rewardBoxSkippedIds !== "undefined" ? rewardBoxSkippedIds : null,
         ];
         const dailySet = typeof socialDailyMemory !== "undefined" ? socialDailyMemory : null;
         if (typeof pruneExpiredMaps === "function") pruneExpiredMaps(maps, tickNow, dailySet, todayPrefix);
@@ -12810,7 +12984,12 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       !["crop", "fruit", "flower"].some(kind => uiEl(`buy-seed-${kind}`).checked) &&
       !uiEl("social-help").checked && !uiEl("social-cheer").checked &&
       !uiEl("auto-plant-flower").checked && !uiEl("auto-harvest-flower").checked &&
-      !uiEl("auto-salt-node")?.checked && !uiEl("auto-buy-salt-rake")?.checked)
+      !uiEl("auto-salt-node")?.checked && !uiEl("auto-buy-salt-rake")?.checked &&
+      !uiEl("auto-buy-axe")?.checked && !uiEl("auto-buy-pickaxe")?.checked &&
+      !uiEl("auto-daily-shipment")?.checked && !uiEl("auto-axe-restock")?.checked &&
+      !uiEl("auto-daily-reward")?.checked && !uiEl("auto-reward-box")?.checked &&
+      !uiEl("auto-gift-claim")?.checked && !uiEl("auto-gift-send")?.checked &&
+      !uiEl("auto-giant-fruit")?.checked)
       return log("Hãy bật ít nhất một tính năng.", "warn");
     running = true;
     startKeepAlive();
@@ -12862,35 +13041,41 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
 
   log("Sẵn sàng. Chọn tab để thiết lập; bật/tắt nhóm chạy và thứ tự ưu tiên trong Cài đặt.");
 
-  // Always start on a new page session; Stop/Escape still cancel this session.
+  // Respect saved RUN_STATE_KEY on page load ("0" stays stopped; "1" or null auto-starts).
   {
-    autoStartPending = true;
-    log("Tự động bật Auto Farmer: đang chờ game sẵn sàng.");
-    let attempts = 0;
-    function startWhenReady() {
-      if (!autoStartPending) return;
-      const reason = danger();
-      if (reason === DIALOG_WAIT) {
-        handleWaitingDialog();
-        if (status) status.textContent = "Đang chờ hộp thoại đóng.";
+    let savedRunState = null;
+    try { savedRunState = localStorage.getItem(RUN_STATE_KEY); } catch {}
+    if (savedRunState === "0") {
+      log("Đang tắt.");
+    } else {
+      autoStartPending = true;
+      log("Tự động bật Auto Farmer: đang chờ game sẵn sàng.");
+      let attempts = 0;
+      function startWhenReady() {
+        if (!autoStartPending) return;
+        const reason = danger();
+        if (reason === DIALOG_WAIT) {
+          handleWaitingDialog();
+          if (status) status.textContent = "Đang chờ hộp thoại đóng.";
+          autoStartTimer = window.setTimeout(startWhenReady, 1000);
+          return;
+        }
+        if (reason) return stop(reason);
+        let ready = false;
+        try {
+          const state = scan();
+          ready = state.saveState.playing && !!state.game.fruitPatches;
+        } catch {}
+        if (ready) {
+          const startBtn = uiEl("start");
+          if (startBtn) startBtn.click();
+          return;
+        }
+        if (++attempts >= 120)
+          return stop("Game chưa sẵn sàng sau 2 phút; hãy kiểm tra rồi bấm Bật.");
         autoStartTimer = window.setTimeout(startWhenReady, 1000);
-        return;
       }
-      if (reason) return stop(reason);
-      let ready = false;
-      try {
-        const state = scan();
-        ready = state.saveState.playing && !!state.game.fruitPatches;
-      } catch {}
-      if (ready) {
-        const startBtn = uiEl("start");
-        if (startBtn) startBtn.click();
-        return;
-      }
-      if (++attempts >= 120)
-        return stop("Game chưa sẵn sàng sau 2 phút; hãy kiểm tra rồi bấm Bật.");
       autoStartTimer = window.setTimeout(startWhenReady, 1000);
     }
-    autoStartTimer = window.setTimeout(startWhenReady, 1000);
   }
 })();

@@ -42,17 +42,20 @@ const MANIFEST = [
 function parseArgs(argv) {
   let version = null;
   let verify = false;
+  let dev = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--verify") {
       verify = true;
+    } else if (arg === "--dev") {
+      dev = true;
     } else if (arg === "--version" && argv[i + 1]) {
       version = argv[++i].trim();
     } else if (arg.startsWith("--version=")) {
       version = arg.slice("--version=".length).trim();
     }
   }
-  return { version, verify };
+  return { version, verify, dev };
 }
 
 function syncVersion(version) {
@@ -85,7 +88,13 @@ function build(options = {}) {
   }
 
   const parts = MANIFEST.map(rel => fs.readFileSync(path.join(ROOT, rel), "utf8"));
-  const bundled = parts.join("");
+  let bundled = parts.join("");
+  if (options.dev) {
+    bundled = bundled.replace(
+      /^(\/\/\s*@match\s+https:\/\/sunflower-land\.com\/\*[^\r\n]*)(\r?\n)/m,
+      "$1$2// @match        http://localhost:3000/*$2"
+    );
+  }
   const versionMatch = bundled.match(/^\/\/\s*@version\s+([^\r\n]+)/m);
   const currentVersion = versionMatch ? versionMatch[1].trim() : "unknown";
 
@@ -97,7 +106,7 @@ function build(options = {}) {
   const lineCount = bundled.split(/\r?\n/).length;
   const byteSize = Buffer.byteLength(bundled, "utf8");
   console.log(
-    `[build] Thành công: ${MANIFEST.length} mô-đun -> ${path.basename(OUTPUT_FILE)} (v${currentVersion}, ${lineCount} dòng, ${byteSize} bytes) · node --check PASS`
+    `[build] Thành công: ${MANIFEST.length} mô-đun -> ${path.basename(OUTPUT_FILE)} (v${currentVersion}${options.dev ? " [dev]" : ""}, ${lineCount} dòng, ${byteSize} bytes) · node --check PASS`
   );
 
   if (options.verify) {

@@ -123,8 +123,14 @@
         activeKind || pending || preparedTarget || itemSelection || saving || power || henTask ||
         compostTask || honeyTask || seedBuyTask || axeRestockTask || saltTask || cookingTask ||
         flowerPlantTask || socialTask) return false;
+      const hasFruit = name => typeof hasBuiltCollectible === "function"
+        ? hasBuiltCollectible(startGame, name)
+        : [startGame?.collectibles, startGame?.home?.collectibles, startGame?.interior?.ground?.collectibles, startGame?.interior?.level_one?.collectibles]
+            .filter(Boolean).some(s => Array.isArray(s?.[name]) && s[name].some(item =>
+              Boolean(item && item.coordinates !== undefined && item.coordinates !== null &&
+                Number(item.readyAt ?? 0) <= Date.now() && !item.used)));
       const target = GIANT_FRUITS.find(name =>
-        startGame.collectibles?.[name]?.some(item => item.coordinates) &&
+        hasFruit(name) &&
         (startGame.socialFarming?.villageProjects?.[name]?.cheers || 0) >= SOCIAL_PROJECT_CHEERS[name]);
       if (!target) return false;
       giantFruitTask = { name: target, stage: "open", at: Date.now() };
