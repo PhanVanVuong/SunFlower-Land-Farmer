@@ -110,7 +110,7 @@
       });
     const statusEl = uiEl("hen-bounty-status");
     if (statusEl) {
-      const dealTxt = chickenDeals.map(d => `Lv${d.level} (${d.isTicket ? "🎫" : "🪙"})`).join(" · ") || "không có";
+      const dealTxt = chickenDeals.map(d => `Lv${d.level} (${d.isTicket ? "Vé" : "Coins"})`).join(" · ") || "không có";
       statusEl.textContent = `Bounty gà mở: ${dealTxt} · Gà ốm: ${sickChickens.length}.`;
     }
     if (!wantTicket && !wantCoins) return null;

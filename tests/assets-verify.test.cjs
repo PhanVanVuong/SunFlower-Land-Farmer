@@ -207,8 +207,9 @@ test("013-panel-icons: all PANEL_GAME_ICONS URLs exist in sunnyside.ts / local a
   const keys = Object.keys(panelIcons);
   assert.ok(keys.length >= 65, `Expected >= 65 panel icon entries, got ${keys.length}`);
 
-  // No broken tofu rock emoji in any <summary>
-  assert.equal(/<summary>[^<]*🪨/u.test(source), false, "No <summary> may contain broken rock emoji 🪨");
+  // No broken tofu rock or coin emoji anywhere in bundled script
+  assert.equal(/🪨/u.test(source), false, "No broken rock emoji 🪨 may remain in bundled script");
+  assert.equal(/🪙/u.test(source), false, "No broken coin emoji 🪙 may remain in bundled script");
 
   // CSP-safe: panelIconHtml must not emit inline onerror=
   const fnEnd = source.indexOf("  const host =", end);
@@ -222,5 +223,22 @@ test("013-panel-icons: all PANEL_GAME_ICONS URLs exist in sunnyside.ts / local a
   const { localAssets, sunnysidePaths } = buildLocalAssetIndex();
   for (const [key, url] of Object.entries(panelIcons)) {
     verifyUrlExists(url, localAssets, sunnysidePaths);
+  }
+
+  // Delivery tools, desert/beach treasures, fertilizers & animal foods
+  const api = loadIconApi();
+  const extraDeliveryItems = [
+    "Sand Shovel", "Sand Drill", "Oil Drill", "Salt Rake", "Axe", "Pickaxe",
+    "Stone Pickaxe", "Iron Pickaxe", "Gold Pickaxe", "Rod", "Shovel", "Rusty Shovel",
+    "Power Shovel", "Crab Pot", "Mariner Pot", "Hammer",
+    "Hieroglyph", "Scarab", "Vase", "Cockle Shell", "Amber Fossil", "Dinosaur Bone",
+    "Wooden Compass", "Iron Compass", "Emerald Compass", "Treasure Map",
+    "Sprout Mix", "Rapid Root", "Fruitful Blend", "Fishing Lure",
+    "Kernel Blend", "Hay", "NutriBarley", "Mixed Grain", "Barn Delight", "Omnifeed",
+  ];
+  for (const item of extraDeliveryItems) {
+    const urls = api.deliveryItemIcons(item);
+    assert.ok(urls.length > 0, `Missing deliveryItemIcons for ${item}`);
+    verifyUrlExists(urls[0], localAssets, sunnysidePaths);
   }
 });

@@ -479,6 +479,42 @@
       "Camel Bone": `${raw}/resources/camel_bone.webp`,
       Pearl: `${raw}/sfts/treasure/pearl.webp`,
       Pipi: `${raw}/sfts/treasure/pipi.webp`,
+      Hieroglyph: `${raw}/resources/hieroglyph.webp`,
+      Scarab: `${raw}/resources/scarab.webp`,
+      Vase: `${raw}/resources/vase.webp`,
+      "Cockle Shell": `${raw}/resources/cockle_shell.webp`,
+      "Amber Fossil": `${raw}/icons/amber_fossil.webp`,
+      "Dinosaur Bone": `${raw}/sfts/dinosaur_bone.webp`,
+      "Wooden Compass": `${raw}/sfts/treasure/wooden_compass.webp`,
+      "Iron Compass": `${raw}/sfts/treasure/iron_compass.webp`,
+      "Emerald Compass": `${raw}/sfts/treasure/emerald_compass.webp`,
+      "Treasure Map": `${raw}/sfts/treasure/treasure_map.webp`,
+      "Sprout Mix": `${raw}/composters/sprout_mix.png`,
+      "Rapid Root": `${raw}/composters/rapid_root.png`,
+      "Fruitful Blend": `${raw}/composters/fruitful_blend.png`,
+      "Fishing Lure": `${raw}/composters/fishing_lure.png`,
+      "Kernel Blend": `${ga}/animals/foods/kernel_blend_v2.webp`,
+      Hay: `${ga}/animals/foods/hay.webp`,
+      NutriBarley: `${ga}/animals/foods/nutri_barley_v2.webp`,
+      "Mixed Grain": `${ga}/animals/foods/mixed_grain_v2.webp`,
+      "Barn Delight": `${ga}/animals/foods/barn_delight.webp`,
+      Omnifeed: `${ga}/animals/foods/omnifeed.webp`,
+      Axe: `${ga}/tools/axe.png`,
+      Pickaxe: `${ga}/tools/wood_pickaxe.png`,
+      "Stone Pickaxe": `${ga}/tools/stone_pickaxe.png`,
+      "Iron Pickaxe": `${ga}/tools/iron_pickaxe.png`,
+      "Gold Pickaxe": `${ga}/tools/gold_pickaxe.png`,
+      Rod: `${ga}/tools/fishing_rod.png`,
+      Shovel: `${ga}/tools/shovel.png`,
+      "Rusty Shovel": `${ga}/tools/rusty_shovel.png`,
+      "Power Shovel": `${ga}/tools/power_shovel.png`,
+      "Sand Shovel": `${ga}/tools/sand_shovel.png`,
+      "Sand Drill": `${raw}/icons/drill.png`,
+      "Oil Drill": `${raw}/icons/oil_drill.webp`,
+      "Salt Rake": `${ga}/tools/salt_rake.webp`,
+      "Crab Pot": `${ga}/tools/crab_pot.webp`,
+      "Mariner Pot": `${ga}/tools/mariner_pot.webp`,
+      Hammer: `${ga}/tools/hammer.png`,
       Acorn: `${ga}/resources/acorn.webp`,
       Ruffroot: `${ga}/resources/ruffroot.webp`,
       Moonfur: `${ga}/resources/moonfur.webp`,
@@ -537,6 +573,8 @@
     const slug = String(name || "").toLowerCase().replace(/'/g, "").replace(/[ -]+/g, "_");
     const cropSlug = slug === "broccoli" ? "brocolli" : slug;
     add(`${ga}/crops/${cropSlug}/crop.png`);
+    add(`${ga}/tools/${slug}.png`);
+    add(`${ga}/tools/${slug}.webp`);
     add(`${ga}/crustaceans/${slug}.webp`);
     add(`${ga}/resources/${slug}.webp`);
     add(`${ga}/resources/${slug}.png`);
@@ -670,10 +708,10 @@
       });
       const rew = deliveryEffectiveReward(order, game, now, cfg.coinsPerFlower);
       const rewardLabel = cat === "ticket"
-        ? `${rew.tickets} 🎫`
+        ? `${rew.tickets} Vé`
         : cat === "sfl"
-          ? `${rew.rewardSfl.toFixed(2)} 🌸`
-          : `${Math.round(rew.rewardCoins)} 🪙`;
+          ? `${rew.rewardSfl.toFixed(2)} FLOWER`
+          : `${Math.round(rew.rewardCoins)} Coins`;
       const profitText = !cfg.prices ? ""
         : cat === "ticket"
           ? `${econ.costPerTicket.toFixed(2)}🌸/vé${econ.boosted ? "⚡" : ""}`
@@ -702,19 +740,22 @@
         : `${enabled.delivery ? "Delivery đang bật" : "Delivery đang tắt"} · ${readyCount} sẵn sàng · ${doneCount}/${orders.length} đã giao.`;
     }
     const sections = [
-      ["sfl", "🌸 FLOWER"],
-      ["coins", "🪙 Coins"],
-      ["ticket", "🎫 Tickets"],
+      ["sfl", "delivery-sfl", "FLOWER"],
+      ["coins", "delivery-coins", "Coins"],
+      ["ticket", "delivery-ticket", "Tickets"],
     ];
     const frag = [];
-    for (const [catKey, title] of sections) {
+    for (const [catKey, iconKey, title] of sections) {
       const list = filtered.filter(r => r.cat === catKey);
       if (!list.length) continue;
       const sec = document.createElement("div");
       sec.className = "delivery-section";
       const head = document.createElement("div");
       head.className = "delivery-section-head";
-      head.textContent = `${title} (${list.length})`;
+      if (typeof createPanelGameIcon === "function") {
+        head.append(createPanelGameIcon(iconKey, title[0]));
+      }
+      head.append(document.createTextNode(`${title} (${list.length})`));
       const grid = document.createElement("div");
       grid.className = "delivery-board-grid";
       for (const r of list) {

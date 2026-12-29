@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.58
+// @version      1.5.59
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -556,6 +556,9 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     "pet-wake": `${PANEL_GA}/icons/heart.png`,
     "pet-feed": `${PANEL_RAW}/food/pumpkin_soup.png`,
     "pet-auto-cook": `${PANEL_GA}/buildings/fire_pit.png`,
+    "delivery-sfl": `${PANEL_RAW}/icons/flower_token.webp`,
+    "delivery-coins": `${PANEL_GA}/ui/coins.png`,
+    "delivery-ticket": `${PANEL_RAW}/icons/ticket.png`,
   });
   function panelIconHtml(key, fallback = "") {
     const src = PANEL_GAME_ICONS[key];
@@ -580,7 +583,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       .header-actions{display:flex;align-items:center;gap:4px;flex:none}#mini-toggle-btn,#width-btn,#minimize-btn{flex:none;width:26px;height:26px;min-height:26px;padding:0;background:transparent;color:var(--muted)}#mini-toggle-btn{display:none;font-size:11px;font-weight:700;background:var(--accent);border-color:var(--accent);color:#182813}#mini-toggle-btn.is-running{background:#352726;border-color:#66433b;color:#ffc4b7}#mini-toggle-btn.is-confirming{background:#7f1d1d;border-color:#ef4444;color:#fff}#width-btn{font-size:13px}#minimize-btn{font-size:18px;color:var(--text)}
       #panel-controls{flex-shrink:0;padding-bottom:6px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}.actions button{font-weight:700;min-height:32px}#start{background:var(--accent);border-color:var(--accent);color:#182813}#stop{color:#ffc4b7;background:#352726;border-color:#66433b}
       .panel-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#0b1515;padding:3px;border-radius:10px;margin-top:7px;gap:3px}.panel-nav button{position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 2px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--muted);min-height:38px;line-height:1.15}.panel-nav button:hover{background:#182924;color:var(--text);border-color:#2c4237}.panel-nav button[aria-pressed=true]{background:#253a2b;color:#e5fad0;border-color:#4b6e4e;box-shadow:0 1px 4px #0005;font-weight:650}.panel-nav .tab-icon{display:grid;place-items:center;height:18px;font-size:13px;line-height:1}.panel-nav .tab-label{font-size:9.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.panel-nav button.has-active::after{content:"";position:absolute;top:4px;right:5px;width:5px;height:5px;border-radius:50%;background:#4ade80;box-shadow:0 0 5px #4ade80b3}
-      .panel-game-icon{width:16px;height:16px;object-fit:contain;image-rendering:pixelated;flex:none;vertical-align:middle}.panel-nav .tab-icon .panel-game-icon{width:17px;height:17px}.panel-card>summary .panel-game-icon{width:16px;height:16px}.hen-option-icon .panel-game-icon,.option-icon .panel-game-icon{width:18px;height:18px}.hen-food-icon{display:grid;place-items:center;width:24px;height:24px;flex:none}.hen-food-icon .panel-game-icon{width:22px;height:22px}#group-priorities .priority-tile-icon{display:inline-grid;place-items:center;width:16px;height:16px;flex:none}#group-priorities .priority-tile-icon .panel-game-icon{width:15px;height:15px}
+      .panel-game-icon{width:16px;height:16px;object-fit:contain;image-rendering:pixelated;flex:none;vertical-align:middle}.panel-nav .tab-icon .panel-game-icon{width:17px;height:17px}.panel-card>summary .panel-game-icon{width:16px;height:16px}.hen-option-icon .panel-game-icon,.option-icon .panel-game-icon{width:18px;height:18px}.hen-food-icon{display:grid;place-items:center;width:24px;height:24px;flex:none}.hen-food-icon .panel-game-icon{width:22px;height:22px}#group-priorities .priority-tile-icon{display:inline-grid;place-items:center;width:16px;height:16px;flex:none}#group-priorities .priority-tile-icon .panel-game-icon{width:15px;height:15px}.delivery-section-head{display:inline-flex;align-items:center;gap:5px}.delivery-section-head .panel-game-icon{width:15px;height:15px}
       #panel-content{min-height:0;flex:1 1 auto;overflow:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#4c6252 transparent;overscroll-behavior:contain;padding-right:3px}.toolbar{padding:0}
       .panel-card{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:0 0 5px;padding:0 9px;transition:border-color .15s}.panel-card.card-on{border-color:#3d6346}.panel-card>summary{display:flex;align-items:center;gap:6px;min-height:33px;list-style:none;font-weight:650;color:#dce9db;cursor:pointer;user-select:none}.panel-card>summary::-webkit-details-marker{display:none}.panel-card>summary::after{content:'›';margin-left:4px;color:#8ba08b;font-size:17px;line-height:1;flex:none}.panel-card>summary:not(:has(.card-pill))::after{margin-left:auto}.panel-card[open]>summary{color:var(--accent);border-bottom:1px solid var(--line);margin-bottom:7px}.panel-card[open]>summary::after{transform:rotate(90deg)}.panel-card[open]{padding-bottom:8px}
       .card-pill{margin-left:auto;flex:none;min-height:19px;height:19px;padding:0 7px;border-radius:999px;font-size:9px;font-weight:700;letter-spacing:.4px;border:1px solid #593333;background:#2b1919;color:#f8b4b4;line-height:1}.card-pill:hover{border-color:#ef4444;background:#3d2020}.card-pill.on{border-color:#348249;background:#163822;color:#86efac}.card-pill.on:hover{border-color:#4ade80;background:#1d4a2d}
@@ -802,7 +805,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     </style>
     <section>
       <div id="drag-handle" title="Giữ và kéo để di chuyển bảng">
-        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.58"}</span></span></div><span id="run-state">Đang tắt</span>
+        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.59"}</span></span></div><span id="run-state">Đang tắt</span>
         <div class="header-actions"><button id="mini-toggle-btn" type="button" title="Bật Auto Farmer" aria-label="Bật Auto Farmer">▶</button><button id="width-btn" type="button" title="Đổi cỡ bảng: Gọn (320px) ↔ Rộng (400px)" aria-label="Mở rộng chiều ngang bảng">↔</button><button id="minimize-btn" type="button" title="Thu nhỏ / Mở rộng" aria-label="Thu nhỏ bảng" aria-expanded="true">−</button></div>
       </div>
       <div id="panel-controls">
@@ -960,7 +963,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           <details class="delivery-npc-details" style="margin-top:6px"><summary><span style="display:inline-flex;align-items:center;gap:5px">${panelIconHtml("hen-bounty-ticket", "🎫")} Bounties gà ốm &amp; Tự mua gà</span><span style="font-size:10px;color:var(--muted)">Mở / Thu gọn</span></summary>
             <div style="padding:4px 0 8px">
               <label class="hen-option"><span class="hen-option-icon" aria-hidden="true">${panelIconHtml("hen-bounty-ticket", "🎫")}</span><span class="hen-option-copy"><b>Đổi gà ốm lấy Vé sự kiện</b><small>Duende Cap / Chapter Bounties (ưu tiên trước)</small></span><input id="hen-bounty-ticket" type="checkbox"></label>
-              <label class="hen-option" style="margin-top:6px"><span class="hen-option-icon" aria-hidden="true">${panelIconHtml("hen-bounty-coins", "🪙")}</span><span class="hen-option-copy"><b>Đổi gà ốm lấy Coins</b><small>Coins Bounties</small></span><input id="hen-bounty-coins" type="checkbox"></label>
+              <label class="hen-option" style="margin-top:6px"><span class="hen-option-icon" aria-hidden="true">${panelIconHtml("hen-bounty-coins", "C")}</span><span class="hen-option-copy"><b>Đổi gà ốm lấy Coins</b><small>Coins Bounties</small></span><input id="hen-bounty-coins" type="checkbox"></label>
               <label class="hen-option" style="margin-top:6px"><span class="hen-option-icon" aria-hidden="true">${panelIconHtml("hen-auto-buy", "🐣")}</span><span class="hen-option-copy"><b>Tự mua gà mới khi trống chuồng</b><small>Mua gà mới (50 Coins) sau khi bán / còn slot</small></span><input id="hen-auto-buy" type="checkbox"></label>
               <div class="fields" style="margin-top:6px">
                 <label style="grid-column:1/-1">Độ chênh cấp tối đa khi bán gà ốm (0 = khớp đúng cấp)<input id="hen-bounty-max-diff" type="number" min="0" max="15" step="1" value="2"></label>
@@ -7903,7 +7906,7 @@ const CAPTCHA_SOLVER_CONFIG = {
       });
     const statusEl = uiEl("hen-bounty-status");
     if (statusEl) {
-      const dealTxt = chickenDeals.map(d => `Lv${d.level} (${d.isTicket ? "🎫" : "🪙"})`).join(" · ") || "không có";
+      const dealTxt = chickenDeals.map(d => `Lv${d.level} (${d.isTicket ? "Vé" : "Coins"})`).join(" · ") || "không có";
       statusEl.textContent = `Bounty gà mở: ${dealTxt} · Gà ốm: ${sickChickens.length}.`;
     }
     if (!wantTicket && !wantCoins) return null;
@@ -10808,6 +10811,42 @@ const CAPTCHA_SOLVER_CONFIG = {
       "Camel Bone": `${raw}/resources/camel_bone.webp`,
       Pearl: `${raw}/sfts/treasure/pearl.webp`,
       Pipi: `${raw}/sfts/treasure/pipi.webp`,
+      Hieroglyph: `${raw}/resources/hieroglyph.webp`,
+      Scarab: `${raw}/resources/scarab.webp`,
+      Vase: `${raw}/resources/vase.webp`,
+      "Cockle Shell": `${raw}/resources/cockle_shell.webp`,
+      "Amber Fossil": `${raw}/icons/amber_fossil.webp`,
+      "Dinosaur Bone": `${raw}/sfts/dinosaur_bone.webp`,
+      "Wooden Compass": `${raw}/sfts/treasure/wooden_compass.webp`,
+      "Iron Compass": `${raw}/sfts/treasure/iron_compass.webp`,
+      "Emerald Compass": `${raw}/sfts/treasure/emerald_compass.webp`,
+      "Treasure Map": `${raw}/sfts/treasure/treasure_map.webp`,
+      "Sprout Mix": `${raw}/composters/sprout_mix.png`,
+      "Rapid Root": `${raw}/composters/rapid_root.png`,
+      "Fruitful Blend": `${raw}/composters/fruitful_blend.png`,
+      "Fishing Lure": `${raw}/composters/fishing_lure.png`,
+      "Kernel Blend": `${ga}/animals/foods/kernel_blend_v2.webp`,
+      Hay: `${ga}/animals/foods/hay.webp`,
+      NutriBarley: `${ga}/animals/foods/nutri_barley_v2.webp`,
+      "Mixed Grain": `${ga}/animals/foods/mixed_grain_v2.webp`,
+      "Barn Delight": `${ga}/animals/foods/barn_delight.webp`,
+      Omnifeed: `${ga}/animals/foods/omnifeed.webp`,
+      Axe: `${ga}/tools/axe.png`,
+      Pickaxe: `${ga}/tools/wood_pickaxe.png`,
+      "Stone Pickaxe": `${ga}/tools/stone_pickaxe.png`,
+      "Iron Pickaxe": `${ga}/tools/iron_pickaxe.png`,
+      "Gold Pickaxe": `${ga}/tools/gold_pickaxe.png`,
+      Rod: `${ga}/tools/fishing_rod.png`,
+      Shovel: `${ga}/tools/shovel.png`,
+      "Rusty Shovel": `${ga}/tools/rusty_shovel.png`,
+      "Power Shovel": `${ga}/tools/power_shovel.png`,
+      "Sand Shovel": `${ga}/tools/sand_shovel.png`,
+      "Sand Drill": `${raw}/icons/drill.png`,
+      "Oil Drill": `${raw}/icons/oil_drill.webp`,
+      "Salt Rake": `${ga}/tools/salt_rake.webp`,
+      "Crab Pot": `${ga}/tools/crab_pot.webp`,
+      "Mariner Pot": `${ga}/tools/mariner_pot.webp`,
+      Hammer: `${ga}/tools/hammer.png`,
       Acorn: `${ga}/resources/acorn.webp`,
       Ruffroot: `${ga}/resources/ruffroot.webp`,
       Moonfur: `${ga}/resources/moonfur.webp`,
@@ -10866,6 +10905,8 @@ const CAPTCHA_SOLVER_CONFIG = {
     const slug = String(name || "").toLowerCase().replace(/'/g, "").replace(/[ -]+/g, "_");
     const cropSlug = slug === "broccoli" ? "brocolli" : slug;
     add(`${ga}/crops/${cropSlug}/crop.png`);
+    add(`${ga}/tools/${slug}.png`);
+    add(`${ga}/tools/${slug}.webp`);
     add(`${ga}/crustaceans/${slug}.webp`);
     add(`${ga}/resources/${slug}.webp`);
     add(`${ga}/resources/${slug}.png`);
@@ -10999,10 +11040,10 @@ const CAPTCHA_SOLVER_CONFIG = {
       });
       const rew = deliveryEffectiveReward(order, game, now, cfg.coinsPerFlower);
       const rewardLabel = cat === "ticket"
-        ? `${rew.tickets} 🎫`
+        ? `${rew.tickets} Vé`
         : cat === "sfl"
-          ? `${rew.rewardSfl.toFixed(2)} 🌸`
-          : `${Math.round(rew.rewardCoins)} 🪙`;
+          ? `${rew.rewardSfl.toFixed(2)} FLOWER`
+          : `${Math.round(rew.rewardCoins)} Coins`;
       const profitText = !cfg.prices ? ""
         : cat === "ticket"
           ? `${econ.costPerTicket.toFixed(2)}🌸/vé${econ.boosted ? "⚡" : ""}`
@@ -11031,19 +11072,22 @@ const CAPTCHA_SOLVER_CONFIG = {
         : `${enabled.delivery ? "Delivery đang bật" : "Delivery đang tắt"} · ${readyCount} sẵn sàng · ${doneCount}/${orders.length} đã giao.`;
     }
     const sections = [
-      ["sfl", "🌸 FLOWER"],
-      ["coins", "🪙 Coins"],
-      ["ticket", "🎫 Tickets"],
+      ["sfl", "delivery-sfl", "FLOWER"],
+      ["coins", "delivery-coins", "Coins"],
+      ["ticket", "delivery-ticket", "Tickets"],
     ];
     const frag = [];
-    for (const [catKey, title] of sections) {
+    for (const [catKey, iconKey, title] of sections) {
       const list = filtered.filter(r => r.cat === catKey);
       if (!list.length) continue;
       const sec = document.createElement("div");
       sec.className = "delivery-section";
       const head = document.createElement("div");
       head.className = "delivery-section-head";
-      head.textContent = `${title} (${list.length})`;
+      if (typeof createPanelGameIcon === "function") {
+        head.append(createPanelGameIcon(iconKey, title[0]));
+      }
+      head.append(document.createTextNode(`${title} (${list.length})`));
       const grid = document.createElement("div");
       grid.className = "delivery-board-grid";
       for (const r of list) {
