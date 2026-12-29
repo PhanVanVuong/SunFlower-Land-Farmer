@@ -417,13 +417,19 @@
   function deliveryItemIcons(name) {
     const raw = "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets";
     const ga = "https://sunflower-land.com/game-assets";
-    if (name === "coins") return [`${raw}/icons/coins.webp`];
+    if (name === "coins") return [`${ga}/ui/coins.png`, `${raw}/icons/coins.webp`];
     if (name === "sfl") return [`${raw}/icons/flower_token.webp`];
     const urls = [];
     const add = u => { if (u && !urls.includes(u)) urls.push(u); };
     if (typeof cookingIcon === "function") add(cookingIcon(name));
     if (typeof fermentationIcon === "function") add(fermentationIcon(name));
-    const fishName = name.startsWith("Prime Aged ") ? name.slice(11) : name.startsWith("Aged ") ? name.slice(5) : name;
+    const isPrimeAged = name.startsWith("Prime Aged ");
+    const isAged = !isPrimeAged && name.startsWith("Aged ");
+    const fishName = isPrimeAged ? name.slice(11) : isAged ? name.slice(5) : name;
+    if (isPrimeAged || isAged) {
+      const kebab = fishName.toLowerCase().replace(/\s+/g, "-");
+      add(`${raw}/fish/aged/generated/${isPrimeAged ? "prime-aged" : "aged"}-${kebab}.webp`);
+    }
     const specialFish = {
       Butterflyfish: "butterfly_fish.png",
       "Sea Horse": "seahorse.png",
@@ -435,9 +441,12 @@
       Weakfish: "weak_fish.png",
       Cobia: "copia.png",
     };
-    if (specialFish[fishName]) {
+    if (fishName === "Giant Isopod") {
+      add(`${ga}/crustaceans/isopod.webp`);
+      add(`${raw}/fish/isopod.webp`);
+    } else if (specialFish[fishName]) {
       add(`${raw}/fish/${specialFish[fishName]}`);
-    } else if (name.startsWith("Aged ") || name.startsWith("Prime Aged ") || (typeof SALT_FISH_NAMES !== "undefined" && SALT_FISH_NAMES.includes(fishName))) {
+    } else if (isAged || isPrimeAged || (typeof SALT_FISH_NAMES !== "undefined" && SALT_FISH_NAMES.includes(fishName))) {
       const fSlug = (typeof SALT_FISH_ICONS !== "undefined" && SALT_FISH_ICONS[fishName]) || fishName.toLowerCase().replace(/\s+/g, "_");
       add(`${raw}/fish/${fSlug}.png`);
       add(`${raw}/fish/${fSlug}.webp`);
@@ -452,13 +461,32 @@
       Banana: `${raw}/resources/banana.png`,
       Tomato: `${raw}/fruit/tomato/tomato.webp`,
       Lemon: `${raw}/resources/lemon.webp`,
-      Celestine: `${ga}/fruit/celestine/celestine.webp`,
-      Lunara: `${ga}/fruit/lunara/lunara.webp`,
-      Duskberry: `${ga}/fruit/duskberry/duskberry.webp`,
+      Celestine: `${raw}/fruit/celestine/celestine.webp`,
+      Lunara: `${raw}/fruit/lunara/lunara.webp`,
+      Duskberry: `${raw}/fruit/duskberry/duskberry.webp`,
       Grape: `${raw}/greenhouse/grape.webp`,
       Olive: `${raw}/greenhouse/olive.webp`,
       Rice: `${raw}/greenhouse/rice.webp`,
-      Seaweed: `${raw}/fish/seaweed.png`,
+      Seaweed: `${raw}/sfts/treasure/seaweed.webp`,
+      Crab: `${ga}/resources/treasures/crab.png`,
+      Starfish: `${ga}/resources/treasures/starfish.png`,
+      Coral: `${ga}/resources/treasures/coral.png`,
+      "Sea Cucumber": `${ga}/resources/treasures/sea_cucumber.png`,
+      "Clam Shell": `${ga}/resources/treasures/clam_shell.webp`,
+      Sand: `${ga}/resources/treasures/sand.webp`,
+      "Pirate Bounty": `${ga}/resources/treasures/pirate_bounty.webp`,
+      "Old Bottle": `${raw}/sfts/treasure/old_bottle.png`,
+      "Camel Bone": `${raw}/resources/camel_bone.webp`,
+      Pearl: `${raw}/sfts/treasure/pearl.webp`,
+      Pipi: `${raw}/sfts/treasure/pipi.webp`,
+      Acorn: `${ga}/resources/acorn.webp`,
+      Ruffroot: `${ga}/resources/ruffroot.webp`,
+      Moonfur: `${ga}/resources/moonfur.webp`,
+      "Chewed Bone": `${ga}/resources/chewed_bone.webp`,
+      Ribbon: `${ga}/resources/ribbon.webp`,
+      "Frost Pebble": `${ga}/resources/frost_pebble.webp`,
+      "Fossil Shell": `${ga}/resources/fossil_shell.webp`,
+      "Wild Grass": `${ga}/resources/wild_grass.webp`,
       Egg: `${ga}/resources/animals/egg.png`,
       Milk: `${ga}/resources/animals/milk.webp`,
       Leather: `${ga}/resources/animals/leather.webp`,
@@ -503,12 +531,15 @@
     };
     if (special[name]) add(special[name]);
     if (typeof craftingIcon === "function") {
-      const cu = craftingIcon(name);
+      const cu = craftingIcon(name, true);
       if (Array.isArray(cu)) cu.forEach(add);
     }
     const slug = String(name || "").toLowerCase().replace(/'/g, "").replace(/[ -]+/g, "_");
     const cropSlug = slug === "broccoli" ? "brocolli" : slug;
     add(`${ga}/crops/${cropSlug}/crop.png`);
+    add(`${ga}/crustaceans/${slug}.webp`);
+    add(`${ga}/resources/${slug}.webp`);
+    add(`${ga}/resources/${slug}.png`);
     add(`${raw}/flowers/${slug}.webp`);
     add(`${raw}/flowers/${slug}.png`);
     add(`${raw}/fish/${slug}.png`);
@@ -519,9 +550,6 @@
     add(`${raw}/processedFoods/${slug}.webp`);
     add(`${raw}/resources/${slug}.png`);
     add(`${raw}/resources/${slug}.webp`);
-    add(`${ga}/resources/${slug}.png`);
-    add(`${ga}/resources/${slug}.webp`);
-    add(`${ga}/crustaceans/${slug}.webp`);
     return urls;
   }
   function deliveryFindCookCandidate(orders, game, cfg, now = Date.now()) {

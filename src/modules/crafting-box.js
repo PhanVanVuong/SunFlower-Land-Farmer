@@ -92,7 +92,7 @@
       return readyAt;
     });
   }
-  function craftingIcon(name) {
+  function craftingIcon(name, strict = false) {
     if (!name || name === "none") return [];
     const gameAssets = "https://sunflower-land.com/game-assets";
     const rawAssets = "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets";
@@ -106,6 +106,11 @@
     const specialIcons = {
       "Basic Bed": `${gameAssets}/decorations/bed.png`,
       "Floral Bed": `${rawAssets}/bumpkins/flower_bed.webp`,
+      "Double Bed": `${rawAssets}/sfts/double_bed.webp`,
+      "Messy Bed": `${rawAssets}/sfts/messy_bed.webp`,
+      "Pearl Bed": `${rawAssets}/sfts/pearl_bed.webp`,
+      "Pet Bed": `${rawAssets}/sfts/pet_bed.webp`,
+      "Salt Crystal Bed": `${rawAssets}/sfts/salt_crystal_bed.webp`,
       "Sizzle Doll": `${rawAssets}/sfts/dolls/sizzler_doll.webp`,
       "Cluck Doll": `${rawAssets}/sfts/dolls/cluky_doll.webp`,
       "Pig Doll": `${rawAssets}/sfts/pig_doll.webp`,
@@ -119,8 +124,14 @@
     const snake = name.toLowerCase().replace(/'/g, "").replace(/[ -]+/g, "_");
     if (name === "Doll" || / Doll$/.test(name)) return [`${rawAssets}/sfts/dolls/${snake}.webp`, `${rawAssets}/sfts/${snake}.webp`];
     if (/ Bed$/.test(name)) return [`${rawAssets}/bumpkins/${snake}.webp`, `${rawAssets}/sfts/${snake}.webp`];
-    if (/ Bear$/.test(name)) return [`${rawAssets}/sfts/bears/${snake}.webp`, `${rawAssets}/sfts/bears/${snake}.png`];
-    return [`${gameAssets}/crafting/${snake}.webp`, `${rawAssets}/sfts/${snake}.webp`];
+    if (/ Bear$/.test(name)) {
+      const webpBears = new Set(["goblin_bear", "human_bear", "lifeguard_bear", "pirate_bear", "snorkel_bear", "spa_bear", "turtle_bear", "vampire_bear", "whale_bear"]);
+      return webpBears.has(snake)
+        ? [`${rawAssets}/sfts/bears/${snake}.webp`, `${rawAssets}/sfts/bears/${snake}.png`]
+        : [`${rawAssets}/sfts/bears/${snake}.png`, `${rawAssets}/sfts/bears/${snake}.webp`];
+    }
+    if (/ Plush$/.test(name)) return [`${rawAssets}/sfts/${snake}.webp`];
+    return strict ? [] : [`${gameAssets}/crafting/${snake}.webp`, `${rawAssets}/sfts/${snake}.webp`];
   }
   function formatCraftDuration(ms) {
     const n = Number(ms || 0);

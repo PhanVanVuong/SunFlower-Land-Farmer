@@ -152,6 +152,7 @@
   };
   function cookingIcon(food) {
     if (!Object.values(COOKING_FOODS).some(items => items.includes(food)) && !PET_ALL_FOODS.includes(food)) return "";
+    if (food === "Fish Oil") return "https://sunflower-land.com/game-assets/animals/foods/fish_oil.webp";
     const file = FOOD_SPECIAL[food] || food.toLowerCase().replace(/'/g, "").replace(/[ -]/g, "_");
     const folder = FOOD_PROCESSED.has(food) ? "processedFoods" : PET_FOOD_CAKES.has(food) ? "food/cakes" : "food";
     return `https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets/${folder}/${file}.${FOOD_WEBP.has(food) ? "webp" : "png"}`;

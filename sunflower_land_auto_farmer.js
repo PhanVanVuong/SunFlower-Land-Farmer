@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.56
+// @version      1.5.57
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -321,6 +321,7 @@
   };
   function cookingIcon(food) {
     if (!Object.values(COOKING_FOODS).some(items => items.includes(food)) && !PET_ALL_FOODS.includes(food)) return "";
+    if (food === "Fish Oil") return "https://sunflower-land.com/game-assets/animals/foods/fish_oil.webp";
     const file = FOOD_SPECIAL[food] || food.toLowerCase().replace(/'/g, "").replace(/[ -]/g, "_");
     const folder = FOOD_PROCESSED.has(food) ? "processedFoods" : PET_FOOD_CAKES.has(food) ? "food/cakes" : "food";
     return `https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets/${folder}/${file}.${FOOD_WEBP.has(food) ? "webp" : "png"}`;
@@ -713,7 +714,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     </style>
     <section>
       <div id="drag-handle" title="Giữ và kéo để di chuyển bảng">
-        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.56"}</span></span></div><span id="run-state">Đang tắt</span>
+        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.57"}</span></span></div><span id="run-state">Đang tắt</span>
         <div class="header-actions"><button id="mini-toggle-btn" type="button" title="Bật Auto Farmer" aria-label="Bật Auto Farmer">▶</button><button id="width-btn" type="button" title="Đổi cỡ bảng: Gọn (320px) ↔ Rộng (400px)" aria-label="Mở rộng chiều ngang bảng">↔</button><button id="minimize-btn" type="button" title="Thu nhỏ / Mở rộng" aria-label="Thu nhỏ bảng" aria-expanded="true">−</button></div>
       </div>
       <div id="panel-controls">
@@ -1846,7 +1847,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       const cropName = value.replace(/ Seed$/, "");
       const cropBase = priorityGroup?.dataset.iconBase || "https://sunflower-land.com/game-assets/crops";
       const cropIcon = priorityGroup?.dataset.kind === "crop" && value !== "none"
-        ? `${cropBase}/${cropName === "Broccoli" ? "brocolli" : cropName.toLowerCase()}/seed.png` : "";
+        ? `${cropBase}/${cropName === "Broccoli" ? "brocolli" : cropName.toLowerCase().replace(/\s+/g, "_")}/seed.png` : "";
       let flowerIcon = "";
       if (flowerPicker && value && value !== "none") {
         const raw = "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets";
@@ -10629,13 +10630,19 @@ const CAPTCHA_SOLVER_CONFIG = {
   function deliveryItemIcons(name) {
     const raw = "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets";
     const ga = "https://sunflower-land.com/game-assets";
-    if (name === "coins") return [`${raw}/icons/coins.webp`];
+    if (name === "coins") return [`${ga}/ui/coins.png`, `${raw}/icons/coins.webp`];
     if (name === "sfl") return [`${raw}/icons/flower_token.webp`];
     const urls = [];
     const add = u => { if (u && !urls.includes(u)) urls.push(u); };
     if (typeof cookingIcon === "function") add(cookingIcon(name));
     if (typeof fermentationIcon === "function") add(fermentationIcon(name));
-    const fishName = name.startsWith("Prime Aged ") ? name.slice(11) : name.startsWith("Aged ") ? name.slice(5) : name;
+    const isPrimeAged = name.startsWith("Prime Aged ");
+    const isAged = !isPrimeAged && name.startsWith("Aged ");
+    const fishName = isPrimeAged ? name.slice(11) : isAged ? name.slice(5) : name;
+    if (isPrimeAged || isAged) {
+      const kebab = fishName.toLowerCase().replace(/\s+/g, "-");
+      add(`${raw}/fish/aged/generated/${isPrimeAged ? "prime-aged" : "aged"}-${kebab}.webp`);
+    }
     const specialFish = {
       Butterflyfish: "butterfly_fish.png",
       "Sea Horse": "seahorse.png",
@@ -10647,9 +10654,12 @@ const CAPTCHA_SOLVER_CONFIG = {
       Weakfish: "weak_fish.png",
       Cobia: "copia.png",
     };
-    if (specialFish[fishName]) {
+    if (fishName === "Giant Isopod") {
+      add(`${ga}/crustaceans/isopod.webp`);
+      add(`${raw}/fish/isopod.webp`);
+    } else if (specialFish[fishName]) {
       add(`${raw}/fish/${specialFish[fishName]}`);
-    } else if (name.startsWith("Aged ") || name.startsWith("Prime Aged ") || (typeof SALT_FISH_NAMES !== "undefined" && SALT_FISH_NAMES.includes(fishName))) {
+    } else if (isAged || isPrimeAged || (typeof SALT_FISH_NAMES !== "undefined" && SALT_FISH_NAMES.includes(fishName))) {
       const fSlug = (typeof SALT_FISH_ICONS !== "undefined" && SALT_FISH_ICONS[fishName]) || fishName.toLowerCase().replace(/\s+/g, "_");
       add(`${raw}/fish/${fSlug}.png`);
       add(`${raw}/fish/${fSlug}.webp`);
@@ -10664,13 +10674,32 @@ const CAPTCHA_SOLVER_CONFIG = {
       Banana: `${raw}/resources/banana.png`,
       Tomato: `${raw}/fruit/tomato/tomato.webp`,
       Lemon: `${raw}/resources/lemon.webp`,
-      Celestine: `${ga}/fruit/celestine/celestine.webp`,
-      Lunara: `${ga}/fruit/lunara/lunara.webp`,
-      Duskberry: `${ga}/fruit/duskberry/duskberry.webp`,
+      Celestine: `${raw}/fruit/celestine/celestine.webp`,
+      Lunara: `${raw}/fruit/lunara/lunara.webp`,
+      Duskberry: `${raw}/fruit/duskberry/duskberry.webp`,
       Grape: `${raw}/greenhouse/grape.webp`,
       Olive: `${raw}/greenhouse/olive.webp`,
       Rice: `${raw}/greenhouse/rice.webp`,
-      Seaweed: `${raw}/fish/seaweed.png`,
+      Seaweed: `${raw}/sfts/treasure/seaweed.webp`,
+      Crab: `${ga}/resources/treasures/crab.png`,
+      Starfish: `${ga}/resources/treasures/starfish.png`,
+      Coral: `${ga}/resources/treasures/coral.png`,
+      "Sea Cucumber": `${ga}/resources/treasures/sea_cucumber.png`,
+      "Clam Shell": `${ga}/resources/treasures/clam_shell.webp`,
+      Sand: `${ga}/resources/treasures/sand.webp`,
+      "Pirate Bounty": `${ga}/resources/treasures/pirate_bounty.webp`,
+      "Old Bottle": `${raw}/sfts/treasure/old_bottle.png`,
+      "Camel Bone": `${raw}/resources/camel_bone.webp`,
+      Pearl: `${raw}/sfts/treasure/pearl.webp`,
+      Pipi: `${raw}/sfts/treasure/pipi.webp`,
+      Acorn: `${ga}/resources/acorn.webp`,
+      Ruffroot: `${ga}/resources/ruffroot.webp`,
+      Moonfur: `${ga}/resources/moonfur.webp`,
+      "Chewed Bone": `${ga}/resources/chewed_bone.webp`,
+      Ribbon: `${ga}/resources/ribbon.webp`,
+      "Frost Pebble": `${ga}/resources/frost_pebble.webp`,
+      "Fossil Shell": `${ga}/resources/fossil_shell.webp`,
+      "Wild Grass": `${ga}/resources/wild_grass.webp`,
       Egg: `${ga}/resources/animals/egg.png`,
       Milk: `${ga}/resources/animals/milk.webp`,
       Leather: `${ga}/resources/animals/leather.webp`,
@@ -10715,12 +10744,15 @@ const CAPTCHA_SOLVER_CONFIG = {
     };
     if (special[name]) add(special[name]);
     if (typeof craftingIcon === "function") {
-      const cu = craftingIcon(name);
+      const cu = craftingIcon(name, true);
       if (Array.isArray(cu)) cu.forEach(add);
     }
     const slug = String(name || "").toLowerCase().replace(/'/g, "").replace(/[ -]+/g, "_");
     const cropSlug = slug === "broccoli" ? "brocolli" : slug;
     add(`${ga}/crops/${cropSlug}/crop.png`);
+    add(`${ga}/crustaceans/${slug}.webp`);
+    add(`${ga}/resources/${slug}.webp`);
+    add(`${ga}/resources/${slug}.png`);
     add(`${raw}/flowers/${slug}.webp`);
     add(`${raw}/flowers/${slug}.png`);
     add(`${raw}/fish/${slug}.png`);
@@ -10731,9 +10763,6 @@ const CAPTCHA_SOLVER_CONFIG = {
     add(`${raw}/processedFoods/${slug}.webp`);
     add(`${raw}/resources/${slug}.png`);
     add(`${raw}/resources/${slug}.webp`);
-    add(`${ga}/resources/${slug}.png`);
-    add(`${ga}/resources/${slug}.webp`);
-    add(`${ga}/crustaceans/${slug}.webp`);
     return urls;
   }
   function deliveryFindCookCandidate(orders, game, cfg, now = Date.now()) {
@@ -11189,7 +11218,7 @@ const CAPTCHA_SOLVER_CONFIG = {
       return readyAt;
     });
   }
-  function craftingIcon(name) {
+  function craftingIcon(name, strict = false) {
     if (!name || name === "none") return [];
     const gameAssets = "https://sunflower-land.com/game-assets";
     const rawAssets = "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets";
@@ -11203,6 +11232,11 @@ const CAPTCHA_SOLVER_CONFIG = {
     const specialIcons = {
       "Basic Bed": `${gameAssets}/decorations/bed.png`,
       "Floral Bed": `${rawAssets}/bumpkins/flower_bed.webp`,
+      "Double Bed": `${rawAssets}/sfts/double_bed.webp`,
+      "Messy Bed": `${rawAssets}/sfts/messy_bed.webp`,
+      "Pearl Bed": `${rawAssets}/sfts/pearl_bed.webp`,
+      "Pet Bed": `${rawAssets}/sfts/pet_bed.webp`,
+      "Salt Crystal Bed": `${rawAssets}/sfts/salt_crystal_bed.webp`,
       "Sizzle Doll": `${rawAssets}/sfts/dolls/sizzler_doll.webp`,
       "Cluck Doll": `${rawAssets}/sfts/dolls/cluky_doll.webp`,
       "Pig Doll": `${rawAssets}/sfts/pig_doll.webp`,
@@ -11216,8 +11250,14 @@ const CAPTCHA_SOLVER_CONFIG = {
     const snake = name.toLowerCase().replace(/'/g, "").replace(/[ -]+/g, "_");
     if (name === "Doll" || / Doll$/.test(name)) return [`${rawAssets}/sfts/dolls/${snake}.webp`, `${rawAssets}/sfts/${snake}.webp`];
     if (/ Bed$/.test(name)) return [`${rawAssets}/bumpkins/${snake}.webp`, `${rawAssets}/sfts/${snake}.webp`];
-    if (/ Bear$/.test(name)) return [`${rawAssets}/sfts/bears/${snake}.webp`, `${rawAssets}/sfts/bears/${snake}.png`];
-    return [`${gameAssets}/crafting/${snake}.webp`, `${rawAssets}/sfts/${snake}.webp`];
+    if (/ Bear$/.test(name)) {
+      const webpBears = new Set(["goblin_bear", "human_bear", "lifeguard_bear", "pirate_bear", "snorkel_bear", "spa_bear", "turtle_bear", "vampire_bear", "whale_bear"]);
+      return webpBears.has(snake)
+        ? [`${rawAssets}/sfts/bears/${snake}.webp`, `${rawAssets}/sfts/bears/${snake}.png`]
+        : [`${rawAssets}/sfts/bears/${snake}.png`, `${rawAssets}/sfts/bears/${snake}.webp`];
+    }
+    if (/ Plush$/.test(name)) return [`${rawAssets}/sfts/${snake}.webp`];
+    return strict ? [] : [`${gameAssets}/crafting/${snake}.webp`, `${rawAssets}/sfts/${snake}.webp`];
   }
   function formatCraftDuration(ms) {
     const n = Number(ms || 0);

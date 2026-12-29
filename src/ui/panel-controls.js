@@ -732,7 +732,7 @@
       const cropName = value.replace(/ Seed$/, "");
       const cropBase = priorityGroup?.dataset.iconBase || "https://sunflower-land.com/game-assets/crops";
       const cropIcon = priorityGroup?.dataset.kind === "crop" && value !== "none"
-        ? `${cropBase}/${cropName === "Broccoli" ? "brocolli" : cropName.toLowerCase()}/seed.png` : "";
+        ? `${cropBase}/${cropName === "Broccoli" ? "brocolli" : cropName.toLowerCase().replace(/\s+/g, "_")}/seed.png` : "";
       let flowerIcon = "";
       if (flowerPicker && value && value !== "none") {
         const raw = "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets";
