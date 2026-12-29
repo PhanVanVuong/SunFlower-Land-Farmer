@@ -81,6 +81,13 @@
     "delivery-sfl": `${PANEL_RAW}/icons/flower_token.webp`,
     "delivery-coins": `${PANEL_GA}/ui/coins.png`,
     "delivery-ticket": `${PANEL_RAW}/icons/ticket.png`,
+    "delivery-confirm": `${PANEL_GA}/icons/confirm.png`,
+    "delivery-heart": `${PANEL_RAW}/icons/delivery_heart.webp`,
+    "delivery-medal": `${PANEL_RAW}/icons/red_medal_short.webp`,
+    "delivery-npc-fallback": `${PANEL_RAW}/npcs/silhouette.webp`,
+    "delivery-ticket-duende": `${PANEL_RAW}/icons/beetle_wing.webp`,
+    "delivery-ticket-ascension": `${PANEL_RAW}/icons/shiny_feather.webp`,
+    "delivery-ticket-salt": `${PANEL_RAW}/icons/salt_rock_ticket.webp`,
   });
   function panelIconHtml(key, fallback = "") {
     const src = PANEL_GAME_ICONS[key];
@@ -231,34 +238,63 @@
       .delivery-filter-bar button.active{background:#233d24;color:#eef5e9;border-color:#5b8a4e;font-weight:700}
       .delivery-orders-list{display:flex;flex-direction:column;gap:8px;max-height:440px;overflow:auto;scrollbar-width:thin;margin-top:6px;padding-right:2px}
       .delivery-section{display:flex;flex-direction:column;gap:5px}
+      .delivery-section-row{display:flex;align-items:center;gap:5px}
       .delivery-section-head{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;padding:2px 8px;border-radius:6px;background:#1a2d24;border:1px solid #3c5947;color:#eef5e9;font-size:10px;font-weight:700}
-      .delivery-board-grid{display:grid;grid-template-columns:1fr;gap:6px}
-      .delivery-card{display:flex;flex-direction:column;border:1px solid #354e41;border-radius:8px;background:#13241d;overflow:hidden;min-width:0}
-      .delivery-card.done{border-color:#2e5b36}.delivery-card.ready{border-color:#b78328}.delivery-card.skip{border-color:#4d312e}
-      .delivery-card-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px 3px;font-size:11px;font-weight:700}
-      .delivery-order-npc{text-transform:capitalize;color:#eef5e9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-      .delivery-profit{font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;padding:1px 5px;border-radius:4px;flex:none}
+      .delivery-section-medal{width:15px;height:15px;object-fit:contain;image-rendering:pixelated;flex:none}
+      .delivery-board-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+      .delivery-card{position:relative;display:flex;flex-direction:column;border:1.5px solid #354e41;border-radius:7px;background:#13241d;overflow:hidden;min-width:0;cursor:pointer;padding:0;transition:border-color .12s,background .12s,box-shadow .12s}
+      .delivery-card:hover{border-color:#74a85d;background:#172d24}
+      .delivery-card.done{border-color:#2e5b36}.delivery-card.ready{border-color:#c68a24}.delivery-card.skip{border-color:#4d312e}
+      .delivery-card.selected{border-color:#f3d27a;background:#1c3127;box-shadow:0 0 0 1px #f3d27a66,inset 0 0 0 1px #f3d27a44}
+      .delivery-sel-corner{position:absolute;width:6px;height:6px;pointer-events:none;z-index:3;border-color:#f3d27a;border-style:solid;border-width:0}
+      .delivery-sel-corner.tl{top:1px;left:1px;border-top-width:2px;border-left-width:2px}
+      .delivery-sel-corner.tr{top:1px;right:1px;border-top-width:2px;border-right-width:2px}
+      .delivery-sel-corner.bl{bottom:1px;left:1px;border-bottom-width:2px;border-left-width:2px}
+      .delivery-sel-corner.br{bottom:1px;right:1px;border-bottom-width:2px;border-right-width:2px}
+      .delivery-card-top{display:flex;align-items:center;justify-content:space-between;gap:2px;min-height:15px;padding:2px 3px 0}
+      .delivery-profit{font-size:8.5px;line-height:1.15;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100% - 14px);padding:1px 3px;border-radius:3px;flex:none}
       .delivery-profit.pos{background:#1b3320;color:#9de87b}.delivery-profit.neg{background:#38201e;color:#f59e8b}.delivery-profit.ticket{background:#2f2a19;color:#f3d27a}
-      .delivery-card-body{display:flex;flex:1;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:5px;padding:4px 8px 6px;min-height:30px}
-      .delivery-card-item{position:relative;display:inline-flex;align-items:center;gap:3px;padding:2px 5px;border-radius:5px;background:#0d1a15;border:1px solid #263d34;color:#dce9db;font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;max-width:100%}
-      .delivery-card-item.short{background:#311e1d;border-color:#6e3a36;color:#f5b7a5}
-      .delivery-card-item img{width:20px;height:20px;object-fit:contain;image-rendering:pixelated;flex:none}
-      .delivery-card-item span{white-space:nowrap}
-      .delivery-card-bar{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:auto;min-height:22px;padding:3px 8px;font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;text-align:center;line-height:1.3;white-space:normal;word-break:break-word}
+      .delivery-card-heart{width:13px;height:13px;object-fit:contain;image-rendering:pixelated;flex:none;margin-left:auto}
+      .delivery-card-stage{display:flex;align-items:center;justify-content:space-between;gap:2px;padding:2px 3px 5px;min-height:36px;flex:1}
+      .delivery-npc-avatar{width:28px;height:28px;object-fit:contain;image-rendering:pixelated;flex:none}
+      .delivery-card-items{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:3px;flex:1;min-width:0}
+      .delivery-card-item{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:20px;min-height:20px;padding:1px;border-radius:4px;background:#0d1a15;border:1px solid #263d34;color:#dce9db;font-size:8px;font-weight:700;font-variant-numeric:tabular-nums;max-width:100%}
+      .delivery-card-item.short{background:#311e1d;border-color:#8c3d38;color:#f5b7a5}
+      .delivery-card-item.text-only{padding:1px 3px;min-width:0}
+      .delivery-card-item img{width:18px;height:18px;object-fit:contain;image-rendering:pixelated;display:block;flex:none}
+      .delivery-item-qty{position:absolute;right:-2px;bottom:-3px;padding:0 2px;border-radius:3px;background:#0a1512eb;border:1px solid #2c4439;color:#eef5e9;font-size:7.5px;line-height:1.15;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none;white-space:nowrap}
+      .delivery-card-item.short .delivery-item-qty{background:#4a1f1deb;border-color:#8c3d38;color:#ffd0c4}
+      .delivery-card-bar{display:flex;align-items:center;justify-content:center;gap:3px;margin-top:auto;min-height:20px;padding:2px 3px;font-size:9.5px;font-weight:700;font-variant-numeric:tabular-nums;text-align:center;line-height:1.1;white-space:nowrap}
+      .delivery-card-bar img{width:13px;height:13px;object-fit:contain;image-rendering:pixelated;flex:none}
       .delivery-card-bar.done{background:#2d7a36;color:#ecfdf5}
       .delivery-card-bar.ready{background:#d99018;color:#1b1204}
-      .delivery-card-bar.skip{background:#3a2422;color:#f5b7a5;font-size:9px;font-weight:600}
+      .delivery-card-bar.skip{background:#34201f;color:#e7b5a8;border-top:1px solid #4d312e}
+      .delivery-detail-panel{margin-top:6px;padding:8px;border:1px solid #527358;border-radius:9px;background:#12221d;display:flex;flex-direction:column;gap:6px;box-shadow:0 4px 12px #0004}
+      .delivery-detail-head{display:flex;align-items:center;gap:7px}
+      .delivery-detail-avatar{width:36px;height:36px;object-fit:contain;image-rendering:pixelated;flex:none;background:#0d1916;border:1px solid #2c4439;border-radius:6px;padding:2px}
+      .delivery-detail-title{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+      .delivery-detail-npc{font-size:12px;font-weight:700;color:#eef5e9;text-transform:capitalize;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .delivery-detail-reward{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;color:#f3d27a}
+      .delivery-detail-reward img{width:14px;height:14px;object-fit:contain;image-rendering:pixelated;flex:none}
+      .delivery-detail-close{width:22px;height:22px;min-height:22px;padding:0;margin-left:auto;font-size:13px;line-height:1;flex:none}
+      .delivery-detail-items{display:flex;flex-wrap:wrap;gap:4px}
+      .delivery-detail-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:5px;background:#0d1a15;border:1px solid #2a4337;color:#dce9db;font-size:10px;font-variant-numeric:tabular-nums}
+      .delivery-detail-chip.short{background:#311e1d;border-color:#8c3d38;color:#f5b7a5}
+      .delivery-detail-chip img{width:16px;height:16px;object-fit:contain;image-rendering:pixelated;flex:none}
+      .delivery-detail-meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px;font-size:10px;color:var(--muted)}
+      .delivery-detail-status{padding:1px 6px;border-radius:4px;font-weight:700;font-size:9.5px}
+      .delivery-detail-status.done{background:#1b3b22;color:#86efac}
+      .delivery-detail-status.ready{background:#3d2f14;color:#f7d58b}
+      .delivery-detail-status.skip{background:#3a2120;color:#f5b7a5}
+      .delivery-detail-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+      .delivery-detail-actions button{min-height:26px;padding:3px 5px;font-size:10px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .delivery-detail-actions button.primary{background:var(--accent);border-color:var(--accent);color:#182813}
+      .delivery-detail-actions button.warn{background:#3b2b18;border-color:#7d5a28;color:#f7d58b}
+      .delivery-detail-actions button.npc-off{background:#362221;border-color:#6e3d39;color:#f5b7a5}
       .delivery-price-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:5px 0;padding:4px 7px;border:1px solid var(--line);border-radius:7px;background:#0d1916;font-size:10px;color:var(--muted)}
       .delivery-price-bar button{flex:none;min-height:24px;padding:2px 7px;font-size:10px}
-      :host([data-wide]) .delivery-board-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+      :host([data-wide]) .delivery-board-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
       :host([data-wide]) .delivery-orders-list{max-height:520px;gap:6px}
-      :host([data-wide]) .delivery-card-head{padding:4px 6px 2px;font-size:10.5px;gap:4px}
-      :host([data-wide]) .delivery-profit{font-size:9.5px;padding:1px 4px}
-      :host([data-wide]) .delivery-card-body{padding:3px 6px 5px;gap:4px;min-height:26px}
-      :host([data-wide]) .delivery-card-item{padding:1px 4px;font-size:9.5px}
-      :host([data-wide]) .delivery-card-item img{width:17px;height:17px}
-      :host([data-wide]) .delivery-card-bar{min-height:19px;padding:2px 5px;font-size:9.5px}
-      :host([data-wide]) .delivery-card-bar.skip{font-size:8.5px;line-height:1.2}
       :host([data-wide]) .delivery-npc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
       #delivery-blacklist{width:100%;min-height:46px;resize:vertical;border:1px solid #40554a;border-radius:7px;background:#0f1d1a;color:var(--text);padding:6px 8px;margin-top:4px;font:inherit;outline:none}
       .seed-priority-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;position:relative;margin:5px 0}
@@ -327,7 +363,7 @@
     </style>
     <section>
       <div id="drag-handle" title="Giữ và kéo để di chuyển bảng">
-        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.59"}</span></span></div><span id="run-state">Đang tắt</span>
+        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.60"}</span></span></div><span id="run-state">Đang tắt</span>
         <div class="header-actions"><button id="mini-toggle-btn" type="button" title="Bật Auto Farmer" aria-label="Bật Auto Farmer">▶</button><button id="width-btn" type="button" title="Đổi cỡ bảng: Gọn (320px) ↔ Rộng (400px)" aria-label="Mở rộng chiều ngang bảng">↔</button><button id="minimize-btn" type="button" title="Thu nhỏ / Mở rộng" aria-label="Thu nhỏ bảng" aria-expanded="true">−</button></div>
       </div>
       <div id="panel-controls">
@@ -605,6 +641,7 @@
             <button type="button" data-filter="done">Đã giao</button>
             <button type="button" data-filter="skip">Bị chặn</button>
           </div>
+          <div id="delivery-detail-panel" class="delivery-detail-panel" hidden></div>
           <div id="delivery-orders-list" class="delivery-orders-list"></div>
         </details>
         <details id="social-settings" class="section-group panel-card" data-tab="social" open><summary>${panelIconHtml("social", "🤝")} Help farm</summary>

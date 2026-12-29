@@ -13,6 +13,8 @@ function setup(overrides = {}) {
   const logs = [];
   const stops = [];
   let saving = null;
+  let saveSettingsCount = 0;
+  let renderNpcControlsCount = 0;
   const controls = {
     "delivery-tickets": { checked: true },
     "delivery-coins": { checked: true },
@@ -69,6 +71,9 @@ function setup(overrides = {}) {
     danger: () => null,
     log: (msg, level) => logs.push({ msg, level }),
     stop: reason => stops.push(reason),
+    saveSettings: () => { saveSettingsCount++; },
+    renderDeliveryNpcControls: () => { renderNpcControlsCount++; },
+    running: overrides.running !== undefined ? overrides.running : true,
     location: { href: "https://sunflower-land.com/play/" },
     COOKING_BUILDINGS: { firepit: "Fire Pit", kitchen: "Kitchen", bakery: "Bakery", deli: "Deli", smoothie: "Smoothie Shack" },
   };
@@ -93,6 +98,15 @@ function setup(overrides = {}) {
       deliveryFindCookCandidate,
       deliveryConfig,
       deliveryHasCropkeeper,
+      deliveryNpcAvatarUrls,
+      deliveryChapterTicketInfo,
+      deliveryHasOrderItems,
+      deliveryManualDeliverBlockReason,
+      deliveryManualAction,
+      deliveryToggleNpc,
+      renderDeliveryOrders,
+      setSelectedId: id => { deliverySelectedOrderId = id; },
+      getSelectedId: () => deliverySelectedOrderId,
       setPrices: p2p => { deliveryPrices.p2p = p2p; deliveryPrices.fetchedAt = Date.now(); },
       task: () => deliveryTask,
       saved: () => saving,
@@ -100,7 +114,11 @@ function setup(overrides = {}) {
       resetCooldown: () => { nextDeliveryCheck = 0; },
     };
   `)(...Object.values(deps));
-  return { api, game, ctx, controls, disabledNpcs, sent, logs, stops };
+  return {
+    api, game, ctx, controls, disabledNpcs, sent, logs, stops,
+    saveSettingsCount: () => saveSettingsCount,
+    renderNpcControlsCount: () => renderNpcControlsCount,
+  };
 }
 
 test("filters orders by reward category (ticket, coins, sfl) and per-NPC toggles", () => {
@@ -479,4 +497,125 @@ test("010-US4: DELIVERY_BETTY_SELL_PRICES includes Crystal Leaf at 50 coins", ()
   const res = deliveryBestCoinRate({ "Crystal Leaf": 0.1 });
   assert.equal(res.item, "Crystal Leaf");
   assert.equal(res.rate, 500);
+});
+
+test("014-US1: deliveryNpcAvatarUrls resolves all 24 delivery NPCs to animated webp with silhouette fallback", () => {
+  const s = setup();
+  const npcs = [
+    "pumpkin' pete", "bert", "finley", "raven", "miranda", "finn", "pharaoh", "cornwell", "timmy", "tywin", "jester",
+    "peggy", "blacksmith", "betty", "corale", "tango", "old salty", "victoria",
+    "grimbly", "grimtooth", "grubnuk", "gambit", "gordo", "guria",
+  ];
+  for (const npc of npcs) {
+    const urls = s.api.deliveryNpcAvatarUrls(npc);
+    assert.equal(urls.length, 2, `Expected primary + fallback URL for ${npc}`);
+    assert.match(urls[0], /^https:\/\/animations\.sunflower-land\.com\/animated_webp\/0_v1_[0-9_]+\/idle-small$/);
+    assert.match(urls[1], /\/npcs\/silhouette\.webp$/);
+  }
+  // Case-insensitive lookup + unknown fallback
+  assert.equal(s.api.deliveryNpcAvatarUrls("Betty")[0], s.api.deliveryNpcAvatarUrls("betty")[0]);
+  const unknown = s.api.deliveryNpcAvatarUrls("unknown_npc");
+  assert.equal(unknown.length, 1);
+  assert.match(unknown[0], /\/npcs\/silhouette\.webp$/);
+});
+
+test("014-US2: deliveryChapterTicketInfo maps Salt Awakening, Ascension Age, Cave Dwellers, and default fallback", () => {
+  const s = setup();
+  const salt = s.api.deliveryChapterTicketInfo(Date.parse("2026-06-01T00:00:00.000Z"));
+  assert.equal(salt.name, "Salt Rock");
+  assert.equal(salt.panelKey, "delivery-ticket-salt");
+  assert.match(salt.icon, /salt_rock_ticket\.webp$/);
+
+  const asc = s.api.deliveryChapterTicketInfo(Date.parse("2026-09-01T00:00:00.000Z"));
+  assert.equal(asc.name, "Shiny Feather");
+  assert.equal(asc.panelKey, "delivery-ticket-ascension");
+  assert.match(asc.icon, /shiny_feather\.webp$/);
+
+  const cave = s.api.deliveryChapterTicketInfo(Date.parse("2026-12-30T00:00:00.000Z"));
+  assert.equal(cave.name, "Duende Cap");
+  assert.equal(cave.panelKey, "delivery-ticket-duende");
+  assert.match(cave.icon, /beetle_wing\.webp$/);
+
+  const fallback = s.api.deliveryChapterTicketInfo(Date.parse("2028-01-01T00:00:00.000Z"));
+  assert.equal(fallback.name, "Tickets");
+  assert.equal(fallback.panelKey, "delivery-ticket");
+  assert.match(fallback.icon, /icons\/ticket\.png$/);
+});
+
+test("014-US3: deliveryManualDeliverBlockReason ignores bot profit/blacklist/NPC filters but enforces game rules", () => {
+  const now = Date.now();
+  const s = setup({
+    disabledNpcs: ["betty"],
+    controls: {
+      "delivery-profit-only": { checked: true },
+      "delivery-blacklist": { value: "Sunflower" },
+    },
+  });
+  s.api.setPrices({ Sunflower: 10 }); // huge loss for bot filter
+  const order = { id: "m1", from: "betty", readyAt: now - 1000, items: { Sunflower: 10 }, reward: { coins: 10 } };
+  const cfg = s.api.deliveryConfig();
+  assert.ok(s.api.deliveryBlockedReason(order, s.game, cfg, now), "Bot filter should block losing/disabled order");
+  assert.equal(s.api.deliveryHasOrderItems(order, s.game), true);
+  assert.equal(s.api.deliveryManualDeliverBlockReason(order, s.game, now), null, "Manual deliver should allow when items exist");
+
+  // Blocks when missing items, completed, not ready, soft-banned SFL, or missing Cropkeeper
+  assert.match(s.api.deliveryManualDeliverBlockReason({ ...order, items: { Sunflower: 9999 } }, s.game, now), /Thiếu Sunflower/);
+  assert.equal(s.api.deliveryHasOrderItems({ ...order, items: { Sunflower: 9999 } }, s.game), false);
+  assert.equal(s.api.deliveryManualDeliverBlockReason({ ...order, completedAt: now }, s.game, now), "Đã giao");
+  assert.equal(s.api.deliveryManualDeliverBlockReason({ ...order, readyAt: now + 5000 }, s.game, now), "Chưa đến giờ mở");
+  s.game.ban = { status: "investigating" };
+  assert.equal(s.api.deliveryManualDeliverBlockReason({ ...order, from: "grimbly", reward: { sfl: 1 } }, s.game, now), "Đơn FLOWER tạm khóa");
+  s.game.ban = { status: "ok" };
+  s.game.vip = null;
+  s.game.bumpkin = { experience: 0 };
+  s.game.island = { type: "basic", ascensionLevel: 0 };
+  assert.equal(s.api.deliveryManualDeliverBlockReason({ ...order, from: "grimtooth", reward: { sfl: 1 } }, s.game, now), "Chưa đủ uy tín Cropkeeper");
+});
+
+test("014-US3: deliveryManualAction dispatches deliver/skip when Auto Delivery is off without auto-chaining", () => {
+  const now = Date.now();
+  const orders = [
+    { id: "o1", from: "betty", createdAt: now - 90000000, readyAt: now - 1000, items: { Sunflower: 10 }, reward: { coins: 100 } },
+    { id: "o2", from: "bert", createdAt: now - 90000000, readyAt: now - 1000, items: { Potato: 5 }, reward: {} },
+    { id: "o3", from: "peggy", createdAt: now - 1000, readyAt: now - 1000, items: { Egg: 999 }, reward: { coins: 100 } },
+  ];
+  const s = setup({ enabled: { delivery: false }, game: { delivery: { orders } } });
+
+  // Missing items rejected
+  assert.equal(s.api.deliveryManualAction("deliver", "o3"), false);
+  assert.equal(s.sent.length, 0);
+
+  // Manual deliver succeeds even though enabled.delivery === false
+  assert.equal(s.api.deliveryManualAction("deliver", "o1"), true);
+  assert.deepEqual(s.sent, [{ type: "order.delivered", id: "o1", friendship: true }]);
+  assert.equal(s.api.task().manual, true);
+
+  // Busy guard prevents duplicate dispatch
+  assert.equal(s.api.deliveryManualAction("deliver", "o2"), false);
+  assert.equal(s.sent.length, 1);
+
+  // Confirm o1 via tickDelivery -> clears task, schedules save, does NOT auto-chain to o2
+  orders[0].completedAt = now;
+  assert.equal(s.api.tickDelivery(), true);
+  assert.equal(s.api.task(), null);
+  assert.equal(s.sent.length, 1);
+
+  // Manual skip on >= 24h order works; < 24h order rejected
+  assert.equal(s.api.deliveryManualAction("skip", "o3"), false);
+  assert.equal(s.api.deliveryManualAction("skip", "o2"), true);
+  assert.deepEqual(s.sent[1], { type: "order.skipped", id: "o2" });
+});
+
+test("014-US3: deliveryToggleNpc flips NPC in deliveryDisabledNpcs and syncs settings & NPC controls", () => {
+  const s = setup();
+  assert.equal(s.disabledNpcs.has("betty"), false);
+  assert.equal(s.api.deliveryToggleNpc("Betty"), false);
+  assert.equal(s.disabledNpcs.has("betty"), true);
+  assert.equal(s.saveSettingsCount(), 1);
+  assert.equal(s.renderNpcControlsCount(), 1);
+
+  assert.equal(s.api.deliveryToggleNpc("betty"), true);
+  assert.equal(s.disabledNpcs.has("betty"), false);
+  assert.equal(s.saveSettingsCount(), 2);
+  assert.equal(s.renderNpcControlsCount(), 2);
 });

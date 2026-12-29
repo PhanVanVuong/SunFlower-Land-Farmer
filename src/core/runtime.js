@@ -225,6 +225,7 @@
     saltTask = null;
     craftingTask = null;
     deliveryTask = null;
+    if (typeof deliveryManualPoll !== "undefined" && deliveryManualPoll) { clearTimeout(deliveryManualPoll); deliveryManualPoll = null; }
     saltNodeTask = null;
     giantFruitTask = null;
     if (typeof dailyRewardTask !== "undefined") dailyRewardTask = null;

@@ -65,7 +65,8 @@ test("UI structural regressions: salt tab dot, popover anchors, data-ui-only fil
   assert.ok(source.includes('ui.querySelectorAll("input:not([data-ui-only]),textarea:not([data-ui-only]),select:not([data-ui-only])")'));
   assert.ok(source.includes('"auto-recover": ["🛡️"'));
   assert.ok(source.includes('["flower", "seed-buy-settings",'));
-  assert.ok(source.includes(':host([data-wide]) .delivery-board-grid{grid-template-columns:repeat(2,minmax(0,1fr))'));
+  assert.ok(source.includes('.delivery-board-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))'));
+  assert.ok(source.includes(':host([data-wide]) .delivery-board-grid{grid-template-columns:repeat(4,minmax(0,1fr))'));
   const seedHeightIdx = source.indexOf('.seed-block .seed-priority-cell .item-picker>summary{height:80px}');
   const fertHeightIdx = source.indexOf('.seed-block .seed-priority-cell .item-picker.slot-fert-picker>summary{height:28px');
   assert.ok(seedHeightIdx > 0 && fertHeightIdx > seedHeightIdx, 'slot-fert-picker summary height must come after 80px seed summary rule');

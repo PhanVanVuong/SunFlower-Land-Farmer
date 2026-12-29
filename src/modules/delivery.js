@@ -1,4 +1,116 @@
   let deliveryTask = null, nextDeliveryCheck = 0, deliveryRenderSig = "";
+  let deliverySelectedOrderId = null, deliveryManualPoll = null;
+  const DELIVERY_NPC_ANIMATION_BASE = "https://animations.sunflower-land.com/animated_webp";
+  const DELIVERY_NPC_FALLBACK_ICON = "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets/npcs/silhouette.webp";
+  const DELIVERY_NPC_URIS = Object.freeze({
+    "pumpkin' pete": "0_v1_392_3_42_14_19_22_23_178_0_0_0_0_0_0_0_0_0_540_550",
+    bert: "0_v1_392_1_184_185_187_188_23_424_0_0_0_0_0_0_0_0_0_545",
+    finley: "0_v1_48_3_52_219_234_237_240_136_0_0_0_0_0_0_0_0_0_546",
+    raven: "0_v1_392_193_192_0_0_34_123_196_0_0_0_0_0_189_190_0_0_0_554",
+    miranda: "0_v1_48_1_201_85_0_34_23_87_0_0_86_0_0_0_0_0_0_540",
+    finn: "0_v1_48_3_42_218_234_237_240_225",
+    pharaoh: "0_v1_352_3_51_0_0_362_318_349_0_0_0_0_0_0_363",
+    cornwell: "0_v1_392_1_180_181_182_34_183_0_0_179_0_0_0_0_0_177",
+    timmy: "0_v1_392_1_42_137_18_41_103_0_0_0_0_105_0_0_0_0_0_541_549",
+    tywin: "0_v1_392_1_42_33_36_34_45_0_0_0_0_0_0_0_0_0_0_542_548",
+    jester: "0_v1_394_1_74_13_18_34_145_340_0_0_0_0_345_0_0_0_0_541",
+    peggy: "0_v1_392_1_346_13_20_22_56_0_0_0_16",
+    blacksmith: "0_v1_392_3_63_40_19_34_64",
+    betty: "0_v1_392_1_6_13_18_22_56_0_0_0_0_0_0_0_0_0_0_540_550",
+    corale: "0_v1_48_242_67_0_0_22_226",
+    tango: "0_v1_48_243_42_0_0_22_96",
+    "old salty": "0_v1_352_90_42_88_93_89_96_91_0_0_92_0_0_0_0_0_0_0_552",
+    victoria: "0_v1_394_1_346_0_0_34_318_343_0_0_0_0_0_0_344_0_0_0_554",
+    grimbly: "0_v1_392_4_63_14_35_22_64_0_0_0_0_0_0_0_0_0_0_0_551",
+    grimtooth: "0_v1_392_4_63_13_19_22_64_424_0_0_0_0_0_0_0_0_0_0_551",
+    grubnuk: "0_v1_393_4_42_40_20_22_96_0_0_0_0_0_0_0_0_0_0_0_551",
+    gambit: "0_v1_394_4_51_66_20_34_103_341_0_0_0_0_0_0_0_0_0_539_551",
+    gordo: "0_v1_393_4_51_104_20_22_56_0_0_0_0_0_0_0_0_0_0_0_551",
+    guria: "0_v1_393_4_6_13_19_22_96_0_0_0_0_0_0_0_0_0_0_0_551",
+  });
+  const DELIVERY_CHAPTER_TICKETS = Object.freeze([
+    Object.freeze({
+      name: "Salt Rock",
+      panelKey: "delivery-ticket-salt",
+      icon: "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets/icons/salt_rock_ticket.webp",
+      start: Date.parse("2026-05-04T00:00:00.000Z"),
+      end: Date.parse("2026-08-03T00:00:00.000Z"),
+    }),
+    Object.freeze({
+      name: "Shiny Feather",
+      panelKey: "delivery-ticket-ascension",
+      icon: "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets/icons/shiny_feather.webp",
+      start: Date.parse("2026-08-03T00:00:00.000Z"),
+      end: Date.parse("2026-11-02T00:00:00.000Z"),
+    }),
+    Object.freeze({
+      name: "Duende Cap",
+      panelKey: "delivery-ticket-duende",
+      icon: "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets/icons/beetle_wing.webp",
+      start: Date.parse("2026-11-02T00:00:00.000Z"),
+      end: Date.parse("2027-02-01T00:00:00.000Z"),
+    }),
+  ]);
+  const DELIVERY_DEFAULT_TICKET = Object.freeze({
+    name: "Tickets",
+    panelKey: "delivery-ticket",
+    icon: "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets/icons/ticket.png",
+  });
+  function deliveryNpcAvatarUrls(npc) {
+    const key = String(npc || "").trim().toLowerCase();
+    const uri = DELIVERY_NPC_URIS[key];
+    return uri ? [`${DELIVERY_NPC_ANIMATION_BASE}/${uri}/idle-small`, DELIVERY_NPC_FALLBACK_ICON] : [DELIVERY_NPC_FALLBACK_ICON];
+  }
+  function deliveryChapterTicketInfo(now = Date.now()) {
+    const ts = Number(now);
+    if (Number.isFinite(ts)) {
+      for (const ch of DELIVERY_CHAPTER_TICKETS) {
+        if (ts >= ch.start && ts < ch.end) return ch;
+      }
+    }
+    return DELIVERY_DEFAULT_TICKET;
+  }
+  function deliveryHasOrderItems(order, game) {
+    if (!order || !order.items || typeof order.items !== "object") return false;
+    for (const [name, rawAmt] of Object.entries(order.items)) {
+      const amount = Number(rawAmt || 0);
+      if (!(amount > 0)) continue;
+      if (name === "sfl") {
+        if (Number(game?.balance || 0) < amount) return false;
+        continue;
+      }
+      if (name === "coins") {
+        if (Number(game?.coins || 0) < amount) return false;
+        continue;
+      }
+      if (Number(game?.inventory?.[name] || 0) < amount) return false;
+    }
+    return true;
+  }
+  function deliveryManualDeliverBlockReason(order, game, now = Date.now()) {
+    if (!order || !order.id) return "Đơn không hợp lệ";
+    if (order.completedAt) return "Đã giao";
+    if (Number(order.readyAt || 0) > now) return "Chưa đến giờ mở";
+    const npc = String(order.from || "").toLowerCase();
+    if (Number(order.reward?.sfl || 0) > 0 && game?.ban?.status === "investigating") return "Đơn FLOWER tạm khóa";
+    if (DELIVERY_REPUTATION_NPCS.has(npc) && !deliveryHasCropkeeper(game, now)) return "Chưa đủ uy tín Cropkeeper";
+    const items = order.items || {};
+    for (const [name, rawAmt] of Object.entries(items)) {
+      const amount = Number(rawAmt || 0);
+      if (!(amount > 0)) continue;
+      if (name === "sfl") {
+        if (Number(game?.balance || 0) < amount) return `Thiếu FLOWER (${Number(game?.balance || 0).toFixed(2)}/${amount})`;
+        continue;
+      }
+      if (name === "coins") {
+        if (Number(game?.coins || 0) < amount) return `Thiếu Coins (${Math.floor(Number(game?.coins || 0))}/${amount})`;
+        continue;
+      }
+      const owned = Number(game?.inventory?.[name] || 0);
+      if (owned < amount) return `Thiếu ${name} (${Math.floor(owned)}/${amount})`;
+    }
+    return null;
+  }
   const DELIVERY_TICKET_REWARDS = {
     "pumpkin' pete": 1, bert: 2, miranda: 2, finley: 2, raven: 4,
     finn: 5, timmy: 5, cornwell: 3, tywin: 10, jester: 4, pharaoh: 6,
@@ -684,8 +796,135 @@
     }
     return queueFallback;
   }
+  function deliveryAttachImgFallback(img, urls, onExhausted) {
+    let idx = 0;
+    img.src = urls[0];
+    img.addEventListener("error", () => {
+      idx++;
+      if (idx < urls.length) img.src = urls[idx];
+      else if (typeof onExhausted === "function") onExhausted();
+    });
+  }
+  function deliveryToggleNpc(npcName) {
+    const npc = String(npcName || "").trim().toLowerCase();
+    if (!npc || typeof deliveryDisabledNpcs === "undefined") return false;
+    const wasDisabled = deliveryDisabledNpcs.has(npc);
+    if (wasDisabled) deliveryDisabledNpcs.delete(npc);
+    else deliveryDisabledNpcs.add(npc);
+    if (typeof renderDeliveryNpcControls === "function") renderDeliveryNpcControls();
+    if (typeof saveSettings === "function") saveSettings();
+    deliveryRenderSig = "";
+    nextDeliveryCheck = 0;
+    if (renderDeliveryOrders._lastGame) renderDeliveryOrders(renderDeliveryOrders._lastGame, Date.now(), true);
+    return wasDisabled;
+  }
+  function deliveryManualAction(mode, orderId) {
+    if ((mode !== "deliver" && mode !== "skip") || !orderId) return false;
+    const label = uiEl("delivery-status");
+    if (deliveryTask) {
+      if (label) label.textContent = "Delivery: đang xử lý đơn khác; chờ hoàn tất...";
+      return false;
+    }
+    const dialogSnap = errorDialogSnapshot();
+    if (dialogSnap.blocked || danger()) {
+      if (label) label.textContent = "Delivery: game đang có hộp thoại chặn; chưa thể thao tác.";
+      return false;
+    }
+    const nodes = fibers(reactRoot());
+    const context = gameContext(nodes);
+    const service = context?.gameService;
+    const snapshot = service?.getSnapshot?.() ?? service?.state;
+    const c = snapshot?.context;
+    const game = c?.state;
+    if (!service || !game || c.visitorId !== undefined || !snapshot.matches?.("playing") || !game.bumpkin) {
+      if (label) label.textContent = "Delivery: game chưa sẵn sàng để thao tác thủ công.";
+      return false;
+    }
+    const now = Date.now();
+    const orders = Array.isArray(game.delivery?.orders) ? game.delivery.orders : [];
+    const order = orders.find(o => o.id === orderId);
+    if (!order) {
+      if (deliverySelectedOrderId === orderId) deliverySelectedOrderId = null;
+      deliveryRenderSig = "";
+      renderDeliveryOrders(game, now, true);
+      return false;
+    }
+    const bridge = typeof gameBridge === "function" ? gameBridge(nodes) : null;
+    const dispatch = bridge?.dispatch ? (evt => bridge.dispatch(evt)) : (evt => service.send(evt));
+    if (mode === "deliver") {
+      const block = deliveryManualDeliverBlockReason(order, game, now);
+      if (block) {
+        if (label) label.textContent = `Delivery: không thể giao (${block}).`;
+        return false;
+      }
+      deliveryTask = { mode: "deliver", id: order.id, npc: order.from, at: now, farmId: c.farmId, url: location.href, manual: true };
+      if (label) label.textContent = `Delivery: đang giao thủ công cho ${order.from}...`;
+      log(`Delivery: giao thủ công đơn ${order.from}...`, "info");
+      dispatch({ type: "order.delivered", id: order.id, friendship: true });
+    } else {
+      if (!deliveryCanSkipOrder(order, now)) {
+        if (label) label.textContent = "Delivery: đơn chưa đủ 24 giờ để bỏ qua.";
+        return false;
+      }
+      deliveryTask = { mode: "skip", id: order.id, npc: order.from, reason: "Thủ công", at: now, farmId: c.farmId, url: location.href, manual: true };
+      if (label) label.textContent = `Delivery: đang bỏ qua thủ công đơn ${order.from}...`;
+      log(`Delivery: bỏ qua thủ công đơn ${order.from}...`, "info");
+      dispatch({ type: "order.skipped", id: order.id });
+    }
+    if (typeof _snapTick === "number") _snapTick = -1;
+    deliveryRenderSig = "";
+    renderDeliveryOrders(game, now, true);
+    if (typeof running !== "undefined" && !running) {
+      if (deliveryManualPoll) { clearTimeout(deliveryManualPoll); deliveryManualPoll = null; }
+      const pollManual = () => {
+        deliveryManualPoll = null;
+        if (!deliveryTask || !deliveryTask.manual) return;
+        const task = deliveryTask;
+        const pNodes = fibers(reactRoot());
+        const pCtx = gameContext(pNodes);
+        const pSvc = pCtx?.gameService;
+        const pSnap = pSvc?.getSnapshot?.() ?? pSvc?.state;
+        const pC = pSnap?.context;
+        const pGame = pC?.state;
+        if (!pSvc || !pGame || pC.visitorId !== undefined || pC.farmId !== task.farmId || location.href !== task.url) {
+          deliveryTask = null;
+          deliveryRenderSig = "";
+          return;
+        }
+        const pOrders = Array.isArray(pGame.delivery?.orders) ? pGame.delivery.orders : [];
+        const curOrder = pOrders.find(o => o.id === task.id);
+        const confirmed = task.mode === "skip" ? !curOrder : (!curOrder || Boolean(curOrder.completedAt));
+        if (confirmed) {
+          log(task.mode === "skip"
+            ? `Delivery: đã bỏ qua thủ công đơn ${task.npc}.`
+            : `Delivery: đã giao thủ công đơn cho ${task.npc}.`, "success");
+          deliveryTask = null;
+          if (task.mode === "skip" && deliverySelectedOrderId === task.id) deliverySelectedOrderId = null;
+          if (pC.actions?.length) {
+            const pBridge = typeof gameBridge === "function" ? gameBridge(pNodes) : null;
+            const pDispatch = pBridge?.dispatch ? (evt => pBridge.dispatch(evt)) : (evt => pSvc.send(evt));
+            try { pDispatch({ type: "SAVE" }); } catch {}
+          }
+          deliveryRenderSig = "";
+          renderDeliveryOrders(pGame, Date.now(), true);
+          return;
+        }
+        if (Date.now() - task.at > 15000) {
+          log(`Delivery: quá thời gian xác nhận thao tác thủ công (${task.npc}).`, "warn");
+          deliveryTask = null;
+          deliveryRenderSig = "";
+          renderDeliveryOrders(pGame, Date.now(), true);
+          return;
+        }
+        deliveryManualPoll = setTimeout(pollManual, 400);
+      };
+      deliveryManualPoll = setTimeout(pollManual, 400);
+    }
+    return true;
+  }
   function renderDeliveryOrders(game, now = Date.now(), force = false) {
     const listEl = uiEl("delivery-orders-list");
+    const detailEl = uiEl("delivery-detail-panel");
     const statusEl = uiEl("delivery-status");
     if (!listEl) return;
     renderDeliveryOrders._lastGame = game;
@@ -697,6 +936,14 @@
     if (cfg.profitOnly) refreshDeliveryPrices(false);
     const orders = Array.isArray(game?.delivery?.orders) ? game.delivery.orders : [];
     const filter = typeof deliveryFilter !== "undefined" ? deliveryFilter : "all";
+    const chapterTicket = deliveryChapterTicketInfo(now);
+    const rawIconBase = "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets";
+    const gaIconBase = "https://sunflower-land.com/game-assets";
+    const confirmIconUrl = `${gaIconBase}/icons/confirm.png`;
+    const heartIconUrl = `${rawIconBase}/icons/delivery_heart.webp`;
+    const medalIconUrl = `${rawIconBase}/icons/red_medal_short.webp`;
+    const flowerIconUrl = `${rawIconBase}/icons/flower_token.webp`;
+    const coinsIconUrl = `${gaIconBase}/ui/coins.png`;
     const rows = deliverySortOrders(orders, game, cfg, now).map(({ order, cat, econ }) => {
       const reason = deliveryBlockedReason(order, game, cfg, now, econ);
       const completed = Boolean(order.completedAt);
@@ -704,11 +951,20 @@
       const items = Object.entries(order.items || {}).filter(([, v]) => Number(v || 0) > 0).map(([k, v]) => {
         const amt = Number(v);
         const have = k === "sfl" ? Number(game?.balance || 0) : k === "coins" ? Number(game?.coins || 0) : Number(game?.inventory?.[k] || 0);
-        return { name: k, amount: amt, short: !completed && have < amt };
+        return { name: k, amount: amt, have, short: !completed && have < amt };
       });
+      const hasItems = deliveryHasOrderItems(order, game);
+      const manualBlock = deliveryManualDeliverBlockReason(order, game, now);
+      const canSkip = deliveryCanSkipOrder(order, now);
       const rew = deliveryEffectiveReward(order, game, now, cfg.coinsPerFlower);
+      const rewardAmountText = cat === "ticket"
+        ? String(rew.tickets)
+        : cat === "sfl"
+          ? rew.rewardSfl.toFixed(2)
+          : String(Math.round(rew.rewardCoins));
+      const rewardIconUrl = cat === "ticket" ? chapterTicket.icon : cat === "sfl" ? flowerIconUrl : coinsIconUrl;
       const rewardLabel = cat === "ticket"
-        ? `${rew.tickets} Vé`
+        ? `${rew.tickets} ${chapterTicket.name}`
         : cat === "sfl"
           ? `${rew.rewardSfl.toFixed(2)} FLOWER`
           : `${Math.round(rew.rewardCoins)} Coins`;
@@ -717,13 +973,20 @@
           ? `${econ.costPerTicket.toFixed(2)}🌸/vé${econ.boosted ? "⚡" : ""}`
           : `${econ.profit >= 0 ? "+" : ""}${econ.profit.toFixed(2)}🌸${econ.boosted ? "⚡" : ""}`;
       const profitCls = cat === "ticket" ? "ticket" : econ.profit > 0 ? "pos" : "neg";
-      return { id: order.id, npc: order.from || "?", cat, state, items, rewardLabel, profitText, profitCls, completed, reason };
+      return {
+        id: order.id, order, npc: order.from || "?", cat, state, items, hasItems, manualBlock, canSkip,
+        rewardAmountText, rewardIconUrl, rewardLabel, profitText, profitCls, econ, rew, completed, reason,
+      };
     });
+    if (deliverySelectedOrderId && !rows.some(r => r.id === deliverySelectedOrderId)) {
+      deliverySelectedOrderId = null;
+    }
     const readyCount = rows.filter(r => r.state === "ready").length;
     const doneCount = rows.filter(r => r.state === "done").length;
     const skipCount = rows.filter(r => r.state === "skip").length;
     const filtered = filter === "all" ? rows : rows.filter(r => r.state === filter);
-    const sig = `${enabled.delivery ? 1 : 0}|${filter}|${deliveryPrices.fetchedAt}|${rows.map(r => `${r.id}:${r.reason || "OK"}:${r.rewardLabel}:${r.profitText}:${r.items.map(i => i.short ? 1 : 0).join("")}`).join("|")}`;
+    const disabledCount = typeof deliveryDisabledNpcs !== "undefined" ? deliveryDisabledNpcs.size : 0;
+    const sig = `${enabled.delivery ? 1 : 0}|${filter}|${deliverySelectedOrderId || ""}|${deliveryTask ? deliveryTask.id : ""}|${disabledCount}|${chapterTicket.name}|${deliveryPrices.fetchedAt}|${rows.map(r => `${r.id}:${r.reason || "OK"}:${r.manualBlock || "OK"}:${r.canSkip ? 1 : 0}:${r.rewardAmountText}:${r.profitText}:${r.items.map(i => `${Math.floor(i.have)}/${i.short ? 1 : 0}`).join(",")}`).join("|")}`;
     if (sig === deliveryRenderSig) return;
     deliveryRenderSig = sig;
     const filterBar = uiEl("delivery-filter-bar");
@@ -739,84 +1002,250 @@
       statusEl.textContent = !orders.length ? "Delivery: chưa đọc được bảng đơn."
         : `${enabled.delivery ? "Delivery đang bật" : "Delivery đang tắt"} · ${readyCount} sẵn sàng · ${doneCount}/${orders.length} đã giao.`;
     }
+    if (detailEl) {
+      const sel = deliverySelectedOrderId ? rows.find(r => r.id === deliverySelectedOrderId) : null;
+      if (!sel) {
+        detailEl.hidden = true;
+        detailEl.replaceChildren();
+      } else {
+        detailEl.hidden = false;
+        const head = document.createElement("div");
+        head.className = "delivery-detail-head";
+        const avatar = document.createElement("img");
+        avatar.className = "delivery-detail-avatar";
+        avatar.alt = sel.npc;
+        avatar.loading = "lazy";
+        deliveryAttachImgFallback(avatar, deliveryNpcAvatarUrls(sel.npc));
+        const titleWrap = document.createElement("div");
+        titleWrap.className = "delivery-detail-title";
+        const npcNameEl = document.createElement("div");
+        npcNameEl.className = "delivery-detail-npc";
+        npcNameEl.textContent = sel.npc;
+        const rewEl = document.createElement("div");
+        rewEl.className = "delivery-detail-reward";
+        const rewImg = document.createElement("img");
+        rewImg.alt = "";
+        rewImg.loading = "lazy";
+        deliveryAttachImgFallback(rewImg, [sel.rewardIconUrl]);
+        rewEl.append(document.createTextNode(`+${sel.rewardLabel}${sel.rew.boosted ? " ⚡" : ""}`), rewImg);
+        titleWrap.append(npcNameEl, rewEl);
+        const closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.className = "delivery-detail-close";
+        closeBtn.dataset.uiOnly = "true";
+        closeBtn.textContent = "×";
+        closeBtn.title = "Đóng chi tiết";
+        closeBtn.addEventListener("click", () => {
+          deliverySelectedOrderId = null;
+          deliveryRenderSig = "";
+          renderDeliveryOrders(renderDeliveryOrders._lastGame || game, Date.now(), true);
+        });
+        head.append(avatar, titleWrap, closeBtn);
+
+        const itemsWrap = document.createElement("div");
+        itemsWrap.className = "delivery-detail-items";
+        for (const item of sel.items) {
+          const chip = document.createElement("span");
+          chip.className = `delivery-detail-chip${item.short ? " short" : ""}`;
+          const urls = deliveryItemIcons(item.name);
+          if (urls.length) {
+            const img = document.createElement("img");
+            img.alt = "";
+            img.loading = "lazy";
+            deliveryAttachImgFallback(img, urls, () => img.remove());
+            chip.append(img);
+          }
+          const haveText = item.name === "sfl" ? item.have.toFixed(2) : String(Math.floor(item.have));
+          chip.append(document.createTextNode(`${item.name}: ${haveText}/${item.amount}`));
+          itemsWrap.append(chip);
+        }
+
+        const metaRow = document.createElement("div");
+        metaRow.className = "delivery-detail-meta";
+        const econSpan = document.createElement("span");
+        if (cfg.prices) {
+          econSpan.textContent = sel.cat === "ticket"
+            ? `Chi phí: ${sel.econ.cost.toFixed(2)}🌸 (${sel.econ.costPerTicket.toFixed(2)}🌸/vé)`
+            : `Chi phí: ${sel.econ.cost.toFixed(2)}🌸 · Thưởng: ${sel.econ.rewardFlower.toFixed(2)}🌸 (${sel.profitText})`;
+        } else {
+          econSpan.textContent = "Chưa có giá P2P";
+        }
+        const statusPill = document.createElement("span");
+        statusPill.className = `delivery-detail-status ${sel.state}`;
+        statusPill.textContent = sel.completed ? "Đã giao" : sel.reason || "Sẵn sàng giao";
+        metaRow.append(econSpan, statusPill);
+
+        const actionsRow = document.createElement("div");
+        actionsRow.className = "delivery-detail-actions";
+        const deliverBtn = document.createElement("button");
+        deliverBtn.type = "button";
+        deliverBtn.dataset.uiOnly = "true";
+        deliverBtn.className = sel.manualBlock ? "" : "primary";
+        deliverBtn.textContent = deliveryTask?.id === sel.id && deliveryTask.mode === "deliver" ? "Đang giao..." : "Giao ngay";
+        deliverBtn.disabled = Boolean(sel.manualBlock) || Boolean(deliveryTask);
+        deliverBtn.title = sel.manualBlock || "Gửi giao đơn ngay lập tức";
+        deliverBtn.addEventListener("click", () => deliveryManualAction("deliver", sel.id));
+
+        const skipBtn = document.createElement("button");
+        skipBtn.type = "button";
+        skipBtn.dataset.uiOnly = "true";
+        skipBtn.className = sel.canSkip ? "warn" : "";
+        skipBtn.textContent = deliveryTask?.id === sel.id && deliveryTask.mode === "skip" ? "Đang skip..." : "Skip";
+        skipBtn.disabled = !sel.canSkip || Boolean(deliveryTask);
+        if (sel.completed) {
+          skipBtn.title = "Đơn đã giao";
+        } else if (!sel.canSkip) {
+          const created = Number(sel.order?.createdAt || 0);
+          const remMs = created > 0 ? Math.max(0, created + 86400000 - now) : 0;
+          const remH = remMs > 0 ? Math.ceil(remMs / 3600000) : 24;
+          skipBtn.title = `Chưa đủ 24 giờ để bỏ qua (còn ~${remH}g)`;
+        } else {
+          skipBtn.title = "Bỏ qua đơn hàng này";
+        }
+        skipBtn.addEventListener("click", () => deliveryManualAction("skip", sel.id));
+
+        const npcKey = String(sel.npc || "").toLowerCase();
+        const isNpcOff = typeof deliveryDisabledNpcs !== "undefined" && deliveryDisabledNpcs.has(npcKey);
+        const npcBtn = document.createElement("button");
+        npcBtn.type = "button";
+        npcBtn.dataset.uiOnly = "true";
+        npcBtn.className = isNpcOff ? "npc-off" : "";
+        npcBtn.textContent = isNpcOff ? "Bật NPC" : "Tắt NPC";
+        npcBtn.title = isNpcOff ? `Bật lại tự động giao cho ${sel.npc}` : `Tắt tự động giao cho ${sel.npc}`;
+        npcBtn.addEventListener("click", () => deliveryToggleNpc(sel.npc));
+
+        actionsRow.append(deliverBtn, skipBtn, npcBtn);
+        detailEl.replaceChildren(head, itemsWrap, metaRow, actionsRow);
+      }
+    }
     const sections = [
-      ["sfl", "delivery-sfl", "FLOWER"],
-      ["coins", "delivery-coins", "Coins"],
-      ["ticket", "delivery-ticket", "Tickets"],
+      ["sfl", "delivery-sfl", "FLOWER", false],
+      ["coins", "delivery-coins", "Coins", true],
+      ["ticket", chapterTicket.panelKey, chapterTicket.name, true],
     ];
     const frag = [];
-    for (const [catKey, iconKey, title] of sections) {
+    for (const [catKey, iconKey, title, showMedal] of sections) {
       const list = filtered.filter(r => r.cat === catKey);
       if (!list.length) continue;
       const sec = document.createElement("div");
       sec.className = "delivery-section";
+      const headRow = document.createElement("div");
+      headRow.className = "delivery-section-row";
       const head = document.createElement("div");
       head.className = "delivery-section-head";
       if (typeof createPanelGameIcon === "function") {
         head.append(createPanelGameIcon(iconKey, title[0]));
       }
       head.append(document.createTextNode(`${title} (${list.length})`));
+      headRow.append(head);
+      if (showMedal) {
+        const medal = document.createElement("img");
+        medal.className = "delivery-section-medal";
+        medal.alt = "";
+        medal.loading = "lazy";
+        deliveryAttachImgFallback(medal, [medalIconUrl], () => medal.remove());
+        headRow.append(medal);
+      }
       const grid = document.createElement("div");
       grid.className = "delivery-board-grid";
       for (const r of list) {
+        const isSel = r.id === deliverySelectedOrderId;
         const card = document.createElement("div");
-        card.className = `delivery-card ${r.state}`;
+        card.className = `delivery-card ${r.state}${isSel ? " selected" : ""}`;
+        card.dataset.orderId = r.id;
+        card.title = `${r.npc} · ${r.rewardLabel}${r.reason ? ` · ${r.reason}` : r.completed ? " · Đã giao" : " · Sẵn sàng"}`;
+        card.addEventListener("click", () => {
+          deliverySelectedOrderId = deliverySelectedOrderId === r.id ? null : r.id;
+          deliveryRenderSig = "";
+          renderDeliveryOrders(renderDeliveryOrders._lastGame || game, Date.now(), true);
+        });
+        if (isSel) {
+          for (const pos of ["tl", "tr", "bl", "br"]) {
+            const cEl = document.createElement("span");
+            cEl.className = `delivery-sel-corner ${pos}`;
+            card.append(cEl);
+          }
+        }
         const top = document.createElement("div");
-        top.className = "delivery-card-head";
-        const npcSpan = document.createElement("span");
-        npcSpan.className = "delivery-order-npc";
-        npcSpan.textContent = r.npc;
-        npcSpan.title = r.npc;
-        top.append(npcSpan);
+        top.className = "delivery-card-top";
         if (r.profitText) {
           const prof = document.createElement("span");
           prof.className = `delivery-profit ${r.profitCls}`;
           prof.textContent = r.profitText;
           top.append(prof);
         }
-        const body = document.createElement("div");
-        body.className = "delivery-card-body";
+        if (!r.completed && r.hasItems) {
+          const heart = document.createElement("img");
+          heart.className = "delivery-card-heart";
+          heart.alt = "";
+          heart.loading = "lazy";
+          heart.title = "Kho đã đủ vật phẩm";
+          deliveryAttachImgFallback(heart, [heartIconUrl], () => heart.remove());
+          top.append(heart);
+        }
+        const stage = document.createElement("div");
+        stage.className = "delivery-card-stage";
+        const avatar = document.createElement("img");
+        avatar.className = "delivery-npc-avatar";
+        avatar.alt = r.npc;
+        avatar.loading = "lazy";
+        deliveryAttachImgFallback(avatar, deliveryNpcAvatarUrls(r.npc));
+        const itemsWrap = document.createElement("div");
+        itemsWrap.className = "delivery-card-items";
         for (const item of r.items) {
           const chip = document.createElement("span");
           chip.className = `delivery-card-item${item.short ? " short" : ""}`;
-          chip.title = `${item.amount} ${item.name}`;
+          chip.title = `${item.amount} ${item.name} (có ${item.name === "sfl" ? item.have.toFixed(2) : Math.floor(item.have)})`;
           const urls = deliveryItemIcons(item.name);
           const qtySpan = document.createElement("span");
+          qtySpan.className = "delivery-item-qty";
           qtySpan.textContent = `×${item.amount}`;
           if (urls.length) {
-            let idx = 0;
             const img = document.createElement("img");
-            img.src = urls[0];
             img.alt = "";
             img.loading = "lazy";
-            img.onerror = () => {
-              idx++;
-              if (idx < urls.length) img.src = urls[idx];
-              else { img.remove(); qtySpan.textContent = `${item.amount} ${item.name}`; }
-            };
+            deliveryAttachImgFallback(img, urls, () => {
+              img.remove();
+              chip.classList.add("text-only");
+              qtySpan.className = "";
+              qtySpan.textContent = `${item.amount} ${item.name}`;
+            });
             chip.append(img, qtySpan);
           } else {
+            chip.classList.add("text-only");
+            qtySpan.className = "";
             qtySpan.textContent = `${item.amount} ${item.name}`;
             chip.append(qtySpan);
           }
-          body.append(chip);
+          itemsWrap.append(chip);
         }
+        stage.append(avatar, itemsWrap);
         const bar = document.createElement("div");
         bar.className = `delivery-card-bar ${r.state}`;
         if (r.completed) {
-          bar.textContent = "✓";
+          const chk = document.createElement("img");
+          chk.alt = "✓";
+          chk.loading = "lazy";
+          deliveryAttachImgFallback(chk, [confirmIconUrl], () => {
+            chk.remove();
+            bar.textContent = "✓";
+          });
+          bar.append(chk);
           bar.title = `Đã giao · ${r.rewardLabel}`;
-        } else if (!r.reason) {
-          bar.textContent = r.rewardLabel;
-          bar.title = `Sẵn sàng · Thưởng ${r.rewardLabel}`;
         } else {
-          bar.textContent = r.reason;
-          bar.title = `${r.reason} · Thưởng ${r.rewardLabel}`;
+          const amtSpan = document.createElement("span");
+          amtSpan.textContent = r.rewardAmountText;
+          const rewImg = document.createElement("img");
+          rewImg.alt = "";
+          rewImg.loading = "lazy";
+          deliveryAttachImgFallback(rewImg, [r.rewardIconUrl], () => rewImg.remove());
+          bar.append(amtSpan, rewImg);
+          bar.title = r.reason ? `${r.reason} · Thưởng ${r.rewardLabel}` : `Sẵn sàng · Thưởng ${r.rewardLabel}`;
         }
-        card.append(top, body, bar);
+        card.append(top, stage, bar);
         grid.append(card);
       }
-      sec.append(head, grid);
+      sec.append(headRow, grid);
       frag.push(sec);
     }
     listEl.replaceChildren(...frag);
@@ -873,6 +1302,10 @@
       const task = deliveryTask;
       if (Date.now() - task.at > 15000) {
         deliveryTask = null;
+        if (task.manual && typeof running !== "undefined" && !running) {
+          log(`Delivery: quá thời gian xác nhận thao tác thủ công (${task.npc}).`, "warn");
+          return false;
+        }
         if (typeof uiEl === "function" && uiEl("auto-recover")?.checked) {
           log(`Delivery: quá thời gian xác nhận (${task.npc}); tự phục hồi sau 60s.`, "warn");
           nextDeliveryCheck = Date.now() + 60000;

@@ -242,3 +242,36 @@ test("013-panel-icons: all PANEL_GAME_ICONS URLs exist in sunnyside.ts / local a
     verifyUrlExists(urls[0], localAssets, sunnysidePaths);
   }
 });
+
+test("014-delivery-game-ui: new Delivery UI icons exist in PANEL_GAME_ICONS & local assets/, and renderDeliveryOrders is CSP-safe", (t) => {
+  const start = source.indexOf("  const PANEL_GA =");
+  const end = source.indexOf("  function panelIconHtml(", start);
+  const panelIcons = new Function(`${source.slice(start, end)}; return PANEL_GAME_ICONS;`)();
+  const requiredKeys = [
+    "delivery-confirm",
+    "delivery-heart",
+    "delivery-medal",
+    "delivery-npc-fallback",
+    "delivery-ticket-duende",
+    "delivery-ticket-ascension",
+    "delivery-ticket-salt",
+  ];
+  for (const k of requiredKeys) {
+    assert.ok(panelIcons[k], `Missing PANEL_GAME_ICONS key: ${k}`);
+  }
+
+  const rStart = source.indexOf("  function renderDeliveryOrders(");
+  const rEnd = source.indexOf("  function tickDelivery(", rStart);
+  assert.ok(rStart > 0 && rEnd > rStart, "renderDeliveryOrders block must exist");
+  const renderFn = source.slice(rStart, rEnd);
+  assert.equal(/\.onerror\s*=|onerror\s*=/i.test(renderFn), false, "renderDeliveryOrders must not assign .onerror or inline onerror=");
+
+  if (!HAS_LOCAL_ASSETS) {
+    t.skip("local assets/ folder not present");
+    return;
+  }
+  const { localAssets, sunnysidePaths } = buildLocalAssetIndex();
+  for (const k of requiredKeys) {
+    verifyUrlExists(panelIcons[k], localAssets, sunnysidePaths);
+  }
+});

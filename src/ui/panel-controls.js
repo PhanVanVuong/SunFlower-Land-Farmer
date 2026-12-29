@@ -1262,6 +1262,8 @@
     for (const b of uiEl("delivery-filter-bar").querySelectorAll("button[data-filter]"))
       b.classList.toggle("active", b === btn);
     deliveryRenderSig = "";
+    if (typeof renderDeliveryOrders === "function" && renderDeliveryOrders._lastGame)
+      renderDeliveryOrders(renderDeliveryOrders._lastGame, Date.now(), true);
   });
   uiEl("delivery-price-refresh")?.addEventListener("click", () => {
     if (typeof refreshDeliveryPrices === "function") refreshDeliveryPrices(true);
