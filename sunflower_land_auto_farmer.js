@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.57
+// @version      1.5.58
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -476,6 +476,93 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     }
   }
 
+  const PANEL_GA = "https://sunflower-land.com/game-assets";
+  const PANEL_RAW = "https://raw.githubusercontent.com/sunflower-land/sunflower-land/main/src/assets";
+  const PANEL_GAME_ICONS = Object.freeze({
+    "tab-farm": `${PANEL_GA}/icons/plant.png`,
+    "tab-mining": `${PANEL_GA}/tools/stone_pickaxe.png`,
+    "tab-care": `${PANEL_GA}/resources/animals/chicken.png`,
+    "tab-cooking": `${PANEL_GA}/buildings/fire_pit.png`,
+    "tab-craft": `${PANEL_GA}/tools/hammer.png`,
+    "tab-delivery": `${PANEL_GA}/icons/basket.png`,
+    "tab-social": `${PANEL_GA}/icons/heart.png`,
+    "tab-settings": `${PANEL_GA}/icons/settings.png`,
+    crop: `${PANEL_GA}/crops/sprout.webp`,
+    fruit: `${PANEL_RAW}/resources/apple.png`,
+    flower: `${PANEL_RAW}/flowers/red_pansy.webp`,
+    speed: `${PANEL_GA}/icons/stopwatch.png`,
+    wood: `${PANEL_GA}/resources/tree.png`,
+    stone: `${PANEL_GA}/resources/stone.png`,
+    saltNode: `${PANEL_GA}/tools/salt_rake.webp`,
+    hen: `${PANEL_GA}/buildings/hen_house.png`,
+    pet: `${PANEL_GA}/buildings/pet_house_red.webp`,
+    honey: `${PANEL_RAW}/resources/honey.png`,
+    compost: `${PANEL_GA}/composters/composter_basic.webp`,
+    firepit: `${PANEL_GA}/buildings/fire_pit.png`,
+    kitchen: `${PANEL_GA}/buildings/kitchen.png`,
+    bakery: `${PANEL_GA}/buildings/bakery.png`,
+    deli: `${PANEL_GA}/buildings/deli.png`,
+    smoothie: `${PANEL_RAW}/food/purple_smoothie.png`,
+    fishmarket: `${PANEL_GA}/buildings/fish_market.webp`,
+    salt: `${PANEL_GA}/buildings/aging_shed_1.webp`,
+    crafting: `${PANEL_RAW}/buildings/crafting_table.webp`,
+    delivery: `${PANEL_GA}/buildings/bounty_board.png`,
+    social: `${PANEL_GA}/icons/player.png`,
+    gift: `${PANEL_RAW}/icons/gift.png`,
+    priority: `${PANEL_GA}/icons/drag.png`,
+    power: `${PANEL_GA}/icons/lightning.png`,
+    map: `${PANEL_GA}/icons/world.webp`,
+    backup: `${PANEL_RAW}/icons/save.webp`,
+    general: `${PANEL_GA}/icons/settings.png`,
+    "hen-care": `${PANEL_GA}/icons/heart.png`,
+    "hen-feed": `${PANEL_GA}/animals/foods/omnifeed.webp`,
+    "hen-food-kernel": `${PANEL_GA}/animals/foods/kernel_blend_v2.webp`,
+    "hen-food-hay": `${PANEL_GA}/animals/foods/hay.webp`,
+    "hen-food-barley": `${PANEL_GA}/animals/foods/nutri_barley_v2.webp`,
+    "hen-food-mixed": `${PANEL_GA}/animals/foods/mixed_grain_v2.webp`,
+    "hen-collect": `${PANEL_GA}/resources/animals/egg.png`,
+    "hen-cure": `${PANEL_GA}/animals/foods/barn_delight.webp`,
+    "hen-bounty-ticket": `${PANEL_RAW}/icons/ticket.png`,
+    "hen-bounty-coins": `${PANEL_GA}/ui/coins.png`,
+    "hen-auto-buy": `${PANEL_GA}/resources/animals/chicken.png`,
+    "auto-buy-axe": `${PANEL_GA}/tools/axe.png`,
+    "auto-buy-pickaxe": `${PANEL_GA}/tools/stone_pickaxe.png`,
+    "auto-buy-salt-rake": `${PANEL_GA}/tools/salt_rake.webp`,
+    "auto-daily-shipment": `${PANEL_RAW}/icons/chest.png`,
+    "auto-axe-restock": `${PANEL_RAW}/icons/gem.webp`,
+    "buy-seed-crop": `${PANEL_GA}/icons/seeds.png`,
+    "buy-seed-fruit": `${PANEL_RAW}/resources/apple.png`,
+    "buy-seed-flower": `${PANEL_RAW}/flowers/sunpetal_seed.webp`,
+    "auto-harvest-flower": `${PANEL_RAW}/flowers/red_pansy.webp`,
+    "auto-plant-flower": `${PANEL_GA}/icons/seedling.png`,
+    "auto-map-view": `${PANEL_GA}/icons/world.webp`,
+    "compost-bin": `${PANEL_GA}/composters/composter_basic.webp`,
+    "compost-turbo": `${PANEL_GA}/composters/composter_advanced.webp`,
+    "compost-premium": `${PANEL_GA}/composters/composter_expert.webp`,
+    "auto-next-seed": `${PANEL_GA}/icons/arrow_right.png`,
+    "auto-recover": `${PANEL_GA}/icons/confirm.png`,
+    "auto-continue-disaster": `${PANEL_GA}/icons/sunflorea.png`,
+    "auto-close-dialog": `${PANEL_GA}/icons/close.png`,
+    "auto-daily-reward": `${PANEL_RAW}/icons/letter.png`,
+    "auto-reward-box": `${PANEL_RAW}/icons/chest.png`,
+    "auto-love-island": `${PANEL_RAW}/rewardBoxes/bronze_love_box.webp`,
+    "auto-gift-claim": `${PANEL_RAW}/icons/gift.png`,
+    "auto-gift-send": `${PANEL_RAW}/icons/love_letter.png`,
+    "auto-solve-captcha": `${PANEL_GA}/icons/search.png`,
+    "anti-ban-jitter": `${PANEL_GA}/icons/timer.png`,
+    "anti-ban-break": `${PANEL_GA}/icons/sleeping.webp`,
+    "auto-reload": `${PANEL_GA}/icons/stopwatch.png`,
+    "auto-giant-fruit": `${PANEL_RAW}/resources/orange.png`,
+    "pet-wake": `${PANEL_GA}/icons/heart.png`,
+    "pet-feed": `${PANEL_RAW}/food/pumpkin_soup.png`,
+    "pet-auto-cook": `${PANEL_GA}/buildings/fire_pit.png`,
+  });
+  function panelIconHtml(key, fallback = "") {
+    const src = PANEL_GAME_ICONS[key];
+    if (!src) return fallback;
+    const fb = String(fallback || "").replace(/"/g, "&quot;");
+    return `<img class="panel-game-icon" src="${src}" alt="" loading="lazy" data-fallback="${fb}">`;
+  }
   const host = document.createElement("div");
   host.id = "sfl-auto-farmer";
   host.style.cssText = "position:fixed;right:12px;top:80px;z-index:2147483647;display:block;visibility:visible;opacity:1";
@@ -492,7 +579,8 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
       button,input,select{font:inherit}button{cursor:pointer;border:1px solid var(--line);background:#22332e;color:var(--text);border-radius:8px;padding:7px 10px;margin:0;min-height:30px}button:hover{background:#30493c;border-color:#7c9c6e}button:disabled{opacity:.4;cursor:default}
       .header-actions{display:flex;align-items:center;gap:4px;flex:none}#mini-toggle-btn,#width-btn,#minimize-btn{flex:none;width:26px;height:26px;min-height:26px;padding:0;background:transparent;color:var(--muted)}#mini-toggle-btn{display:none;font-size:11px;font-weight:700;background:var(--accent);border-color:var(--accent);color:#182813}#mini-toggle-btn.is-running{background:#352726;border-color:#66433b;color:#ffc4b7}#mini-toggle-btn.is-confirming{background:#7f1d1d;border-color:#ef4444;color:#fff}#width-btn{font-size:13px}#minimize-btn{font-size:18px;color:var(--text)}
       #panel-controls{flex-shrink:0;padding-bottom:6px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}.actions button{font-weight:700;min-height:32px}#start{background:var(--accent);border-color:var(--accent);color:#182813}#stop{color:#ffc4b7;background:#352726;border-color:#66433b}
-      .panel-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#0b1515;padding:3px;border-radius:10px;margin-top:7px;gap:3px}.panel-nav button{position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 2px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--muted);min-height:38px;line-height:1.15}.panel-nav button:hover{background:#182924;color:var(--text);border-color:#2c4237}.panel-nav button[aria-pressed=true]{background:#253a2b;color:#e5fad0;border-color:#4b6e4e;box-shadow:0 1px 4px #0005;font-weight:650}.panel-nav .tab-icon{font-size:13px;line-height:1}.panel-nav .tab-label{font-size:9.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.panel-nav button.has-active::after{content:"";position:absolute;top:4px;right:5px;width:5px;height:5px;border-radius:50%;background:#4ade80;box-shadow:0 0 5px #4ade80b3}
+      .panel-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#0b1515;padding:3px;border-radius:10px;margin-top:7px;gap:3px}.panel-nav button{position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 2px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--muted);min-height:38px;line-height:1.15}.panel-nav button:hover{background:#182924;color:var(--text);border-color:#2c4237}.panel-nav button[aria-pressed=true]{background:#253a2b;color:#e5fad0;border-color:#4b6e4e;box-shadow:0 1px 4px #0005;font-weight:650}.panel-nav .tab-icon{display:grid;place-items:center;height:18px;font-size:13px;line-height:1}.panel-nav .tab-label{font-size:9.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.panel-nav button.has-active::after{content:"";position:absolute;top:4px;right:5px;width:5px;height:5px;border-radius:50%;background:#4ade80;box-shadow:0 0 5px #4ade80b3}
+      .panel-game-icon{width:16px;height:16px;object-fit:contain;image-rendering:pixelated;flex:none;vertical-align:middle}.panel-nav .tab-icon .panel-game-icon{width:17px;height:17px}.panel-card>summary .panel-game-icon{width:16px;height:16px}.hen-option-icon .panel-game-icon,.option-icon .panel-game-icon{width:18px;height:18px}.hen-food-icon{display:grid;place-items:center;width:24px;height:24px;flex:none}.hen-food-icon .panel-game-icon{width:22px;height:22px}#group-priorities .priority-tile-icon{display:inline-grid;place-items:center;width:16px;height:16px;flex:none}#group-priorities .priority-tile-icon .panel-game-icon{width:15px;height:15px}
       #panel-content{min-height:0;flex:1 1 auto;overflow:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#4c6252 transparent;overscroll-behavior:contain;padding-right:3px}.toolbar{padding:0}
       .panel-card{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:0 0 5px;padding:0 9px;transition:border-color .15s}.panel-card.card-on{border-color:#3d6346}.panel-card>summary{display:flex;align-items:center;gap:6px;min-height:33px;list-style:none;font-weight:650;color:#dce9db;cursor:pointer;user-select:none}.panel-card>summary::-webkit-details-marker{display:none}.panel-card>summary::after{content:'›';margin-left:4px;color:#8ba08b;font-size:17px;line-height:1;flex:none}.panel-card>summary:not(:has(.card-pill))::after{margin-left:auto}.panel-card[open]>summary{color:var(--accent);border-bottom:1px solid var(--line);margin-bottom:7px}.panel-card[open]>summary::after{transform:rotate(90deg)}.panel-card[open]{padding-bottom:8px}
       .card-pill{margin-left:auto;flex:none;min-height:19px;height:19px;padding:0 7px;border-radius:999px;font-size:9px;font-weight:700;letter-spacing:.4px;border:1px solid #593333;background:#2b1919;color:#f8b4b4;line-height:1}.card-pill:hover{border-color:#ef4444;background:#3d2020}.card-pill.on{border-color:#348249;background:#163822;color:#86efac}.card-pill.on:hover{border-color:#4ade80;background:#1d4a2d}
@@ -714,7 +802,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     </style>
     <section>
       <div id="drag-handle" title="Giữ và kéo để di chuyển bảng">
-        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYAAABw4pVUAAAAAXNSR0IArs4c6QAACCVJREFUeJztnFtoFFccxr9ttRoUikqzxWa95lKEpO5DaRpjYiGpIrOiQaVC6wWrGAiapgkpVvsihoZIGkWwKFJaWyi2tDa7D9oGtGkJeYskVKK5VTfddi0xFsQLFacPu2ecmT0zOzs7M2dme36wZObMzNkz55vv/M9lNgCHw+FwOBwOh8PhcDgc9+BjXQA9Lh7YKOodX3f8gqvLbwbX3VA6EWjkkjCuuZFToVIRAJYuW246j1wQhskNjIyMKPZ7muqyFoOwvKEDSN7XwoULcWdqCgAQWLQo67ydYAbLL4/H4yIAlLaeAgDc++aYVVmLAHyxWEwhihdg5hAiBsHv9yvOGTvZYjr/pEsAmVPmzJljOj8neYZ1AexAJmbGHQTWMBEkHo8r9tXusAK5KLFYzPL87YKVQ3Sf3GyaKzvycRLmTZaVsYOG10RhLghHiasEsetpHjvZ4png7ipBOC4SxGttvV24RhBOAiZTJ0Pt9dJ0STwex1B7PXUeSzbiVqDnJto1XnKfow65eGCjSKbXh9rr055vRUV6SQzAQYfI1zmWLluOifExQ9dlWqFeE0CNow5Ri0BcUtP5XVqBdpwbxI5zg4a+J5Nz3YbjQZ1UvBVrH7mIo4JoiaCebPw/4+h6iHq9fGJ8TOpt+f1+9DTVUUVbM2OFtH3l8bW030M73yvLu446ZN3xC76J8TGQj5x4PI6azu+cLI5hqkqC4vtVr4tfbquzfQqGyVMjiiLu37+PWCyGnqY6kbgESDhFq6f0b81uAIAgCCnHXlyQ6qzP3ymTtjN1SPX6nSIACJs240xXV8rxPY2NaNkjWF5/zASZjEbx8NEjEj9SlnPTiaLm3R0HFPtyMQDzgvx5c1LznBu/9Vhef8xecigIBDA6Okp2fZCJohfkZ/acxdqu71PS/5oSJJeoxVje0AEcv2C6rCvKCnFtcFRz30qYz2XJFqgUT5vWtAkAXGrcpHlMLYYVXBscxYqyQgD2igEwbLIAqJst6TDZ0Gu6jELe0yoqKsroOlZNFlOHFAQCmD1rljpZusl4PK7rlHQQMbIZ5+xpbMwoPVuYOoQwGY3i5q1bKaeRDdKsGXULETEphA8AKisrzRUWQEXNXqksfT2nba0zpm8uEgoCAYUg/3zV8dqzz/kwd0szgETF+v3+jNxi9eh/SdEyAEBfj6XZpuAKhwBAdXFQBIDy/Dys/uAgZvacBQBJlEzf3ZK7A8jOIVUlQfFV/2wAQG0wUQ67Rv7Me1lINE3izzcGpIRfPm6Txhvkfd9snngzL+KRtZtToVJxW/Fj1Ab9KHz+nukyGIWlICJ0XpgTBCFFFCAhDE0cki4/Nj09bdlUB5nqoU37WAmrGKJZUf23H6A8Pw+tlRVo/7UPEUBqvjJhenqa/BWT26abGPos9ZDZ7HRx3CEiLYAkkTdbBLlTCEPt9VSXHNzVoPm94XBYJB8j5bTbCVo46hA9MfQgk4lkqqVgb1vKOZnECbkooVBI4Rz5EkHOC0IjEolQZ2+1WLVqFSKRiNQkESHO7NwunTM8PEy9NhwOIxQKKdKM/KbRSWEca7Jo7ohEIrrXRJvnSx8AKCxMzCcJgqApolazRRMD0K5sebo6htSHh2wbLjBziFoM+X7/7QcAgNVrvgAACEII0eb5CBy7k5IPGTSSa8wwMT6mqHS1SG0Xb4JUVe/1Ae+P1I3GDkEQ8MqV7Qgcm0a0eR5+6HoPSxo/QbR5XjJNKcrikUSw95eUpnQI5AJruUNOumaJDAx7rxu5E/MwcYheU/V292Kge7G035JMK+9/OZFQWQEA2NDeARQlusMP7/qBu6PYvX4LgKe9NUEQ0jaLbsN2QfTcIX9ySeW1dB5B7e8nAAA/LdmPjqbDAJDSJPXvakDbZyeloD48PIwf978AILWjcPjQIR/5WbTRbi/wNFZUlQQd+zmD4w7Re2IFQUB1cRC1yYolYpTn51HP725twYb2DnS3JmaBa9+aK12nFfTV3VzyDwvU2Bm49bBVEKPuIFQXBwEAb574W0rTEoPGR1/fyzi4s6p4LZiPQ/Qoz89LW8H9sm5ueX6edE11cVCKJV75Lw6Aw4KQ5krPHQS5M4y4JJtubzp6rw/47O5dEVztEEKmlW3EWW7FVkHUb4dMJvv6p8NDvlAoJMUXPXfQ9mnQBKguDqKl84jxArsANyxQcWQ4JojWSJh0bQk0d6QN7Mk1FCP5ux3bBDHzn+G00BNFTwwvwjSoZ/L0aomiJYZXA7vjgpCBGE2MdE+6WSdUFa0Ue0euumoAqAUP6i7DUUH0pilyKQ5kgyOCsFib9iqOOYS7wxi2CcJdYQ5HHOK2KW43Y6sgxCVWDhJzHdsdQhOlqmiltM3jhxJHe1lay6V24UWxmU8ucpTYJggtkPPgnh5bHcIFyBzbJxf5gDAzPLGmLkc9pZ5ronpmtrf/9gPq+oYX1zz0YOoQI6t98gqXr2nIxzK5tGroWoeoHaFeYFLv54pTmAuirnha06S12peLojAXhKAVI9ItveqJ4kWBXCMIDaPr4DRRvCgGwECQo1vLxLXBJ2nP88pLCVbj+E0f3VqWMsF4aUD5XJgVY/PKBVLeweKXUo5/eH7Q9SK7YmC4NvgEAzf+AAB8e3XK9ZVmJ0xuvq+vTwSAy137pDSrBNFyiRfcATByiFwIwDoxaLzR+Gli43yF1VnbAhNBSCVd7toniWEXavHdjuOCHN1aJtIqya7Y4TWHONquqntYcndYJYheT8sLccSxAsorioYdgtj5PRwOh8PhcDgcDsc0/wG9E6WpZ+cfFQAAAABJRU5ErkJggg==" alt="Farmer" draggable="false"></span><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.57"}</span></span></div><span id="run-state">Đang tắt</span>
+        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.58"}</span></span></div><span id="run-state">Đang tắt</span>
         <div class="header-actions"><button id="mini-toggle-btn" type="button" title="Bật Auto Farmer" aria-label="Bật Auto Farmer">▶</button><button id="width-btn" type="button" title="Đổi cỡ bảng: Gọn (320px) ↔ Rộng (400px)" aria-label="Mở rộng chiều ngang bảng">↔</button><button id="minimize-btn" type="button" title="Thu nhỏ / Mở rộng" aria-label="Thu nhỏ bảng" aria-expanded="true">−</button></div>
       </div>
       <div id="panel-controls">
@@ -722,7 +810,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
         <nav class="panel-nav" aria-label="Nhóm cài đặt Auto Farmer"></nav>
       </div>
       <div id="panel-content">
-        <details id="crop-settings" class="section-group panel-card" data-tab="farm"><summary>🌱 Hoa màu · Hạt giống & phân bón</summary>
+        <details id="crop-settings" class="section-group panel-card" data-tab="farm"><summary>${panelIconHtml("crop", "🌱")} Hoa màu · Hạt giống & phân bón</summary>
           <small id="crop-season" class="info-banner">Đang đọc mùa trong game…</small>
           <label hidden>Chọn hạt giống Crop:
             <select id="crop-seed">
@@ -756,7 +844,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           <small>Cấu hình riêng 4 ô hạt &amp; phân bón cho từng mùa. Khi chạy bot tự dùng bộ của mùa hiện tại.</small>
           <label><input id="buy-seed-crop" type="checkbox"> Mua tất cả hạt Crop đang bán</label>
         </details>
-        <details id="fruit-settings" class="section-group panel-card" data-tab="farm"><summary>🍎 Trái cây · Cây giống & phân bón</summary>
+        <details id="fruit-settings" class="section-group panel-card" data-tab="farm"><summary>${panelIconHtml("fruit", "🍎")} Trái cây · Cây giống & phân bón</summary>
           <label>Chọn cây giống Fruit:
             <select id="fruit-seed">
               <option value="Apple Seed">Apple Seed</option>
@@ -783,7 +871,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           <small>Thu → chặt gốc → trồng lại. Chọn hạt &amp; phân bón riêng từng ô cho cả 4 mùa.</small>
           <label><input id="buy-seed-fruit" type="checkbox"> Mua tất cả hạt Fruit đang bán</label>
         </details>
-        <details id="seed-buy-settings" class="panel-card" data-tab="farm"><summary>🌸 Hoa · Thu hoạch, trồng & hạt giống</summary>
+        <details id="seed-buy-settings" class="panel-card" data-tab="farm"><summary>${panelIconHtml("flower", "🌸")} Hoa · Thu hoạch, trồng & hạt giống</summary>
           <label><input id="auto-harvest-flower" type="checkbox"> Tự thu hoạch hoa sẵn sàng</label>
           <label><input id="auto-plant-flower" type="checkbox"> Tự trồng hoa trên luống trống</label>
           <small id="flower-season">Đang đọc mùa trong game…</small>
@@ -800,7 +888,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           <label><input id="buy-seed-flower" type="checkbox"> Mua tất cả hạt Flower đang bán</label>
           <small>Thu hoa sẵn sàng trước, sau đó trồng lại nếu đã bật. Trồng đúng mùa, chờ khi thiếu nguyên liệu. Bật/tắt cả nhóm Hoa và đổi vị trí trong Thứ tự ưu tiên.</small>
         </details>
-        <details id="speed-settings" class="section-group panel-card" data-tab="farm" open><summary>⏱️ Tốc độ trồng, bón & thu hoạch</summary>
+        <details id="speed-settings" class="section-group panel-card" data-tab="farm" open><summary>${panelIconHtml("speed", "⏱")} Tốc độ trồng, bón & thu hoạch</summary>
           <div class="fields">
           <label>Bón phân (ms)
             <input id="fertilizer-interval" type="number" min="100" max="60000" step="50" value="300">
@@ -815,7 +903,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           <small>Số nhỏ hơn = nhanh hơn. Áp dụng ngay khi đang chạy; vẫn chờ game xác nhận thao tác.</small>
           <label><input id="auto-next-seed" type="checkbox" checked> Dùng hạt theo thứ tự 1 → 2 → 3 → 4 (tắt: chỉ dùng ô 1)</label>
         </details>
-        <details id="wood-settings" class="section-group panel-card" data-tab="mining"><summary>🌳 Chặt cây & mua rìu</summary>
+        <details id="wood-settings" class="section-group panel-card" data-tab="mining"><summary>${panelIconHtml("wood", "🌳")} Chặt cây & mua rìu</summary>
           <div class="fields">
           <label>Click mỗi lượt:
             <input id="mining-clicks" type="number" min="1" max="30" step="1" value="3">
@@ -832,7 +920,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           <small>350 hoặc max: dùng nút Craft lớn bên dưới Craft 10. Số khác: dùng Craft 1/Craft 10.</small>
           <small>Mua rìu theo số lượng đã nhập. Dừng sớm nếu hết hàng hoặc thiếu xu. Restock bằng gem là tùy chọn riêng.</small>
         </details>
-        <details id="stone-settings" class="section-group panel-card" data-tab="mining"><summary>🪨 Đào đá & mua cuốc</summary>
+        <details id="stone-settings" class="section-group panel-card" data-tab="mining"><summary>${panelIconHtml("stone", "◆")} Đào đá & mua cuốc</summary>
           <div class="fields">
             <label>Click mỗi lượt:<input id="stone-clicks" type="number" min="1" max="30" step="1" value="3"></label>
             <label>Nghỉ mỗi lượt (ms):<input id="stone-interval" type="number" min="10" max="60000" step="10" value="300"></label>
@@ -843,37 +931,37 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           <small>350 hoặc max: dùng nút Craft lớn bên dưới Craft 10. Số khác: dùng Craft 1/Craft 10.</small>
           <small>Mua Pickaxe theo số lượng đã nhập bằng xu và gỗ. Dừng sớm nếu hết hàng hoặc thiếu nguyên liệu.</small>
         </details>
-        <details id="salt-node-settings" class="section-group panel-card" data-tab="mining"><summary>🧹 Cào muối · Salt Nodes</summary>
+        <details id="salt-node-settings" class="section-group panel-card" data-tab="mining"><summary>${panelIconHtml("saltNode", "🧂")} Cào muối · Salt Nodes</summary>
           <label class="feature-switch"><span>Tự cào muối ở Salt Nodes</span><input id="auto-salt-node" type="checkbox"></label>
           <label><input id="auto-buy-salt-rake" type="checkbox"> Tự mua Salt Rake khi hết</label>
           <label class="field-card">Số Salt Rake mua mỗi lần hết (hoặc max):<input id="salt-rake-buy-amount" type="text" min="1" max="1000" value="10" placeholder="10, 350 hoặc max"></label>
           <small>Cào Salt Nodes ven biển khi có lượt sẵn sàng; tự mua Salt Rake tại Workbench khi hết.</small>
           <p id="salt-node-status" class="info-banner" role="status">Salt Nodes: đang đọc dữ liệu…</p>
         </details>
-        <details id="hen-settings" class="panel-card" data-tab="care"><summary>🐔 Hen House · Chăm sóc gà</summary>
+        <details id="hen-settings" class="panel-card" data-tab="care"><summary>${panelIconHtml("hen", "🐔")} Hen House · Chăm sóc gà</summary>
           <label><input id="auto-hen" type="checkbox"> Tự vào Hen House</label>
           <div class="hen-schedule"><span class="hen-eyebrow">◷ LỊCH CHĂM GÀ</span><small id="hen-timing-status">Đang chờ đọc lịch chăm gà.</small></div>
           <div class="hen-block">
-            <label class="hen-option"><span class="hen-option-icon" aria-hidden="true">♡</span><span class="hen-option-copy"><b>Animal Tools</b><small>Chăm đúng lúc gà yêu cầu</small></span><input id="hen-care" type="checkbox" checked></label>
+            <label class="hen-option"><span class="hen-option-icon" aria-hidden="true">${panelIconHtml("hen-care", "♡")}</span><span class="hen-option-copy"><b>Animal Tools</b><small>Chăm đúng lúc gà yêu cầu</small></span><input id="hen-care" type="checkbox" checked></label>
             <p class="hen-note">Tối đa 2 lần mỗi giấc ngủ · Khoảng nghỉ ở cuối mục này.</p>
           </div>
           <div class="hen-block">
-            <label class="hen-option"><span class="hen-option-icon" aria-hidden="true">♧</span><span class="hen-option-copy"><b>Cho gà ăn</b><small>Theo loại thức ăn gà yêu cầu</small></span><input id="hen-feed" type="checkbox" checked></label>
+            <label class="hen-option"><span class="hen-option-icon" aria-hidden="true">${panelIconHtml("hen-feed", "♧")}</span><span class="hen-option-copy"><b>Cho gà ăn</b><small>Theo loại thức ăn gà yêu cầu</small></span><input id="hen-feed" type="checkbox" checked></label>
             <div class="hen-food-grid" role="group" aria-label="Thức ăn cho phép sử dụng">
-              <label class="hen-food"><input id="hen-food-kernel" type="checkbox" checked><span class="hen-food-icon" aria-hidden="true">🌽</span><span><b>Kernel Blend</b><small>Ngô</small></span></label>
-              <label class="hen-food"><input id="hen-food-hay" type="checkbox" checked><span class="hen-food-icon" aria-hidden="true">🌾</span><span><b>Hay</b><small>Lúa mì</small></span></label>
-              <label class="hen-food"><input id="hen-food-barley" type="checkbox" checked><span class="hen-food-icon" aria-hidden="true">🌱</span><span><b>NutriBarley</b><small>Lúa mạch</small></span></label>
-              <label class="hen-food"><input id="hen-food-mixed" type="checkbox" checked><span class="hen-food-icon" aria-hidden="true">🥣</span><span><b>Mixed Grain</b><small>Hỗn hợp</small></span></label>
+              <label class="hen-food"><input id="hen-food-kernel" type="checkbox" checked><span class="hen-food-icon" aria-hidden="true">${panelIconHtml("hen-food-kernel", "🌽")}</span><span><b>Kernel Blend</b><small>Ngô</small></span></label>
+              <label class="hen-food"><input id="hen-food-hay" type="checkbox" checked><span class="hen-food-icon" aria-hidden="true">${panelIconHtml("hen-food-hay", "🌾")}</span><span><b>Hay</b><small>Lúa mì</small></span></label>
+              <label class="hen-food"><input id="hen-food-barley" type="checkbox" checked><span class="hen-food-icon" aria-hidden="true">${panelIconHtml("hen-food-barley", "🌱")}</span><span><b>NutriBarley</b><small>Lúa mạch</small></span></label>
+              <label class="hen-food"><input id="hen-food-mixed" type="checkbox" checked><span class="hen-food-icon" aria-hidden="true">${panelIconHtml("hen-food-mixed", "🥣")}</span><span><b>Mixed Grain</b><small>Hỗn hợp</small></span></label>
             </div>
             <p class="hen-note">Chỉ dùng loại đã tích. Nếu thiếu, tự làm vừa đủ phần ăn từ crop trong kho rồi cho gà ăn.</p>
           </div>
-          <div class="hen-block"><label class="hen-option"><span class="hen-option-icon" aria-hidden="true">🥚</span><span class="hen-option-copy"><b>Thu sản phẩm</b><small>Tự thu khi gà sẵn sàng</small></span><input id="hen-collect" type="checkbox" checked></label></div>
-          <div class="hen-block"><label class="hen-option"><span class="hen-option-icon" aria-hidden="true">💊</span><span class="hen-option-copy"><b>Chữa gà ốm</b><small>Dùng Barn Delight khi có trong kho</small></span><input id="hen-cure" type="checkbox"></label></div>
-          <details class="delivery-npc-details" style="margin-top:6px"><summary><span>🎫 Bounties gà ốm &amp; Tự mua gà</span><span style="font-size:10px;color:var(--muted)">Mở / Thu gọn</span></summary>
+          <div class="hen-block"><label class="hen-option"><span class="hen-option-icon" aria-hidden="true">${panelIconHtml("hen-collect", "🥚")}</span><span class="hen-option-copy"><b>Thu sản phẩm</b><small>Tự thu khi gà sẵn sàng</small></span><input id="hen-collect" type="checkbox" checked></label></div>
+          <div class="hen-block"><label class="hen-option"><span class="hen-option-icon" aria-hidden="true">${panelIconHtml("hen-cure", "💊")}</span><span class="hen-option-copy"><b>Chữa gà ốm</b><small>Dùng Barn Delight khi có trong kho</small></span><input id="hen-cure" type="checkbox"></label></div>
+          <details class="delivery-npc-details" style="margin-top:6px"><summary><span style="display:inline-flex;align-items:center;gap:5px">${panelIconHtml("hen-bounty-ticket", "🎫")} Bounties gà ốm &amp; Tự mua gà</span><span style="font-size:10px;color:var(--muted)">Mở / Thu gọn</span></summary>
             <div style="padding:4px 0 8px">
-              <label class="hen-option"><span class="hen-option-icon" aria-hidden="true">🎫</span><span class="hen-option-copy"><b>Đổi gà ốm lấy Vé sự kiện</b><small>Duende Cap / Chapter Bounties (ưu tiên trước)</small></span><input id="hen-bounty-ticket" type="checkbox"></label>
-              <label class="hen-option" style="margin-top:6px"><span class="hen-option-icon" aria-hidden="true">🪙</span><span class="hen-option-copy"><b>Đổi gà ốm lấy Coins</b><small>Coins Bounties</small></span><input id="hen-bounty-coins" type="checkbox"></label>
-              <label class="hen-option" style="margin-top:6px"><span class="hen-option-icon" aria-hidden="true">🐣</span><span class="hen-option-copy"><b>Tự mua gà mới khi trống chuồng</b><small>Mua gà mới (50 Coins) sau khi bán / còn slot</small></span><input id="hen-auto-buy" type="checkbox"></label>
+              <label class="hen-option"><span class="hen-option-icon" aria-hidden="true">${panelIconHtml("hen-bounty-ticket", "🎫")}</span><span class="hen-option-copy"><b>Đổi gà ốm lấy Vé sự kiện</b><small>Duende Cap / Chapter Bounties (ưu tiên trước)</small></span><input id="hen-bounty-ticket" type="checkbox"></label>
+              <label class="hen-option" style="margin-top:6px"><span class="hen-option-icon" aria-hidden="true">${panelIconHtml("hen-bounty-coins", "🪙")}</span><span class="hen-option-copy"><b>Đổi gà ốm lấy Coins</b><small>Coins Bounties</small></span><input id="hen-bounty-coins" type="checkbox"></label>
+              <label class="hen-option" style="margin-top:6px"><span class="hen-option-icon" aria-hidden="true">${panelIconHtml("hen-auto-buy", "🐣")}</span><span class="hen-option-copy"><b>Tự mua gà mới khi trống chuồng</b><small>Mua gà mới (50 Coins) sau khi bán / còn slot</small></span><input id="hen-auto-buy" type="checkbox"></label>
               <div class="fields" style="margin-top:6px">
                 <label style="grid-column:1/-1">Độ chênh cấp tối đa khi bán gà ốm (0 = khớp đúng cấp)<input id="hen-bounty-max-diff" type="number" min="0" max="15" step="1" value="2"></label>
               </div>
@@ -884,7 +972,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
             <label style="grid-column:1/-1">Chăm sóc gà (ms)<input id="hen-interval" type="number" min="100" max="60000" step="50" value="100"><small>Animal Tools · Cho ăn · Thu trứng</small></label>
           </div>
         </details>
-        <details id="pet-settings" class="panel-card" data-tab="care"><summary>🐾 Pet House · Thú cưng</summary>
+        <details id="pet-settings" class="panel-card" data-tab="care"><summary>${panelIconHtml("pet", "🐾")} Pet House · Thú cưng</summary>
           <label><input id="auto-pet" type="checkbox"> Tự chăm sóc Pet House</label>
           <label><input id="pet-wake" type="checkbox" checked> Đánh thức / vuốt pet</label>
           <label><input id="pet-feed" type="checkbox" checked> Cho pet ăn food</label>
@@ -901,16 +989,16 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           <p id="pet-status" class="info-banner" role="status">Pet House: chưa chạy.</p>
           <div id="pet-list" class="pet-list" hidden></div>
         </details>
-        <details id="honey-settings" class="panel-card" data-tab="care"><summary>🍯 Thu mật ong</summary>
+        <details id="honey-settings" class="panel-card" data-tab="care"><summary>${panelIconHtml("honey", "🍯")} Thu mật ong</summary>
           <label><input id="auto-honey" type="checkbox" checked> Tự thu mật ong khi tổ đầy</label>
         </details>
-        <details id="composter-settings" class="panel-card" data-tab="care"><summary>♻️ Ủ phân · Composter</summary>
+        <details id="composter-settings" class="panel-card" data-tab="care"><summary>${panelIconHtml("compost", "♻")} Ủ phân · Composter</summary>
           <label><input id="compost-bin" type="checkbox" checked> Compost Bin</label>
           <label><input id="compost-turbo" type="checkbox" checked> Turbo Composter</label>
           <label><input id="compost-premium" type="checkbox" checked> Premium Composter</label>
           <small>Collect → Compost. Không dùng Add Eggs. Nút chưa sẵn sàng sẽ thử lại sau.</small>
         </details>
-        ${Object.entries(COOKING_BUILDINGS).map(([kind, name]) => `<details id="${kind}-settings" class="panel-card" data-tab="cooking"><summary>${{ firepit: "🔥", kitchen: "🍳", bakery: "🧁", deli: "🥪", smoothie: "🥤", fishmarket: "🐟" }[kind] || "🍲"} ${name} · Nấu ăn</summary>
+        ${Object.entries(COOKING_BUILDINGS).map(([kind, name]) => `<details id="${kind}-settings" class="panel-card" data-tab="cooking"><summary>${panelIconHtml(kind, { firepit: "🔥", kitchen: "🍳", bakery: "🧁", deli: "🥪", smoothie: "🥤", fishmarket: "🐟" }[kind] || "🍲")} ${name} · Nấu ăn</summary>
           <label><input id="auto-${kind}" type="checkbox"> Tự nấu & thu món tại ${name}</label>
           <div class="field-card">
             <span class="block-caption">CHỌN MÓN & SỐ LƯỢT · Ô 1 → 4</span>
@@ -922,7 +1010,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           <small>Chạy ô 1 → 4. Để trống hoặc 0: bỏ qua. Xong 1 lượt tự trừ 1; thiếu nguyên liệu sẽ không bấm mở bếp.</small>
           <small id="${kind}-status" role="status">Chưa có đợt nấu. Tiến độ được lưu khi tải lại trang.</small>
         </details>`).join("")}
-        <details id="salt-settings" class="panel-card" data-tab="cooking"><summary>🧂 Aging Shed · Muối, Cá & Lên men</summary>
+        <details id="salt-settings" class="panel-card" data-tab="cooking"><summary>${panelIconHtml("salt", "🧂")} Aging Shed · Muối, Cá & Lên men</summary>
           <label class="feature-switch"><span>Bật Aging Shed (Muối cá, Refined Salt & Lên men)</span><input id="auto-salt" type="checkbox"></label>
           <div class="salt-mode-row">
             <label class="salt-toggle"><input id="auto-salt-fish" type="checkbox" checked><span><b>Muối cá</b><small>Tự chọn và nhận mẻ xong</small></span></label>
@@ -943,7 +1031,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           </div>
           <small>Thu mẻ đã xong, ưu tiên lên men & muối cá theo ô 1 → 4; khi không có cá được chọn thì làm Refined Salt. Không thao tác khi mẻ đang chờ.</small>
         </details>
-        <details id="crafting-settings" class="section-group panel-card" data-tab="craft" open><summary>🧰 Crafting Box · Chế tạo</summary>
+        <details id="crafting-settings" class="section-group panel-card" data-tab="craft" open><summary>${panelIconHtml("crafting", "🧰")} Crafting Box · Chế tạo</summary>
           <label class="feature-switch"><span>Bật Crafting Box (Tự thu & chế tạo)</span><input id="auto-crafting" type="checkbox"></label>
           <div class="salt-mode-row">
             <label class="salt-toggle"><input id="auto-crafting-collect" type="checkbox" checked><span><b>Tự thu đồ xong</b><small>Nhận ngay khi hoàn tất</small></span></label>
@@ -957,7 +1045,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           <small>Tự nạp mọi công thức đã mở khóa trong Crafting Box. Món Instant (0s) làm ngay không tốn slot; món có giờ tự nhồi đủ slot. Không dùng nhầm đồ đang đặt hoặc đang mặc.</small>
           <small id="crafting-status" role="status">Crafting Box: chưa chạy.</small>
         </details>
-        <details id="delivery-settings" class="section-group panel-card" data-tab="delivery" open><summary>📦 Delivery · Giao đơn</summary>
+        <details id="delivery-settings" class="section-group panel-card" data-tab="delivery" open><summary>${panelIconHtml("delivery", "📦")} Delivery · Giao đơn</summary>
           <label class="feature-switch"><span>Bật tự động giao đơn Delivery</span><input id="auto-delivery" type="checkbox"></label>
           <div class="delivery-reward-row">
             <label class="salt-toggle"><input id="delivery-tickets" type="checkbox" checked><span><b>Vé sự kiện</b><small>Tickets</small></span></label>
@@ -968,7 +1056,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
             <span id="delivery-price-meta">Giá P2P: đang chờ tải...</span>
             <button id="delivery-price-refresh" type="button">↻ Cập nhật giá</button>
           </div>
-          <details class="delivery-npc-details"><summary><span>⚙ Cài đặt Delivery</span><span style="font-size:10px;color:var(--muted)">Mở / Thu gọn</span></summary>
+          <details class="delivery-npc-details"><summary><span style="display:inline-flex;align-items:center;gap:5px">${panelIconHtml("general", "⚙")} Cài đặt Delivery</span><span style="font-size:10px;color:var(--muted)">Mở / Thu gọn</span></summary>
             <div style="padding:4px 0 8px">
               <label class="feature-switch"><span>Chỉ giao khi Cost &lt; Reward (P2P -10%)</span><input id="delivery-profit-only" type="checkbox" checked></label>
               <label class="feature-switch"><span>Tự nấu ăn / ướp cá cho đơn lãi thiếu món</span><input id="delivery-auto-cook" type="checkbox"></label>
@@ -994,7 +1082,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           </div>
           <div id="delivery-orders-list" class="delivery-orders-list"></div>
         </details>
-        <details id="social-settings" class="section-group panel-card" data-tab="social" open><summary>🤝 Help farm</summary>
+        <details id="social-settings" class="section-group panel-card" data-tab="social" open><summary>${panelIconHtml("social", "🤝")} Help farm</summary>
           <div class="social-mode-row">
             <label class="social-toggle"><input id="social-help" type="checkbox"><span><b>🤝 Giúp farm</b><small>Rác, dự án & thăm pet</small></span></label>
             <label class="social-toggle"><input id="social-cheer" type="checkbox"><span><b>📣 Gửi Cheers</b><small>Tặng Cheer bạn bè</small></span></label>
@@ -1018,14 +1106,14 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           <button id="social-again" type="button">↻ Chạy lại danh sách</button>
           <p id="social-status" class="info-banner" role="status">Bạn bè: chưa chạy.</p>
         </details>
-        <details id="gift-settings" class="section-group panel-card" data-tab="social" open><summary>🎁 Quà tặng · Player Gifts</summary>
+        <details id="gift-settings" class="section-group panel-card" data-tab="social" open><summary>${panelIconHtml("gift", "🎁")} Quà tặng · Player Gifts</summary>
           <label><input id="auto-gift-claim" type="checkbox" checked> Tự nhận quà chờ từ bạn bè</label>
           <label><input id="auto-gift-send" type="checkbox"> Tự gửi quà mỗi ngày (VIP · 1 quà/ngày UTC)</label>
           <label class="field-card"><span>Farm ID nhận quà (cố định)</span><input id="gift-target-farm" type="text" inputmode="numeric" autocomplete="off" placeholder="Nhập 1 Farm ID mutual (VD: 12345)"></label>
           <small>Chỉ gửi đúng Farm ID đã nhập nếu hai bên theo dõi nhau (mutual) và tài khoản có VIP. Không tự chọn người khác.</small>
           <p id="gift-status" class="info-banner" role="status">Quà tặng: sẵn sàng.</p>
         </details>
-        <details id="priority-section" class="section-group panel-card" data-tab="settings"><summary>📋 Thứ tự ưu tiên</summary>
+        <details id="priority-section" class="section-group panel-card" data-tab="settings"><summary>${panelIconHtml("priority", "📋")} Thứ tự ưu tiên</summary>
           <small>Kéo và thả các ô lắp ghép để đổi thứ tự chạy (#1 → cuối). Hỗ trợ phím ↑/↓ khi chọn ô.</small>
           <input id="priority-search" type="text" data-ui-only="true" placeholder="Lọc nhanh nhóm...">
           <div class="priority-tools"><span id="priority-count"></span><button id="priority-filter" type="button" aria-pressed="false">Chỉ hiện đang bật</button></div>
@@ -1036,19 +1124,19 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
             <label><input type="checkbox" data-kind="fruit" checked> Fruit · Trái cây</label>
           </div>
         </details>
-        <details id="power-settings" class="section-group panel-card" data-tab="settings"><summary>⚡ Kỹ năng · Power Skills</summary>
+        <details id="power-settings" class="section-group panel-card" data-tab="settings"><summary>${panelIconHtml("power", "⚡")} Kỹ năng · Power Skills</summary>
           <label><input id="power" type="checkbox"> Tự dùng Power Skills khi sẵn sàng</label>
           <small>8 Power Skills hồi chiêu · đã mở khóa xếp trên, tích chọn skill muốn tự dùng:</small>
           <div id="power-skills-list" role="group" aria-label="Power Skills"></div>
           <p id="power-status" class="info-banner" role="status">Power Skills: đang tắt.</p>
         </details>
-        <details id="map-view-settings" class="panel-card" data-tab="settings"><summary>🗺 Bản đồ · Zoom & căn giữa</summary>
+        <details id="map-view-settings" class="panel-card" data-tab="settings"><summary>${panelIconHtml("map", "🗺")} Bản đồ · Zoom & căn giữa</summary>
           <label class="field-card">Zoom bản đồ (%)<input id="map-zoom" type="number" min="50" max="100" step="5" value="75"></label>
           <label><input id="auto-map-view" type="checkbox" checked> Tự áp dụng khi vào đảo</label>
           <button id="apply-map-view" type="button">Áp dụng & căn giữa</button>
           <small>50% thu nhỏ nhất · 100% bình thường. Tự lưu mức đã chọn.</small>
         </details>
-        <details id="backup-settings" class="section-group panel-card" data-tab="settings"><summary>💾 Sao lưu &amp; Khôi phục cấu hình</summary>
+        <details id="backup-settings" class="section-group panel-card" data-tab="settings"><summary>${panelIconHtml("backup", "💾")} Sao lưu &amp; Khôi phục cấu hình</summary>
           <div class="cfg-btn-grid">
             <button id="cfg-copy" type="button">📋 Copy JSON</button>
             <button id="cfg-paste-toggle" type="button">📥 Dán JSON</button>
@@ -1066,7 +1154,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
           <button id="cfg-reset" type="button">↺ Reset cấu hình mặc định</button>
           <small id="cfg-backup-status">Xuất JSON để sao lưu hoặc đồng bộ sang trình duyệt/máy khác. Sau khi nhập hoặc reset, trang sẽ tự tải lại.</small>
         </details>
-        <details id="general-settings" class="section-group panel-card" data-tab="settings"><summary>⚙️ Tự động hóa & hướng dẫn</summary>
+        <details id="general-settings" class="section-group panel-card" data-tab="settings"><summary>${panelIconHtml("general", "⚙")} Tự động hóa & hướng dẫn</summary>
           <label><input id="auto-recover" type="checkbox" checked> 🛡️ Tự phục hồi &amp; chống treo 24/7 (cooldown 60s + tự reload an toàn)</label>
           <label><input id="auto-continue-disaster" type="checkbox" checked> Tiếp tục sự kiện / chuyển mùa</label>
           <label><input id="auto-close-dialog" type="checkbox" checked> Tự đóng hộp thoại (bấm ngoài / X)</label>
@@ -1113,6 +1201,27 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
   // Keep panel interactions from bubbling into the game's map controls.
   for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "wheel", "touchstart", "touchmove", "dragstart", "dragover", "drop"])
     host.addEventListener(type, event => event.stopPropagation(), { passive: true });
+  function createPanelGameIcon(key, fallback = "•") {
+    const src = typeof PANEL_GAME_ICONS !== "undefined" ? PANEL_GAME_ICONS[key] : "";
+    if (!src) return document.createTextNode(fallback);
+    const img = document.createElement("img");
+    img.className = "panel-game-icon";
+    img.src = src;
+    img.alt = "";
+    img.loading = "lazy";
+    img.addEventListener("error", () => {
+      img.replaceWith(document.createTextNode(fallback));
+    }, { once: true });
+    return img;
+  }
+  ui.querySelectorAll("img.panel-game-icon").forEach(img => {
+    img.addEventListener("error", () => {
+      const span = document.createElement("span");
+      span.setAttribute("aria-hidden", "true");
+      span.textContent = img.dataset.fallback || "•";
+      img.replaceWith(span);
+    }, { once: true });
+  });
   const cropSeedSelect = uiEl("crop-seed");
   cropSeedSelect.replaceChildren(...[...new Set(Object.values(CROP_SEASONS).flat())].map(name => {
     const option = document.createElement("option");
@@ -1189,7 +1298,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     body.className = "priority-tile-body";
     const icon = document.createElement("span");
     icon.className = "priority-tile-icon";
-    icon.textContent = priorityIcons[kind] || "🧩";
+    icon.append(createPanelGameIcon(kind, priorityIcons[kind] || "🧩"));
     icon.setAttribute("aria-hidden", "true");
     const name = document.createElement("span");
     name.className = "priority-tile-name";
@@ -2092,7 +2201,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const symbol = document.createElement("span");
     symbol.className = "option-icon";
     symbol.setAttribute("aria-hidden", "true");
-    symbol.textContent = icon;
+    symbol.append(createPanelGameIcon(id, icon));
     const copy = document.createElement("span");
     copy.className = "option-copy";
     const name = document.createElement("b"), hint = document.createElement("small");
@@ -2374,7 +2483,14 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.tab = tab;
-    button.innerHTML = `<span class="tab-icon" aria-hidden="true">${icon}</span><span class="tab-label">${label}</span>`;
+    const tabIcon = document.createElement("span");
+    tabIcon.className = "tab-icon";
+    tabIcon.setAttribute("aria-hidden", "true");
+    tabIcon.append(createPanelGameIcon(`tab-${tab}`, icon));
+    const tabLabel = document.createElement("span");
+    tabLabel.className = "tab-label";
+    tabLabel.textContent = label;
+    button.append(tabIcon, tabLabel);
     button.addEventListener("click", () => { showPanelTab(tab); saveSettings(); });
     panelNav.append(button);
   }

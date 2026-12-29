@@ -198,3 +198,29 @@ test("012-US4: .gitignore excludes local assets/ mirror cleanly", () => {
   const gitignore = fs.readFileSync(path.join(ROOT, ".gitignore"), "utf8");
   assert.ok(/(?:^|\r?\n)assets\/(?:\r?\n|$)/.test(gitignore), ".gitignore must contain assets/");
 });
+
+test("013-panel-icons: all PANEL_GAME_ICONS URLs exist in sunnyside.ts / local assets/, zero tofu rock emoji remains, and zero inline onerror handlers", (t) => {
+  const start = source.indexOf("  const PANEL_GA =");
+  const end = source.indexOf("  function panelIconHtml(", start);
+  assert.ok(start > 0 && end > start, "PANEL_GAME_ICONS block must exist in bundled script");
+  const panelIcons = new Function(`${source.slice(start, end)}; return PANEL_GAME_ICONS;`)();
+  const keys = Object.keys(panelIcons);
+  assert.ok(keys.length >= 65, `Expected >= 65 panel icon entries, got ${keys.length}`);
+
+  // No broken tofu rock emoji in any <summary>
+  assert.equal(/<summary>[^<]*🪨/u.test(source), false, "No <summary> may contain broken rock emoji 🪨");
+
+  // CSP-safe: panelIconHtml must not emit inline onerror=
+  const fnEnd = source.indexOf("  const host =", end);
+  const panelIconFn = source.slice(end, fnEnd);
+  assert.equal(/onerror\s*=/i.test(panelIconFn), false, "panelIconHtml must not use inline onerror=");
+
+  if (!HAS_LOCAL_ASSETS) {
+    t.skip("local assets/ folder not present");
+    return;
+  }
+  const { localAssets, sunnysidePaths } = buildLocalAssetIndex();
+  for (const [key, url] of Object.entries(panelIcons)) {
+    verifyUrlExists(url, localAssets, sunnysidePaths);
+  }
+});

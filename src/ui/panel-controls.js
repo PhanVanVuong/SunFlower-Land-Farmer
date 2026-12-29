@@ -1,3 +1,24 @@
+  function createPanelGameIcon(key, fallback = "•") {
+    const src = typeof PANEL_GAME_ICONS !== "undefined" ? PANEL_GAME_ICONS[key] : "";
+    if (!src) return document.createTextNode(fallback);
+    const img = document.createElement("img");
+    img.className = "panel-game-icon";
+    img.src = src;
+    img.alt = "";
+    img.loading = "lazy";
+    img.addEventListener("error", () => {
+      img.replaceWith(document.createTextNode(fallback));
+    }, { once: true });
+    return img;
+  }
+  ui.querySelectorAll("img.panel-game-icon").forEach(img => {
+    img.addEventListener("error", () => {
+      const span = document.createElement("span");
+      span.setAttribute("aria-hidden", "true");
+      span.textContent = img.dataset.fallback || "•";
+      img.replaceWith(span);
+    }, { once: true });
+  });
   const cropSeedSelect = uiEl("crop-seed");
   cropSeedSelect.replaceChildren(...[...new Set(Object.values(CROP_SEASONS).flat())].map(name => {
     const option = document.createElement("option");
@@ -74,7 +95,7 @@
     body.className = "priority-tile-body";
     const icon = document.createElement("span");
     icon.className = "priority-tile-icon";
-    icon.textContent = priorityIcons[kind] || "🧩";
+    icon.append(createPanelGameIcon(kind, priorityIcons[kind] || "🧩"));
     icon.setAttribute("aria-hidden", "true");
     const name = document.createElement("span");
     name.className = "priority-tile-name";
@@ -977,7 +998,7 @@
     const symbol = document.createElement("span");
     symbol.className = "option-icon";
     symbol.setAttribute("aria-hidden", "true");
-    symbol.textContent = icon;
+    symbol.append(createPanelGameIcon(id, icon));
     const copy = document.createElement("span");
     copy.className = "option-copy";
     const name = document.createElement("b"), hint = document.createElement("small");
@@ -1259,7 +1280,14 @@
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.tab = tab;
-    button.innerHTML = `<span class="tab-icon" aria-hidden="true">${icon}</span><span class="tab-label">${label}</span>`;
+    const tabIcon = document.createElement("span");
+    tabIcon.className = "tab-icon";
+    tabIcon.setAttribute("aria-hidden", "true");
+    tabIcon.append(createPanelGameIcon(`tab-${tab}`, icon));
+    const tabLabel = document.createElement("span");
+    tabLabel.className = "tab-label";
+    tabLabel.textContent = label;
+    button.append(tabIcon, tabLabel);
     button.addEventListener("click", () => { showPanelTab(tab); saveSettings(); });
     panelNav.append(button);
   }
