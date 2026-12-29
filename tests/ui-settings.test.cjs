@@ -288,3 +288,58 @@ test("010-US1: gift-target-farm clear/validation, syncPanelTabDots, #start toggl
   const pruneSlice = source.slice(source.indexOf("const maps = ["), source.indexOf("const dailySet ="));
   assert.ok(pruneSlice.includes("rewardBoxSkippedIds"));
 });
+
+test("011-US5: #auto-love-island defaults unchecked, updates tab dot/#start, blocks checkAutoReload, cleans up in stop(), and preserves old backups", () => {
+  // 1. Checkbox markup defaults unchecked and has toggle description
+  assert.ok(
+    source.includes('<input id="auto-love-island" type="checkbox">'),
+    "#auto-love-island must exist and default to unchecked"
+  );
+  assert.ok(source.includes('"auto-love-island": ["🏝️"'), "#auto-love-island must have toggle description");
+
+  // 2. syncPanelTabDots includes auto-love-island in settings tab
+  const tabDotsStart = source.indexOf("  function syncPanelTabDots()");
+  const tabDotsEnd = source.indexOf("  showPanelTab(", tabDotsStart);
+  const tabDotsBlock = source.slice(tabDotsStart, tabDotsEnd);
+  assert.ok(tabDotsBlock.includes('uiEl("auto-love-island")?.checked'), "settings tab dot must include auto-love-island");
+
+  // 3. #start handler accepts auto-love-island on its own
+  const startBlock = source.slice(
+    source.indexOf('  uiEl("start").addEventListener("click"'),
+    source.indexOf('  uiEl("stop").addEventListener("click"')
+  );
+  assert.ok(startBlock.includes('uiEl("auto-love-island")?.checked'), "#start must check auto-love-island");
+
+  // 4. hasActiveBlockingTask() blocks checkAutoReload() when loveIslandTask is active
+  const reloadStart = source.indexOf("  let reloadTimer = 0, reloadAt = 0, reloading = false;");
+  const reloadEnd = source.indexOf("  function scheduleAutoReload()", reloadStart);
+  const reloadBody = source.slice(reloadStart, reloadEnd);
+  let reloaded = 0;
+  const checkWithLoveIsland = active => {
+    reloaded = 0;
+    const fn = new Function(
+      "uiEl", "stop", "window",
+      `let loveIslandTask = ${active ? "{}" : "null"}; ${reloadBody} reloadAt = Date.now() - 1000; checkAutoReload(); return hasActiveBlockingTask();`
+    );
+    return fn(() => ({ checked: true }), () => {}, { location: { reload: () => { reloaded++; } } });
+  };
+  assert.equal(checkWithLoveIsland(true), true);
+  assert.equal(reloaded, 0);
+  assert.equal(checkWithLoveIsland(false), false);
+  assert.equal(reloaded, 1);
+
+  // 5. stop() releases Love Island keys and resets module state
+  const stopStart = source.indexOf("  function stop(reason,");
+  const stopEnd = source.indexOf("  function danger(", stopStart);
+  const stopBody = source.slice(stopStart, stopEnd);
+  assert.ok(stopBody.includes("releaseLoveIslandKeys()"));
+  assert.ok(stopBody.includes("loveIslandTask = null;"));
+  assert.ok(stopBody.includes("loveIslandNextCheck = 0;"));
+  assert.ok(stopBody.includes("loveIslandBoxActionAt = 0;"));
+
+  // 6. parseSettingsBackup preserves new setting and stays backward-compatible with old backups
+  const backup = parseSettingsBackup(JSON.stringify({ controls: { "auto-love-island": true } }));
+  assert.equal(backup.controls["auto-love-island"], true);
+  const oldBackup = parseSettingsBackup(JSON.stringify({ controls: { "auto-close-dialog": true } }));
+  assert.equal("auto-love-island" in oldBackup.controls, false);
+});

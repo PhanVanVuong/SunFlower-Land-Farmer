@@ -99,6 +99,7 @@
       (typeof dailyRewardTask !== "undefined" && dailyRewardTask) ||
       (typeof giftTask !== "undefined" && giftTask) ||
       (typeof rewardBoxTask !== "undefined" && rewardBoxTask) ||
+      (typeof loveIslandTask !== "undefined" && loveIslandTask) ||
       (typeof compostTask !== "undefined" && compostTask) ||
       (typeof honeyTask !== "undefined" && honeyTask) ||
       (typeof power !== "undefined" && power) ||
@@ -236,6 +237,10 @@
     if (typeof rewardBoxNextCheck !== "undefined") rewardBoxNextCheck = 0;
     if (typeof rewardBoxFailCount !== "undefined") rewardBoxFailCount = 0;
     if (typeof rewardBoxSkippedIds !== "undefined") rewardBoxSkippedIds.clear();
+    if (typeof releaseLoveIslandKeys === "function") releaseLoveIslandKeys();
+    if (typeof loveIslandTask !== "undefined") loveIslandTask = null;
+    if (typeof loveIslandNextCheck !== "undefined") loveIslandNextCheck = 0;
+    if (typeof loveIslandBoxActionAt !== "undefined") loveIslandBoxActionAt = 0;
     if (typeof tick === "function") tick._errCount = 0;
     honeyTask = null;
     compostTask = null;

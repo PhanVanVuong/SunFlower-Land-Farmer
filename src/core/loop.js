@@ -36,11 +36,15 @@
         const capSnap = errorDialogSnapshot();
         const pauseTaskTimers = () => {
           const now = Date.now();
-          for (const t of [cookingTask, flowerPlantTask, petTask, saltTask, saltNodeTask, socialTask, craftingTask, deliveryTask, giantFruitTask, axeRestockTask, seedBuyTask, henTask, henTask?.mix, henTask?.pending, henTask?.selecting, compostTask, honeyTask, typeof dailyRewardTask !== "undefined" ? dailyRewardTask : null, typeof giftTask !== "undefined" ? giftTask : null, typeof rewardBoxTask !== "undefined" ? rewardBoxTask : null]) {
+          for (const t of [cookingTask, flowerPlantTask, petTask, saltTask, saltNodeTask, socialTask, craftingTask, deliveryTask, giantFruitTask, axeRestockTask, seedBuyTask, henTask, henTask?.mix, henTask?.pending, henTask?.selecting, compostTask, honeyTask, typeof dailyRewardTask !== "undefined" ? dailyRewardTask : null, typeof giftTask !== "undefined" ? giftTask : null, typeof rewardBoxTask !== "undefined" ? rewardBoxTask : null, typeof loveIslandTask !== "undefined" ? loveIslandTask : null]) {
             if (t) {
               if (typeof taskGuardCaptcha === "function") taskGuardCaptcha(t, true, now);
               else { t.at = now; t.captchaInterrupted = true; }
             }
+          }
+          if (typeof loveIslandTask !== "undefined" && loveIslandTask) {
+            if (loveIslandTask.captchaPausedAt === null) loveIslandTask.captchaPausedAt = now;
+            if (typeof releaseLoveIslandKeys === "function") releaseLoveIslandKeys();
           }
           if (power) power.started = now;
           if (saving) saving.started = now;
@@ -53,7 +57,7 @@
         const breakEnabled = typeof uiEl === "function" && Boolean(uiEl("anti-ban-break")?.checked);
         const busyModal = Boolean(cookingTask || flowerPlantTask || petTask || saltTask ||
           (typeof craftingTask !== "undefined" && craftingTask) || (typeof deliveryTask !== "undefined" && deliveryTask) ||
-          giantFruitTask || (typeof dailyRewardTask !== "undefined" && dailyRewardTask) || (typeof giftTask !== "undefined" && giftTask) || (typeof rewardBoxTask !== "undefined" && rewardBoxTask) || axeRestockTask || seedBuyTask || henTask || compostTask || honeyTask ||
+          giantFruitTask || (typeof dailyRewardTask !== "undefined" && dailyRewardTask) || (typeof giftTask !== "undefined" && giftTask) || (typeof rewardBoxTask !== "undefined" && rewardBoxTask) || (typeof loveIslandTask !== "undefined" && loveIslandTask) || axeRestockTask || seedBuyTask || henTask || compostTask || honeyTask ||
           saltNodeTask || socialTask || saving || pending || power || woodRow);
         if (sessionBreak.breakUntil > 0 || !busyModal) {
           const runMins = Number(uiEl("anti-ban-run-mins")?.value || 45);
@@ -83,6 +87,7 @@
       if (typeof dailyRewardTask !== "undefined" && dailyRewardTask && tickDailyReward(null, getTickNodes())) { nextDelay = 500; return; }
       if (typeof giftTask !== "undefined" && giftTask && tickPlayerGifts(null, getTickNodes())) { nextDelay = 500; return; }
       if (typeof rewardBoxTask !== "undefined" && rewardBoxTask && tickRewardBox(null, getTickNodes())) { nextDelay = 500; return; }
+      if (typeof loveIslandTask !== "undefined" && loveIslandTask && tickLoveIsland(null, getTickNodes())) { nextDelay = loveIslandTask?.pendingDelayMs || 500; return; }
       if (axeRestockTask && tickAxeRestock(null, getTickNodes())) { nextDelay = 500; return; }
       if (seedBuyTask && tickSeedBuy(null, null, getTickNodes())) { nextDelay = 500; return; }
       if (henTask && tickHen(null, getTickNodes())) { nextDelay = henTask?.stage === "work" ? 100 : 500; return; }
@@ -124,6 +129,7 @@
       if (typeof tickDailyReward === "function" && tickDailyReward(game, tickNodes)) { nextDelay = 500; return; }
       if (typeof tickPlayerGifts === "function" && tickPlayerGifts(game, tickNodes)) { nextDelay = 500; return; }
       if (typeof tickRewardBox === "function" && tickRewardBox(game, tickNodes)) { nextDelay = 500; return; }
+      if (typeof tickLoveIsland === "function" && tickLoveIsland(game, tickNodes)) { nextDelay = loveIslandTask?.pendingDelayMs || 500; return; }
       if (honeyTask && tickHoney(game, saveState, tickNodes)) { nextDelay = 500; return; }
       if (candidates.size || pending || preparedTarget || power || itemSelection) idleScans = 0;
       if (preparedTarget) {
@@ -471,6 +477,7 @@
       !uiEl("auto-buy-axe")?.checked && !uiEl("auto-buy-pickaxe")?.checked &&
       !uiEl("auto-daily-shipment")?.checked && !uiEl("auto-axe-restock")?.checked &&
       !uiEl("auto-daily-reward")?.checked && !uiEl("auto-reward-box")?.checked &&
+      !uiEl("auto-love-island")?.checked &&
       !uiEl("auto-gift-claim")?.checked && !uiEl("auto-gift-send")?.checked &&
       !uiEl("auto-giant-fruit")?.checked)
       return log("Hãy bật ít nhất một tính năng.", "warn");

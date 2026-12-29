@@ -959,6 +959,7 @@
     "auto-close-dialog": ["×", "Tự đóng hộp thoại", "Bấm bên ngoài hoặc nút đóng"],
     "auto-daily-reward": ["🎁", "Auto Daily Reward", "Tự mở LetterBox nhận thưởng ngày mới sau 00:00 UTC (trễ 15–60s)"],
     "auto-reward-box": ["📦", "Tự nhận hộp quà / Airdrop", "Tự mở rương Airdrop rơi trên đảo và bấm trọn luồng popup hộp thưởng"],
+    "auto-love-island": ["🏝️", "Tự động Love Island", "Tự canh lịch mở đảo, chơi Boulder/Kraken + Push/Buttons, đổi server đông & mở box ngay"],
     "auto-gift-claim": ["🎀", "Tự nhận quà chờ", "Tự mở nút hộp quà trên nút Chat, bấm Open gift và đóng ngay"],
     "auto-gift-send": ["💌", "Tự gửi quà VIP mỗi ngày", "Gửi 1 quà miễn phí/ngày UTC tới đúng Farm ID mutual đã nhập"],
     "auto-solve-captcha": ["🧩", "Tự giải CAPTCHA", "Rotate, Drag Crop & Jigsaw khi đang chạy"],
@@ -1272,7 +1273,7 @@
       craft: Boolean(enabled.crafting),
       delivery: Boolean(enabled.delivery),
       social: Boolean(uiEl("social-help")?.checked || uiEl("social-cheer")?.checked || uiEl("auto-gift-claim")?.checked || uiEl("auto-gift-send")?.checked),
-      settings: Boolean(uiEl("power")?.checked || uiEl("auto-daily-reward")?.checked || uiEl("auto-reward-box")?.checked || uiEl("auto-giant-fruit")?.checked),
+      settings: Boolean(uiEl("power")?.checked || uiEl("auto-daily-reward")?.checked || uiEl("auto-reward-box")?.checked || uiEl("auto-love-island")?.checked || uiEl("auto-giant-fruit")?.checked),
     };
     for (const btn of panelNav.querySelectorAll("button[data-tab]")) {
       btn.classList.toggle("has-active", Boolean(activeTabs[btn.dataset.tab]));
