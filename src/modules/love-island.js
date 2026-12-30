@@ -13,6 +13,36 @@
   const LOVE_ISLAND_KRAKEN_SPOT = { x: 306, y: 566 };
   const LOVE_ISLAND_KRAKEN_ZONE_HALF_DEG = 18;
   const LOVE_ISLAND_TILE_PX = 16;
+  const LOVE_ISLAND_MAP_WIDTH = 80;
+  const LOVE_ISLAND_MAP_HEIGHT = 60;
+  const LOVE_ISLAND_STUCK_MS = 1200;
+  const LOVE_ISLAND_UNSTUCK_MS = 450;
+  const LOVE_ISLAND_WALKABLE_B64 =
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwDwAAAAAAAAAA8A8AAAAAAAAAAPAPAAAAAAAAAADwDw" +
+    "AAAAAAAAAA/A8AAAAAAAAAAP4PAAAAAAAAAAD+AAAAAAAAAAAA/gAAAAAAAAAAAA4EAAAAAADA" +
+    "PwAEAAAAAAAAwD8AAAAAAAAAAOA/APADAAAAAADgDwDwAwAAAAAA4E8A8CcAAAAAAPDPAPwPAB" +
+    "AAAAD4zwEfHxIAAAAA+A+BHz8BAAAAAMwPgfkjAAgAAAAMAOD58wQIAAAAPAAw/58HCAAAADwA" +
+    "Jv+f/w8AAAA8AOb///8PAAAAPOD/////DwAAADzg/////wMAAAA8AD7/5/8jAAAAPMAv/2cAAA" +
+    "AAADyA4f8PAA8AAAA8EMD/A/8PAAAA+HCA8wP+AAAAABAAEPIAAAAAAAAAgAH8AQAAAAAAwP/g" +
+    "+AMAAAAAAIA/gOELAAAAAAAAAAD5AQAAAAAAAAAA+P8AAAAAAAAAAPjBAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAPjjAQAAAAAAAADgAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+  const LOVE_ISLAND_WALKABLE_BYTES = (() => {
+    try {
+      if (typeof atob === "function") {
+        const bin = atob(LOVE_ISLAND_WALKABLE_B64);
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+      }
+      if (typeof Buffer !== "undefined") {
+        return new Uint8Array(Buffer.from(LOVE_ISLAND_WALKABLE_B64, "base64"));
+      }
+    } catch {}
+    return new Uint8Array(0);
+  })();
   const LOVE_ISLAND_PUSH_PUSHERS_NEEDED = 5;
   const LOVE_ISLAND_PUSH_TARGETS = [
     { x: 37, y: 34 },
@@ -152,6 +182,152 @@
       down: dy > dead,
       arrived: false,
     };
+  }
+
+  function isLoveIslandTileWalkable(tx, ty, blockedTiles = null) {
+    if (tx < 0 || ty < 0 || tx >= LOVE_ISLAND_MAP_WIDTH || ty >= LOVE_ISLAND_MAP_HEIGHT) return false;
+    if (!LOVE_ISLAND_WALKABLE_BYTES.length) return !(blockedTiles instanceof Set && blockedTiles.has(`${tx},${ty}`));
+    const idx = ty * LOVE_ISLAND_MAP_WIDTH + tx;
+    const ok = Boolean((LOVE_ISLAND_WALKABLE_BYTES[idx >> 3] >> (idx & 7)) & 1);
+    if (!ok) return false;
+    return !(blockedTiles instanceof Set && blockedTiles.has(`${tx},${ty}`));
+  }
+
+  function isLoveIslandLineClear(fromPos, toPos, blockedTiles = null, padPx = 6) {
+    if (!fromPos || !toPos) return true;
+    const ax = Number(fromPos.x), ay = Number(fromPos.y);
+    const bx = Number(toPos.x), by = Number(toPos.y);
+    const dist = Math.hypot(bx - ax, by - ay);
+    const steps = Math.max(1, Math.ceil(dist / 4));
+    const offsets = padPx > 0 ? [[0, 0], [padPx, 0], [-padPx, 0], [0, padPx], [0, -padPx]] : [[0, 0]];
+    for (let s = 1; s < steps; s++) {
+      const t = s / steps;
+      const x = ax + (bx - ax) * t;
+      const y = ay + (by - ay) * t;
+      for (const [ox, oy] of offsets) {
+        const tx = Math.floor((x + ox) / LOVE_ISLAND_TILE_PX);
+        const ty = Math.floor((y + oy) / LOVE_ISLAND_TILE_PX);
+        if (!isLoveIslandTileWalkable(tx, ty, blockedTiles)) return false;
+      }
+    }
+    return true;
+  }
+
+  function findLoveIslandNextWaypoint(fromPos, targetPos, blockedTiles = null) {
+    if (!fromPos || !targetPos) return targetPos;
+    if (isLoveIslandLineClear(fromPos, targetPos, blockedTiles)) return targetPos;
+    const tileCenter = (tx, ty) => ({
+      x: tx * LOVE_ISLAND_TILE_PX + LOVE_ISLAND_TILE_PX / 2,
+      y: ty * LOVE_ISLAND_TILE_PX + LOVE_ISLAND_TILE_PX / 2,
+    });
+    const snapWalkable = (px, py) => {
+      const tx0 = Math.floor(Number(px) / LOVE_ISLAND_TILE_PX);
+      const ty0 = Math.floor(Number(py) / LOVE_ISLAND_TILE_PX);
+      if (isLoveIslandTileWalkable(tx0, ty0, blockedTiles)) return [tx0, ty0, false];
+      let best = null, bestD = Infinity;
+      for (let r = 1; r <= 4; r++) {
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            const tx = tx0 + dx, ty = ty0 + dy;
+            if (!isLoveIslandTileWalkable(tx, ty, blockedTiles)) continue;
+            const d = dx * dx + dy * dy;
+            if (d < bestD) { bestD = d; best = [tx, ty, true]; }
+          }
+        }
+        if (best) return best;
+      }
+      return null;
+    };
+    const start = snapWalkable(fromPos.x, fromPos.y);
+    const goal = snapWalkable(targetPos.x, targetPos.y);
+    if (!start || !goal) return targetPos;
+    if (start[2]) return tileCenter(start[0], start[1]);
+    if (start[0] === goal[0] && start[1] === goal[1]) return targetPos;
+
+    const W = LOVE_ISLAND_MAP_WIDTH;
+    const key = (x, y) => y * W + x;
+    const q = [[start[0], start[1]]];
+    const prev = new Map();
+    prev.set(key(start[0], start[1]), -1);
+    let head = 0, found = false;
+    const dirs = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+    while (head < q.length) {
+      const [cx, cy] = q[head++];
+      if (cx === goal[0] && cy === goal[1]) { found = true; break; }
+      for (const [dx, dy] of dirs) {
+        const nx = cx + dx, ny = cy + dy;
+        if (!isLoveIslandTileWalkable(nx, ny, blockedTiles)) continue;
+        const k = key(nx, ny);
+        if (prev.has(k)) continue;
+        prev.set(k, key(cx, cy));
+        q.push([nx, ny]);
+      }
+    }
+    if (!found) return targetPos;
+    const path = [];
+    let cur = key(goal[0], goal[1]);
+    while (cur !== -1) {
+      path.push([cur % W, Math.floor(cur / W)]);
+      cur = prev.get(cur);
+    }
+    path.reverse();
+    if (path.length < 2) return targetPos;
+    for (let i = path.length - 1; i >= 1; i--) {
+      const c = tileCenter(path[i][0], path[i][1]);
+      if (isLoveIslandLineClear(fromPos, c, blockedTiles)) return c;
+    }
+    return tileCenter(path[1][0], path[1][1]);
+  }
+
+  function computeLoveIslandPathWalkKeys(fromPos, targetPos, arrivalPx = 8, blockedTiles = null) {
+    if (!fromPos || !targetPos) {
+      return { left: false, right: false, up: false, down: false, arrived: true, waypoint: targetPos };
+    }
+    const dist = Math.hypot(Number(targetPos.x) - Number(fromPos.x), Number(targetPos.y) - Number(fromPos.y));
+    if (!Number.isFinite(dist) || dist <= arrivalPx) {
+      return { left: false, right: false, up: false, down: false, arrived: true, waypoint: targetPos };
+    }
+    const waypoint = findLoveIslandNextWaypoint(fromPos, targetPos, blockedTiles);
+    let keys = computeLoveIslandWalkKeys(fromPos, waypoint, Math.min(arrivalPx, 6));
+    if (keys.arrived) {
+      keys = computeLoveIslandWalkKeys(fromPos, targetPos, arrivalPx);
+    }
+    return {
+      left: keys.left,
+      right: keys.right,
+      up: keys.up,
+      down: keys.down,
+      arrived: false,
+      waypoint,
+    };
+  }
+
+  function computeLoveIslandUnstuckKeys(fromPos, blockedTiles = null, attempt = 0) {
+    const dirs = [
+      { left: false, right: true, up: false, down: true },
+      { left: true, right: false, up: false, down: true },
+      { left: false, right: true, up: true, down: false },
+      { left: true, right: false, up: true, down: false },
+    ];
+    if (fromPos && Number.isFinite(Number(fromPos.x)) && Number.isFinite(Number(fromPos.y))) {
+      const tx0 = Math.floor(Number(fromPos.x) / LOVE_ISLAND_TILE_PX);
+      const ty0 = Math.floor(Number(fromPos.y) / LOVE_ISLAND_TILE_PX);
+      let best = null, bestScore = -1;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const tx = tx0 + dx, ty = ty0 + dy;
+        if (!isLoveIslandTileWalkable(tx, ty, blockedTiles)) continue;
+        let score = 0;
+        for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          if (isLoveIslandTileWalkable(tx + ox, ty + oy, blockedTiles)) score++;
+        }
+        if (score > bestScore) {
+          bestScore = score;
+          best = { left: dx < 0, right: dx > 0, up: dy < 0, down: dy > 0 };
+        }
+      }
+      if (best && attempt % 2 === 0) return best;
+    }
+    return dirs[((attempt % dirs.length) + dirs.length) % dirs.length];
   }
 
   function isLoveKrakenRingOnTarget(ring, toleranceDeg = LOVE_ISLAND_KRAKEN_ZONE_HALF_DEG) {
@@ -571,6 +747,11 @@
         lastServerCheckAt: 0,
         crowdStallSince: null,
         crowdLastProgress: null,
+        walkLastPos: null,
+        walkProgressAt: 0,
+        unstuckUntil: 0,
+        unstuckKeys: null,
+        unstuckAttempt: 0,
         pendingDelayMs: 500,
         returnReason: "",
         returnSentAt: 0,
@@ -613,6 +794,11 @@
 
     const beginReturn = (reason, message, withCooldown = false) => {
       releaseLoveIslandKeys();
+      task.walkLastPos = null;
+      task.walkProgressAt = 0;
+      task.unstuckUntil = 0;
+      task.unstuckKeys = null;
+      task.unstuckAttempt = 0;
       task.stage = "return_farm";
       task.returnReason = reason;
       task.at = now;
@@ -696,6 +882,11 @@
         task.lastServerCheckAt = now;
         task.crowdStallSince = null;
         task.crowdLastProgress = null;
+        task.walkLastPos = null;
+        task.walkProgressAt = 0;
+        task.unstuckUntil = 0;
+        task.unstuckKeys = null;
+        task.unstuckAttempt = 0;
         task.pendingDelayMs = 400;
         log(`Love Island: đã chuyển sang máy chủ ${curServerId}; tiếp tục chơi ${LOVE_ISLAND_GAME_LABELS[task.activeGame] || task.activeGame}.`);
         return true;
@@ -778,9 +969,43 @@
         }
       }
 
+      const resetWalkTracker = () => {
+        task.walkLastPos = null;
+        task.walkProgressAt = 0;
+        task.unstuckUntil = 0;
+        task.unstuckKeys = null;
+        task.unstuckAttempt = 0;
+      };
+      const driveLoveIslandWalk = (targetPos, arrivalPx, blockedTiles = null) => {
+        const walk = computeLoveIslandPathWalkKeys(api.bodyCenter, targetPos, arrivalPx, blockedTiles);
+        if (walk.arrived) {
+          resetWalkTracker();
+          return true;
+        }
+        if (task.unstuckUntil > now && task.unstuckKeys) {
+          applyLoveIslandWalkKeys(api.cursorKeys, task.unstuckKeys);
+          return false;
+        }
+        if (!task.walkLastPos || Math.hypot(api.bodyCenter.x - task.walkLastPos.x, api.bodyCenter.y - task.walkLastPos.y) >= 4) {
+          task.walkLastPos = { x: api.bodyCenter.x, y: api.bodyCenter.y };
+          task.walkProgressAt = now;
+          task.unstuckAttempt = 0;
+        } else if (now - task.walkProgressAt >= LOVE_ISLAND_STUCK_MS) {
+          task.unstuckKeys = computeLoveIslandUnstuckKeys(api.bodyCenter, blockedTiles, task.unstuckAttempt++);
+          task.unstuckUntil = now + LOVE_ISLAND_UNSTUCK_MS;
+          task.walkProgressAt = now;
+          log("Love Island: phát hiện vướng vật cản; đang tự lách đường tránh.", "warn");
+          applyLoveIslandWalkKeys(api.cursorKeys, task.unstuckKeys);
+          return false;
+        }
+        applyLoveIslandWalkKeys(api.cursorKeys, walk);
+        return false;
+      };
+
       if (activeGame === "love_boulder") {
         const round = api.boulderRound;
         if (!round) {
+          resetWalkTracker();
           releaseLoveIslandKeys(scene);
           task.pendingDelayMs = 400;
           return true;
@@ -790,11 +1015,11 @@
           api.bodyCenter.y - LOVE_ISLAND_BOULDER_SPOT.y
         );
         if (distToBoulder > LOVE_ISLAND_BOULDER_REACH - 8) {
-          const keys = computeLoveIslandWalkKeys(api.bodyCenter, LOVE_ISLAND_BOULDER_STAND, 8);
-          applyLoveIslandWalkKeys(api.cursorKeys, keys);
+          driveLoveIslandWalk(LOVE_ISLAND_BOULDER_STAND, 8);
           task.pendingDelayMs = 100;
           return true;
         }
+        resetWalkTracker();
         releaseLoveIslandKeys(scene);
         if (round.broken) {
           if (!round.respawnAt || now < round.respawnAt) {
@@ -813,6 +1038,7 @@
       }
 
       if (activeGame === "love_kraken") {
+        resetWalkTracker();
         releaseLoveIslandKeys(scene);
         const round = api.krakenRound;
         if (!round || round.caught) {
@@ -839,20 +1065,27 @@
       if (activeGame === "love_push") {
         const round = api.pushRound;
         if (!round || round.solved) {
+          resetWalkTracker();
           releaseLoveIslandKeys(scene);
           task.pendingDelayMs = 300;
           return true;
         }
         const target = pickLovePushTarget(round, api.bodyCenter);
         if (!target) {
+          resetWalkTracker();
           releaseLoveIslandKeys(scene);
           task.pendingDelayMs = 300;
           return true;
         }
-        const walk = computeLoveIslandWalkKeys(api.bodyCenter, target.approachPos, 8);
-        if (!walk.arrived) {
-          applyLoveIslandWalkKeys(api.cursorKeys, walk);
-        } else {
+        const blockedBoulders = new Set();
+        const bList = Array.isArray(round.boulders) ? round.boulders : [];
+        const sunkList = Array.isArray(round.sunk) ? round.sunk : [];
+        for (let i = 0; i < bList.length; i++) {
+          if (sunkList[i] || !bList[i]) continue;
+          blockedBoulders.add(`${bList[i].x},${bList[i].y}`);
+        }
+        const arrived = driveLoveIslandWalk(target.approachPos, 8, blockedBoulders);
+        if (arrived) {
           applyLoveIslandWalkKeys(api.cursorKeys, target.pushKeys);
         }
         task.pendingDelayMs = 100;
@@ -862,19 +1095,20 @@
       if (activeGame === "love_buttons") {
         const round = api.buttonsRound;
         if (!round || round.solved) {
+          resetWalkTracker();
           releaseLoveIslandKeys(scene);
           task.pendingDelayMs = 300;
           return true;
         }
         const target = pickLoveButtonTarget(round, api.bodyCenter, farmId);
         if (!target) {
+          resetWalkTracker();
           releaseLoveIslandKeys(scene);
           task.pendingDelayMs = 300;
           return true;
         }
-        const walk = computeLoveIslandWalkKeys(api.bodyCenter, target.targetPos, 8);
-        if (!walk.arrived) {
-          applyLoveIslandWalkKeys(api.cursorKeys, walk);
+        const arrived = driveLoveIslandWalk(target.targetPos, 8);
+        if (!arrived) {
           task.pendingDelayMs = 100;
         } else {
           releaseLoveIslandKeys(scene);

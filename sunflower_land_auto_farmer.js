@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Sunflower Land Auto Farmer
 // @namespace    local.sunflower.auto-farmer
-// @version      1.5.60
+// @version      1.5.61
 // @description  Tự động chăm cây, trồng lại và dùng Power Skill khi có thông báo sẵn sàng.
 // @match        https://sunflower-land.com/*
 // @updateURL    https://raw.githubusercontent.com/PhanVanVuong/SunFlower-Land-Farmer/main/sunflower_land_auto_farmer.js
@@ -841,7 +841,7 @@ Blue Clover|Clover Seed|Rhubarb,Artichoke,Purple Edelweiss,White Edelweiss,Purpl
     </style>
     <section>
       <div id="drag-handle" title="Giữ và kéo để di chuyển bảng">
-        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.60"}</span></span></div><span id="run-state">Đang tắt</span>
+        <div class="brand"><span class="brand-icon"><img src="data:image/png;base64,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" alt="Farmer" draggable="false"></span><span class="brand-row"><span class="brand-title">Auto Farmer</span><span class="brand-ver" id="brand-ver">v${typeof GM_info !== "undefined" && GM_info?.script?.version ? GM_info.script.version : "1.5.61"}</span></span></div><span id="run-state">Đang tắt</span>
         <div class="header-actions"><button id="mini-toggle-btn" type="button" title="Bật Auto Farmer" aria-label="Bật Auto Farmer">▶</button><button id="width-btn" type="button" title="Đổi cỡ bảng: Gọn (320px) ↔ Rộng (400px)" aria-label="Mở rộng chiều ngang bảng">↔</button><button id="minimize-btn" type="button" title="Thu nhỏ / Mở rộng" aria-label="Thu nhỏ bảng" aria-expanded="true">−</button></div>
       </div>
       <div id="panel-controls">
@@ -12166,6 +12166,36 @@ const CAPTCHA_SOLVER_CONFIG = {
   const LOVE_ISLAND_KRAKEN_SPOT = { x: 306, y: 566 };
   const LOVE_ISLAND_KRAKEN_ZONE_HALF_DEG = 18;
   const LOVE_ISLAND_TILE_PX = 16;
+  const LOVE_ISLAND_MAP_WIDTH = 80;
+  const LOVE_ISLAND_MAP_HEIGHT = 60;
+  const LOVE_ISLAND_STUCK_MS = 1200;
+  const LOVE_ISLAND_UNSTUCK_MS = 450;
+  const LOVE_ISLAND_WALKABLE_B64 =
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwDwAAAAAAAAAA8A8AAAAAAAAAAPAPAAAAAAAAAADwDw" +
+    "AAAAAAAAAA/A8AAAAAAAAAAP4PAAAAAAAAAAD+AAAAAAAAAAAA/gAAAAAAAAAAAA4EAAAAAADA" +
+    "PwAEAAAAAAAAwD8AAAAAAAAAAOA/APADAAAAAADgDwDwAwAAAAAA4E8A8CcAAAAAAPDPAPwPAB" +
+    "AAAAD4zwEfHxIAAAAA+A+BHz8BAAAAAMwPgfkjAAgAAAAMAOD58wQIAAAAPAAw/58HCAAAADwA" +
+    "Jv+f/w8AAAA8AOb///8PAAAAPOD/////DwAAADzg/////wMAAAA8AD7/5/8jAAAAPMAv/2cAAA" +
+    "AAADyA4f8PAA8AAAA8EMD/A/8PAAAA+HCA8wP+AAAAABAAEPIAAAAAAAAAgAH8AQAAAAAAwP/g" +
+    "+AMAAAAAAIA/gOELAAAAAAAAAAD5AQAAAAAAAAAA+P8AAAAAAAAAAPjBAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAPjjAQAAAAAAAADgAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+  const LOVE_ISLAND_WALKABLE_BYTES = (() => {
+    try {
+      if (typeof atob === "function") {
+        const bin = atob(LOVE_ISLAND_WALKABLE_B64);
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+      }
+      if (typeof Buffer !== "undefined") {
+        return new Uint8Array(Buffer.from(LOVE_ISLAND_WALKABLE_B64, "base64"));
+      }
+    } catch {}
+    return new Uint8Array(0);
+  })();
   const LOVE_ISLAND_PUSH_PUSHERS_NEEDED = 5;
   const LOVE_ISLAND_PUSH_TARGETS = [
     { x: 37, y: 34 },
@@ -12305,6 +12335,152 @@ const CAPTCHA_SOLVER_CONFIG = {
       down: dy > dead,
       arrived: false,
     };
+  }
+
+  function isLoveIslandTileWalkable(tx, ty, blockedTiles = null) {
+    if (tx < 0 || ty < 0 || tx >= LOVE_ISLAND_MAP_WIDTH || ty >= LOVE_ISLAND_MAP_HEIGHT) return false;
+    if (!LOVE_ISLAND_WALKABLE_BYTES.length) return !(blockedTiles instanceof Set && blockedTiles.has(`${tx},${ty}`));
+    const idx = ty * LOVE_ISLAND_MAP_WIDTH + tx;
+    const ok = Boolean((LOVE_ISLAND_WALKABLE_BYTES[idx >> 3] >> (idx & 7)) & 1);
+    if (!ok) return false;
+    return !(blockedTiles instanceof Set && blockedTiles.has(`${tx},${ty}`));
+  }
+
+  function isLoveIslandLineClear(fromPos, toPos, blockedTiles = null, padPx = 6) {
+    if (!fromPos || !toPos) return true;
+    const ax = Number(fromPos.x), ay = Number(fromPos.y);
+    const bx = Number(toPos.x), by = Number(toPos.y);
+    const dist = Math.hypot(bx - ax, by - ay);
+    const steps = Math.max(1, Math.ceil(dist / 4));
+    const offsets = padPx > 0 ? [[0, 0], [padPx, 0], [-padPx, 0], [0, padPx], [0, -padPx]] : [[0, 0]];
+    for (let s = 1; s < steps; s++) {
+      const t = s / steps;
+      const x = ax + (bx - ax) * t;
+      const y = ay + (by - ay) * t;
+      for (const [ox, oy] of offsets) {
+        const tx = Math.floor((x + ox) / LOVE_ISLAND_TILE_PX);
+        const ty = Math.floor((y + oy) / LOVE_ISLAND_TILE_PX);
+        if (!isLoveIslandTileWalkable(tx, ty, blockedTiles)) return false;
+      }
+    }
+    return true;
+  }
+
+  function findLoveIslandNextWaypoint(fromPos, targetPos, blockedTiles = null) {
+    if (!fromPos || !targetPos) return targetPos;
+    if (isLoveIslandLineClear(fromPos, targetPos, blockedTiles)) return targetPos;
+    const tileCenter = (tx, ty) => ({
+      x: tx * LOVE_ISLAND_TILE_PX + LOVE_ISLAND_TILE_PX / 2,
+      y: ty * LOVE_ISLAND_TILE_PX + LOVE_ISLAND_TILE_PX / 2,
+    });
+    const snapWalkable = (px, py) => {
+      const tx0 = Math.floor(Number(px) / LOVE_ISLAND_TILE_PX);
+      const ty0 = Math.floor(Number(py) / LOVE_ISLAND_TILE_PX);
+      if (isLoveIslandTileWalkable(tx0, ty0, blockedTiles)) return [tx0, ty0, false];
+      let best = null, bestD = Infinity;
+      for (let r = 1; r <= 4; r++) {
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            const tx = tx0 + dx, ty = ty0 + dy;
+            if (!isLoveIslandTileWalkable(tx, ty, blockedTiles)) continue;
+            const d = dx * dx + dy * dy;
+            if (d < bestD) { bestD = d; best = [tx, ty, true]; }
+          }
+        }
+        if (best) return best;
+      }
+      return null;
+    };
+    const start = snapWalkable(fromPos.x, fromPos.y);
+    const goal = snapWalkable(targetPos.x, targetPos.y);
+    if (!start || !goal) return targetPos;
+    if (start[2]) return tileCenter(start[0], start[1]);
+    if (start[0] === goal[0] && start[1] === goal[1]) return targetPos;
+
+    const W = LOVE_ISLAND_MAP_WIDTH;
+    const key = (x, y) => y * W + x;
+    const q = [[start[0], start[1]]];
+    const prev = new Map();
+    prev.set(key(start[0], start[1]), -1);
+    let head = 0, found = false;
+    const dirs = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+    while (head < q.length) {
+      const [cx, cy] = q[head++];
+      if (cx === goal[0] && cy === goal[1]) { found = true; break; }
+      for (const [dx, dy] of dirs) {
+        const nx = cx + dx, ny = cy + dy;
+        if (!isLoveIslandTileWalkable(nx, ny, blockedTiles)) continue;
+        const k = key(nx, ny);
+        if (prev.has(k)) continue;
+        prev.set(k, key(cx, cy));
+        q.push([nx, ny]);
+      }
+    }
+    if (!found) return targetPos;
+    const path = [];
+    let cur = key(goal[0], goal[1]);
+    while (cur !== -1) {
+      path.push([cur % W, Math.floor(cur / W)]);
+      cur = prev.get(cur);
+    }
+    path.reverse();
+    if (path.length < 2) return targetPos;
+    for (let i = path.length - 1; i >= 1; i--) {
+      const c = tileCenter(path[i][0], path[i][1]);
+      if (isLoveIslandLineClear(fromPos, c, blockedTiles)) return c;
+    }
+    return tileCenter(path[1][0], path[1][1]);
+  }
+
+  function computeLoveIslandPathWalkKeys(fromPos, targetPos, arrivalPx = 8, blockedTiles = null) {
+    if (!fromPos || !targetPos) {
+      return { left: false, right: false, up: false, down: false, arrived: true, waypoint: targetPos };
+    }
+    const dist = Math.hypot(Number(targetPos.x) - Number(fromPos.x), Number(targetPos.y) - Number(fromPos.y));
+    if (!Number.isFinite(dist) || dist <= arrivalPx) {
+      return { left: false, right: false, up: false, down: false, arrived: true, waypoint: targetPos };
+    }
+    const waypoint = findLoveIslandNextWaypoint(fromPos, targetPos, blockedTiles);
+    let keys = computeLoveIslandWalkKeys(fromPos, waypoint, Math.min(arrivalPx, 6));
+    if (keys.arrived) {
+      keys = computeLoveIslandWalkKeys(fromPos, targetPos, arrivalPx);
+    }
+    return {
+      left: keys.left,
+      right: keys.right,
+      up: keys.up,
+      down: keys.down,
+      arrived: false,
+      waypoint,
+    };
+  }
+
+  function computeLoveIslandUnstuckKeys(fromPos, blockedTiles = null, attempt = 0) {
+    const dirs = [
+      { left: false, right: true, up: false, down: true },
+      { left: true, right: false, up: false, down: true },
+      { left: false, right: true, up: true, down: false },
+      { left: true, right: false, up: true, down: false },
+    ];
+    if (fromPos && Number.isFinite(Number(fromPos.x)) && Number.isFinite(Number(fromPos.y))) {
+      const tx0 = Math.floor(Number(fromPos.x) / LOVE_ISLAND_TILE_PX);
+      const ty0 = Math.floor(Number(fromPos.y) / LOVE_ISLAND_TILE_PX);
+      let best = null, bestScore = -1;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const tx = tx0 + dx, ty = ty0 + dy;
+        if (!isLoveIslandTileWalkable(tx, ty, blockedTiles)) continue;
+        let score = 0;
+        for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          if (isLoveIslandTileWalkable(tx + ox, ty + oy, blockedTiles)) score++;
+        }
+        if (score > bestScore) {
+          bestScore = score;
+          best = { left: dx < 0, right: dx > 0, up: dy < 0, down: dy > 0 };
+        }
+      }
+      if (best && attempt % 2 === 0) return best;
+    }
+    return dirs[((attempt % dirs.length) + dirs.length) % dirs.length];
   }
 
   function isLoveKrakenRingOnTarget(ring, toleranceDeg = LOVE_ISLAND_KRAKEN_ZONE_HALF_DEG) {
@@ -12724,6 +12900,11 @@ const CAPTCHA_SOLVER_CONFIG = {
         lastServerCheckAt: 0,
         crowdStallSince: null,
         crowdLastProgress: null,
+        walkLastPos: null,
+        walkProgressAt: 0,
+        unstuckUntil: 0,
+        unstuckKeys: null,
+        unstuckAttempt: 0,
         pendingDelayMs: 500,
         returnReason: "",
         returnSentAt: 0,
@@ -12766,6 +12947,11 @@ const CAPTCHA_SOLVER_CONFIG = {
 
     const beginReturn = (reason, message, withCooldown = false) => {
       releaseLoveIslandKeys();
+      task.walkLastPos = null;
+      task.walkProgressAt = 0;
+      task.unstuckUntil = 0;
+      task.unstuckKeys = null;
+      task.unstuckAttempt = 0;
       task.stage = "return_farm";
       task.returnReason = reason;
       task.at = now;
@@ -12849,6 +13035,11 @@ const CAPTCHA_SOLVER_CONFIG = {
         task.lastServerCheckAt = now;
         task.crowdStallSince = null;
         task.crowdLastProgress = null;
+        task.walkLastPos = null;
+        task.walkProgressAt = 0;
+        task.unstuckUntil = 0;
+        task.unstuckKeys = null;
+        task.unstuckAttempt = 0;
         task.pendingDelayMs = 400;
         log(`Love Island: đã chuyển sang máy chủ ${curServerId}; tiếp tục chơi ${LOVE_ISLAND_GAME_LABELS[task.activeGame] || task.activeGame}.`);
         return true;
@@ -12931,9 +13122,43 @@ const CAPTCHA_SOLVER_CONFIG = {
         }
       }
 
+      const resetWalkTracker = () => {
+        task.walkLastPos = null;
+        task.walkProgressAt = 0;
+        task.unstuckUntil = 0;
+        task.unstuckKeys = null;
+        task.unstuckAttempt = 0;
+      };
+      const driveLoveIslandWalk = (targetPos, arrivalPx, blockedTiles = null) => {
+        const walk = computeLoveIslandPathWalkKeys(api.bodyCenter, targetPos, arrivalPx, blockedTiles);
+        if (walk.arrived) {
+          resetWalkTracker();
+          return true;
+        }
+        if (task.unstuckUntil > now && task.unstuckKeys) {
+          applyLoveIslandWalkKeys(api.cursorKeys, task.unstuckKeys);
+          return false;
+        }
+        if (!task.walkLastPos || Math.hypot(api.bodyCenter.x - task.walkLastPos.x, api.bodyCenter.y - task.walkLastPos.y) >= 4) {
+          task.walkLastPos = { x: api.bodyCenter.x, y: api.bodyCenter.y };
+          task.walkProgressAt = now;
+          task.unstuckAttempt = 0;
+        } else if (now - task.walkProgressAt >= LOVE_ISLAND_STUCK_MS) {
+          task.unstuckKeys = computeLoveIslandUnstuckKeys(api.bodyCenter, blockedTiles, task.unstuckAttempt++);
+          task.unstuckUntil = now + LOVE_ISLAND_UNSTUCK_MS;
+          task.walkProgressAt = now;
+          log("Love Island: phát hiện vướng vật cản; đang tự lách đường tránh.", "warn");
+          applyLoveIslandWalkKeys(api.cursorKeys, task.unstuckKeys);
+          return false;
+        }
+        applyLoveIslandWalkKeys(api.cursorKeys, walk);
+        return false;
+      };
+
       if (activeGame === "love_boulder") {
         const round = api.boulderRound;
         if (!round) {
+          resetWalkTracker();
           releaseLoveIslandKeys(scene);
           task.pendingDelayMs = 400;
           return true;
@@ -12943,11 +13168,11 @@ const CAPTCHA_SOLVER_CONFIG = {
           api.bodyCenter.y - LOVE_ISLAND_BOULDER_SPOT.y
         );
         if (distToBoulder > LOVE_ISLAND_BOULDER_REACH - 8) {
-          const keys = computeLoveIslandWalkKeys(api.bodyCenter, LOVE_ISLAND_BOULDER_STAND, 8);
-          applyLoveIslandWalkKeys(api.cursorKeys, keys);
+          driveLoveIslandWalk(LOVE_ISLAND_BOULDER_STAND, 8);
           task.pendingDelayMs = 100;
           return true;
         }
+        resetWalkTracker();
         releaseLoveIslandKeys(scene);
         if (round.broken) {
           if (!round.respawnAt || now < round.respawnAt) {
@@ -12966,6 +13191,7 @@ const CAPTCHA_SOLVER_CONFIG = {
       }
 
       if (activeGame === "love_kraken") {
+        resetWalkTracker();
         releaseLoveIslandKeys(scene);
         const round = api.krakenRound;
         if (!round || round.caught) {
@@ -12992,20 +13218,27 @@ const CAPTCHA_SOLVER_CONFIG = {
       if (activeGame === "love_push") {
         const round = api.pushRound;
         if (!round || round.solved) {
+          resetWalkTracker();
           releaseLoveIslandKeys(scene);
           task.pendingDelayMs = 300;
           return true;
         }
         const target = pickLovePushTarget(round, api.bodyCenter);
         if (!target) {
+          resetWalkTracker();
           releaseLoveIslandKeys(scene);
           task.pendingDelayMs = 300;
           return true;
         }
-        const walk = computeLoveIslandWalkKeys(api.bodyCenter, target.approachPos, 8);
-        if (!walk.arrived) {
-          applyLoveIslandWalkKeys(api.cursorKeys, walk);
-        } else {
+        const blockedBoulders = new Set();
+        const bList = Array.isArray(round.boulders) ? round.boulders : [];
+        const sunkList = Array.isArray(round.sunk) ? round.sunk : [];
+        for (let i = 0; i < bList.length; i++) {
+          if (sunkList[i] || !bList[i]) continue;
+          blockedBoulders.add(`${bList[i].x},${bList[i].y}`);
+        }
+        const arrived = driveLoveIslandWalk(target.approachPos, 8, blockedBoulders);
+        if (arrived) {
           applyLoveIslandWalkKeys(api.cursorKeys, target.pushKeys);
         }
         task.pendingDelayMs = 100;
@@ -13015,19 +13248,20 @@ const CAPTCHA_SOLVER_CONFIG = {
       if (activeGame === "love_buttons") {
         const round = api.buttonsRound;
         if (!round || round.solved) {
+          resetWalkTracker();
           releaseLoveIslandKeys(scene);
           task.pendingDelayMs = 300;
           return true;
         }
         const target = pickLoveButtonTarget(round, api.bodyCenter, farmId);
         if (!target) {
+          resetWalkTracker();
           releaseLoveIslandKeys(scene);
           task.pendingDelayMs = 300;
           return true;
         }
-        const walk = computeLoveIslandWalkKeys(api.bodyCenter, target.targetPos, 8);
-        if (!walk.arrived) {
-          applyLoveIslandWalkKeys(api.cursorKeys, walk);
+        const arrived = driveLoveIslandWalk(target.targetPos, 8);
+        if (!arrived) {
           task.pendingDelayMs = 100;
         } else {
           releaseLoveIslandKeys(scene);

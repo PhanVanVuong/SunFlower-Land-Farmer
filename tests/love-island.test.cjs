@@ -174,6 +174,9 @@ function loadLoveIsland(overrides = {}) {
       shouldSwitchLoveIslandServer,
       pickBestLoveIslandServer,
       computeLoveIslandWalkKeys,
+      isLoveIslandTileWalkable,
+      findLoveIslandNextWaypoint,
+      computeLoveIslandPathWalkKeys,
       isLoveKrakenRingOnTarget,
       pickLovePushTarget,
       pickLoveButtonTarget,
@@ -565,4 +568,73 @@ test("011-US5: CAPTCHA freezes 5-minute visit timer and releases held movement k
   ctx.advance(45000);
   ctx.tickLoveIsland();
   assert.equal(ctx.getTask().stage, "return_farm");
+});
+
+test("011-pathfinding: routes around central stone pedestal from spawn and pedestal face to Love Boulder", () => {
+  const ctx = loadLoveIsland();
+
+  // Central stone pedestal tiles (37..39, 28..29) are blocked; flanks and endpoints are walkable
+  for (const ty of [28, 29]) {
+    for (const tx of [37, 38, 39]) {
+      assert.equal(ctx.isLoveIslandTileWalkable(tx, ty), false, `Pedestal tile (${tx},${ty}) must be blocked`);
+    }
+    assert.equal(ctx.isLoveIslandTileWalkable(36, ty), true, `West flank (36,${ty}) must be walkable`);
+    assert.equal(ctx.isLoveIslandTileWalkable(40, ty), true, `East flank (40,${ty}) must be walkable`);
+  }
+  assert.equal(ctx.isLoveIslandTileWalkable(38, 48), true); // spawn (608, 770)
+  assert.equal(ctx.isLoveIslandTileWalkable(38, 24), true); // LOVE_ISLAND_BOULDER_STAND (620, 392)
+
+  // Standing right under the stone pedestal (616, 488): must steer horizontally around it, NOT straight up
+  const fromUnder = ctx.computeLoveIslandPathWalkKeys({ x: 616, y: 488 }, ctx.LOVE_ISLAND_BOULDER_STAND, 8);
+  assert.equal(fromUnder.arrived, false);
+  assert.ok(fromUnder.left || fromUnder.right, "Must move horizontally to clear stone pedestal");
+
+  // Simulate full walk from spawn (608, 770) to LOVE_ISLAND_BOULDER_STAND (620, 392)
+  const pos = { x: 608, y: 770 };
+  let reached = false;
+  for (let step = 0; step < 300; step++) {
+    const k = ctx.computeLoveIslandPathWalkKeys(pos, ctx.LOVE_ISLAND_BOULDER_STAND, 8);
+    if (k.arrived) { reached = true; break; }
+    const speed = 4;
+    const vx = (k.right ? 1 : 0) - (k.left ? 1 : 0);
+    const vy = (k.down ? 1 : 0) - (k.up ? 1 : 0);
+    const len = Math.hypot(vx, vy) || 1;
+    pos.x += (vx / len) * speed;
+    pos.y += (vy / len) * speed;
+    const tx = Math.floor(pos.x / 16);
+    const ty = Math.floor(pos.y / 16);
+    assert.equal(ctx.isLoveIslandTileWalkable(tx, ty), true, `Step ${step} entered blocked tile (${tx},${ty}) at (${pos.x.toFixed(1)},${pos.y.toFixed(1)})`);
+  }
+  assert.equal(reached, true, `Failed to reach LOVE_ISLAND_BOULDER_STAND; ended at (${pos.x.toFixed(1)},${pos.y.toFixed(1)})`);
+});
+
+test("011-pathfinding: Lover's Push routes around dynamically blocked boulder tile and stuck guard triggers escape", () => {
+  const ctx = loadLoveIsland();
+
+  // Boulder at tile (38, 35) -> player south at (38, 36) wants north side (38, 34)
+  const blocked = new Set(["38,35"]);
+  const walk = ctx.computeLoveIslandPathWalkKeys({ x: 38 * 16 + 8, y: 36 * 16 + 8 }, { x: 38 * 16 + 8, y: 34 * 16 + 8 }, 8, blocked);
+  assert.equal(walk.arrived, false);
+  assert.ok(walk.left || walk.right, "Must step sideways around blocked push boulder tile");
+
+  // Stuck guard: player fails to move for >= 1200ms -> emits warn log and sets unstuckUntil
+  const mon = Date.UTC(2026, 11, 28, 12, 0, 0);
+  const keys = makeCursorKeys();
+  const scene = {
+    sys: { isActive: () => true },
+    currentPlayer: { x: 616, y: 488, body: { center: { x: 616, y: 488 } } },
+    cursorKeys: keys,
+    playerEntities: { a: {}, b: {}, c: {}, d: {} },
+    getBoulderRound: () => ({ roundId: 9, hits: 100, hitsRemaining: 50, broken: false }),
+  };
+  const stuckCtx = loadLoveIsland({ now: mon, scene });
+  stuckCtx.tickLoveIsland(stuckCtx.getGame()); // navigate
+  stuckCtx.tickLoveIsland(); // wait_scene
+  stuckCtx.tickLoveIsland(); // play
+  stuckCtx.tickLoveIsland(); // record walkLastPos
+  stuckCtx.advance(1300);
+  stuckCtx.tickLoveIsland(); // triggers unstuck
+  assert.ok(stuckCtx.logs.some(l => /vướng vật cản/.test(l.msg)), "Must log stuck recovery");
+  assert.ok(stuckCtx.getTask().unstuckUntil > mon + 1300, "Must set unstuck window");
+  assert.ok(keys.left.isDown || keys.right.isDown || keys.up.isDown || keys.down.isDown, "Must apply escape keys");
 });
