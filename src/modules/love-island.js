@@ -58,6 +58,11 @@
   };
   const LOVE_ISLAND_PUSH_DIRECTIONS = ["north", "east", "south", "west"];
   const LOVE_ISLAND_BUTTONS_MIN_PLAYERS = 15;
+  const LOVE_ISLAND_BUTTONS_HALF_SIZE = 10;
+  const LOVE_ISLAND_BUTTONS_STAND_PAD = 7;
+  const LOVE_ISLAND_BOULDER_COMBO_REACH = 46;
+  const LOVE_ISLAND_BUTTONS_OPPORTUNISTIC_ENTER = 20;
+  const LOVE_ISLAND_BUTTONS_OPPORTUNISTIC_EXIT = 17;
   const LOVE_ISLAND_BOX_NAMES = ["Bronze Love Box", "Bronze Food Box"];
   const LOVE_ISLAND_BOX_THROTTLE_MS = 2000;
   const LOVE_ISLAND_BOX_RESAVE_MS = 8000;
@@ -130,9 +135,10 @@
     return ordered.filter(g => !claimed.has(g));
   }
 
-  function shouldSwitchLoveIslandServer(gameName, playerCount, stalledMs = 0) {
+  function shouldSwitchLoveIslandServer(gameName, playerCount, stalledMs = 0, needButtonsCrowd = false) {
     const count = Number.isFinite(Number(playerCount)) ? Math.max(0, Math.floor(Number(playerCount))) : 0;
     const stalled = Number.isFinite(Number(stalledMs)) ? Math.max(0, Number(stalledMs)) : 0;
+    if (needButtonsCrowd && count < LOVE_ISLAND_BUTTONS_MIN_PLAYERS) return true;
     if (gameName === "love_push") return count < LOVE_ISLAND_PUSH_PUSHERS_NEEDED;
     if (gameName === "love_buttons") return count < LOVE_ISLAND_BUTTONS_MIN_PLAYERS;
     if (gameName === "love_boulder" || gameName === "love_kraken") {
@@ -457,6 +463,85 @@
     return chosen ? { index: chosen.index, targetPos: chosen.targetPos } : null;
   }
 
+  function countLoveButtonsPressed(round, now = Date.now()) {
+    const buttons = Array.isArray(round?.buttons) ? round.buttons : [];
+    if (!buttons.length) return 0;
+    const pressed = new Set();
+    const standing = round?.standing;
+    if (standing && typeof standing.forEach === "function") {
+      standing.forEach(btnIdx => {
+        const idx = Number(btnIdx);
+        if (Number.isInteger(idx) && idx >= 0 && idx < buttons.length) pressed.add(idx);
+      });
+    } else if (standing && typeof standing === "object") {
+      for (const btnIdx of Object.values(standing)) {
+        const idx = Number(btnIdx);
+        if (Number.isInteger(idx) && idx >= 0 && idx < buttons.length) pressed.add(idx);
+      }
+    }
+    const heldUntil = Array.isArray(round?.heldUntil) ? round.heldUntil : [];
+    for (let i = 0; i < Math.min(buttons.length, heldUntil.length); i++) {
+      if (Number(heldUntil[i] || 0) > now) pressed.add(i);
+    }
+    return pressed.size;
+  }
+
+  function pickLoveBoulderButtonTarget(buttonsRound, playerPos, myFarmId = null) {
+    if (!buttonsRound || buttonsRound.solved) return null;
+    const buttons = Array.isArray(buttonsRound.buttons) ? buttonsRound.buttons : [];
+    if (!buttons.length) return null;
+    const standing = buttonsRound.standing;
+    const me = myFarmId !== null && myFarmId !== undefined ? String(myFarmId) : null;
+    const occupiedByOther = new Set();
+    let myStandingIdx = -1;
+    const recordStanding = (id, btnIdx) => {
+      const idx = Number(btnIdx);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= buttons.length) return;
+      if (me !== null && String(id) === me) myStandingIdx = idx;
+      else occupiedByOther.add(idx);
+    };
+    if (standing && typeof standing.forEach === "function") {
+      standing.forEach((btnIdx, id) => recordStanding(id, btnIdx));
+    } else if (standing && typeof standing === "object") {
+      for (const [id, btnIdx] of Object.entries(standing)) recordStanding(id, btnIdx);
+    }
+
+    const px = Number(playerPos?.x ?? LOVE_ISLAND_BOULDER_STAND.x);
+    const py = Number(playerPos?.y ?? LOVE_ISLAND_BOULDER_STAND.y);
+    const inReach = [];
+    for (let i = 0; i < buttons.length; i++) {
+      const tile = buttons[i];
+      if (!tile || !Number.isFinite(Number(tile.x)) || !Number.isFinite(Number(tile.y))) continue;
+      const bx = tile.x * LOVE_ISLAND_TILE_PX + LOVE_ISLAND_TILE_PX / 2;
+      const by = tile.y * LOVE_ISLAND_TILE_PX + LOVE_ISLAND_TILE_PX / 2;
+      if (myStandingIdx < 0 && Math.abs(px - bx) <= LOVE_ISLAND_BUTTONS_HALF_SIZE && Math.abs(py - by) <= LOVE_ISLAND_BUTTONS_HALF_SIZE) {
+        myStandingIdx = i;
+      }
+      let sx = bx, sy = by;
+      const centerDist = Math.hypot(bx - LOVE_ISLAND_BOULDER_SPOT.x, by - LOVE_ISLAND_BOULDER_SPOT.y);
+      if (centerDist > LOVE_ISLAND_BOULDER_COMBO_REACH || !isLoveIslandTileWalkable(tile.x, tile.y)) {
+        sx = Math.max(bx - LOVE_ISLAND_BUTTONS_STAND_PAD, Math.min(bx + LOVE_ISLAND_BUTTONS_STAND_PAD, LOVE_ISLAND_BOULDER_SPOT.x));
+        sy = Math.max(by - LOVE_ISLAND_BUTTONS_STAND_PAD, Math.min(by + LOVE_ISLAND_BUTTONS_STAND_PAD, LOVE_ISLAND_BOULDER_SPOT.y));
+        if (Math.hypot(sx - LOVE_ISLAND_BOULDER_SPOT.x, sy - LOVE_ISLAND_BOULDER_SPOT.y) > LOVE_ISLAND_BOULDER_COMBO_REACH) continue;
+        if (!isLoveIslandTileWalkable(Math.floor(sx / LOVE_ISLAND_TILE_PX), Math.floor(sy / LOVE_ISLAND_TILE_PX))) continue;
+      }
+      const distToPlayer = Math.hypot(sx - px, sy - py);
+      inReach.push({ index: i, targetPos: { x: sx, y: sy }, unoccupied: !occupiedByOther.has(i), dist: distToPlayer });
+    }
+    if (!inReach.length) return null;
+
+    const cur = myStandingIdx >= 0 ? inReach.find(b => b.index === myStandingIdx) : null;
+    if (cur && cur.unoccupied) return { index: cur.index, targetPos: cur.targetPos, unoccupied: true };
+
+    const free = inReach.filter(b => b.unoccupied).sort((a, b) => a.dist - b.dist);
+    if (free.length) return { index: free[0].index, targetPos: free[0].targetPos, unoccupied: true };
+
+    if (cur) return { index: cur.index, targetPos: cur.targetPos, unoccupied: false };
+
+    inReach.sort((a, b) => a.dist - b.dist);
+    return { index: inReach[0].index, targetPos: inReach[0].targetPos, unoccupied: false };
+  }
+
   function nextLoveIslandBoxAction(game, now = Date.now(), lastActionAt = 0) {
     if (!game || typeof game !== "object") return null;
     const throttled = Number.isFinite(lastActionAt) && lastActionAt > 0 && now - lastActionAt < LOVE_ISLAND_BOX_THROTTLE_MS;
@@ -576,12 +661,28 @@
     const buttonsRound = typeof scene.getButtonsRound === "function"
       ? scene.getButtonsRound(now)
       : remoteButtons
-        ? {
-          roundId: Number(remoteButtons.roundId ?? 0),
-          buttons: Array.isArray(remoteButtons.buttons) ? remoteButtons.buttons : [],
-          standing: remoteButtons.standing || {},
-          solved: Boolean(remoteButtons.solved),
-        }
+        ? (() => {
+          const standing = {};
+          if (remoteButtons.standing && typeof remoteButtons.standing.forEach === "function") {
+            remoteButtons.standing.forEach((btnIdx, fid) => { standing[String(fid)] = Number(btnIdx); });
+          } else if (remoteButtons.standing && typeof remoteButtons.standing === "object") {
+            Object.assign(standing, remoteButtons.standing);
+          }
+          const rawBtns = Array.from(remoteButtons.buttons || []);
+          const buttons = rawBtns
+            .map(b => (typeof b === "number"
+              ? { x: b % LOVE_ISLAND_MAP_WIDTH, y: Math.floor(b / LOVE_ISLAND_MAP_WIDTH) }
+              : b))
+            .filter(b => b && Number.isFinite(Number(b.x)) && Number.isFinite(Number(b.y)));
+          const heldUntil = Array.from(remoteButtons.heldUntil || []).map(v => Number(v || 0));
+          return {
+            roundId: Number(remoteButtons.roundId ?? 0),
+            buttons,
+            standing,
+            heldUntil,
+            solved: Boolean(remoteButtons.solved || Number(remoteButtons.solvedAt ?? 0) > 0),
+          };
+        })()
         : null;
 
     return {
@@ -755,6 +856,7 @@
         unstuckUntil: 0,
         unstuckKeys: null,
         unstuckAttempt: 0,
+        opportunisticButtons: false,
         pendingDelayMs: 500,
         returnReason: "",
         returnSentAt: 0,
@@ -802,6 +904,7 @@
       task.unstuckUntil = 0;
       task.unstuckKeys = null;
       task.unstuckAttempt = 0;
+      task.opportunisticButtons = false;
       task.stage = "return_farm";
       task.returnReason = reason;
       task.at = now;
@@ -890,6 +993,7 @@
         task.unstuckUntil = 0;
         task.unstuckKeys = null;
         task.unstuckAttempt = 0;
+        task.opportunisticButtons = false;
         task.pendingDelayMs = 400;
         log(`Love Island: đã chuyển sang máy chủ ${curServerId}; tiếp tục chơi ${LOVE_ISLAND_GAME_LABELS[task.activeGame] || task.activeGame}.`);
         return true;
@@ -918,6 +1022,8 @@
       }
 
       const activeGame = task.activeGame;
+      const pendingGamesNow = game ? loveIslandPendingGames(game, now) : [activeGame];
+      const buttonsPending = pendingGamesNow.includes("love_buttons") && Boolean(api.buttonsRound && !api.buttonsRound.solved);
       let stalledMs = 0;
       if (activeGame === "love_boulder" && api.boulderRound) {
         const curProg = Number(api.boulderRound.hitsRemaining ?? 0);
@@ -939,7 +1045,7 @@
 
       if (now - task.lastServerCheckAt >= LOVE_ISLAND_SERVER_CHECK_INTERVAL_MS) {
         task.lastServerCheckAt = now;
-        if (shouldSwitchLoveIslandServer(activeGame, api.playerCount, stalledMs)) {
+        if (shouldSwitchLoveIslandServer(activeGame, api.playerCount, stalledMs, buttonsPending)) {
           const mmoService = findWorldMmoService(nodes);
           const mmoSnap = mmoService?.getSnapshot?.();
           const mmoCtx = mmoSnap?.context;
@@ -1005,6 +1111,24 @@
         return false;
       };
 
+      const runOpportunisticButtons = () => {
+        const target = pickLoveButtonTarget(api.buttonsRound, api.bodyCenter, farmId);
+        if (!target) {
+          resetWalkTracker();
+          releaseLoveIslandKeys(scene);
+          task.pendingDelayMs = 300;
+          return true;
+        }
+        const arrived = driveLoveIslandWalk(target.targetPos, 8);
+        if (!arrived) {
+          task.pendingDelayMs = 100;
+        } else {
+          releaseLoveIslandKeys(scene);
+          task.pendingDelayMs = 400;
+        }
+        return true;
+      };
+
       if (activeGame === "love_boulder") {
         const round = api.boulderRound;
         if (!round) {
@@ -1017,6 +1141,60 @@
           api.bodyCenter.x - LOVE_ISLAND_BOULDER_SPOT.x,
           api.bodyCenter.y - LOVE_ISLAND_BOULDER_SPOT.y
         );
+        if (round.broken) {
+          task.opportunisticButtons = false;
+          if (distToBoulder > LOVE_ISLAND_BOULDER_REACH - 4) {
+            driveLoveIslandWalk(LOVE_ISLAND_BOULDER_STAND, 8);
+            task.pendingDelayMs = 100;
+            return true;
+          }
+          resetWalkTracker();
+          releaseLoveIslandKeys(scene);
+          if (!round.respawnAt || now < round.respawnAt) {
+            api.claimBoulderReward();
+          }
+          task.pendingDelayMs = 200;
+          return true;
+        }
+        if (buttonsPending) {
+          const comboBtn = pickLoveBoulderButtonTarget(api.buttonsRound, api.bodyCenter, farmId);
+          if (comboBtn) {
+            task.opportunisticButtons = false;
+            const onBtn = Math.hypot(
+              api.bodyCenter.x - comboBtn.targetPos.x,
+              api.bodyCenter.y - comboBtn.targetPos.y
+            ) <= 6;
+            if (!onBtn) {
+              driveLoveIslandWalk(comboBtn.targetPos, 6);
+              if (distToBoulder <= LOVE_ISLAND_BOULDER_REACH - 4 &&
+                now - task.lastBoulderHitAt >= LOVE_ISLAND_BOULDER_HIT_INTERVAL_MS) {
+                if (api.hitBoulder()) task.lastBoulderHitAt = now;
+              }
+              task.pendingDelayMs = 100;
+              return true;
+            }
+            resetWalkTracker();
+            releaseLoveIslandKeys(scene);
+            if (now - task.lastBoulderHitAt >= LOVE_ISLAND_BOULDER_HIT_INTERVAL_MS) {
+              if (api.hitBoulder()) task.lastBoulderHitAt = now;
+            }
+            task.pendingDelayMs = 150;
+            return true;
+          }
+          const pressed = countLoveButtonsPressed(api.buttonsRound, now);
+          if (!task.opportunisticButtons && pressed >= LOVE_ISLAND_BUTTONS_OPPORTUNISTIC_ENTER) {
+            task.opportunisticButtons = true;
+            log(`Love Island: Love Buttons đạt ${pressed}/25; tạm sang đứng nút nhận thưởng trước.`);
+          } else if (task.opportunisticButtons && pressed < LOVE_ISLAND_BUTTONS_OPPORTUNISTIC_EXIT) {
+            task.opportunisticButtons = false;
+            log(`Love Island: Love Buttons giảm còn ${pressed}/25; quay lại đập Love Boulder.`);
+          }
+          if (task.opportunisticButtons) {
+            return runOpportunisticButtons();
+          }
+        } else {
+          task.opportunisticButtons = false;
+        }
         if (distToBoulder > LOVE_ISLAND_BOULDER_REACH - 8) {
           driveLoveIslandWalk(LOVE_ISLAND_BOULDER_STAND, 8);
           task.pendingDelayMs = 100;
@@ -1024,13 +1202,6 @@
         }
         resetWalkTracker();
         releaseLoveIslandKeys(scene);
-        if (round.broken) {
-          if (!round.respawnAt || now < round.respawnAt) {
-            api.claimBoulderReward();
-          }
-          task.pendingDelayMs = 200;
-          return true;
-        }
         if (now - task.lastBoulderHitAt >= LOVE_ISLAND_BOULDER_HIT_INTERVAL_MS) {
           if (api.hitBoulder()) {
             task.lastBoulderHitAt = now;
@@ -1041,9 +1212,24 @@
       }
 
       if (activeGame === "love_kraken") {
+        const round = api.krakenRound;
+        if (round && !round.caught && buttonsPending) {
+          const pressed = countLoveButtonsPressed(api.buttonsRound, now);
+          if (!task.opportunisticButtons && pressed >= LOVE_ISLAND_BUTTONS_OPPORTUNISTIC_ENTER) {
+            task.opportunisticButtons = true;
+            log(`Love Island: Love Buttons đạt ${pressed}/25; tạm sang đứng nút nhận thưởng trước.`);
+          } else if (task.opportunisticButtons && pressed < LOVE_ISLAND_BUTTONS_OPPORTUNISTIC_EXIT) {
+            task.opportunisticButtons = false;
+            log(`Love Island: Love Buttons giảm còn ${pressed}/25; quay lại câu Love Kraken.`);
+          }
+          if (task.opportunisticButtons) {
+            return runOpportunisticButtons();
+          }
+        } else {
+          task.opportunisticButtons = false;
+        }
         resetWalkTracker();
         releaseLoveIslandKeys(scene);
-        const round = api.krakenRound;
         if (!round || round.caught) {
           task.pendingDelayMs = 300;
           return true;

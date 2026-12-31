@@ -180,6 +180,8 @@ function loadLoveIsland(overrides = {}) {
       isLoveKrakenRingOnTarget,
       pickLovePushTarget,
       pickLoveButtonTarget,
+      countLoveButtonsPressed,
+      pickLoveBoulderButtonTarget,
       nextLoveIslandBoxAction,
       releaseLoveIslandKeys,
       tickLoveIsland,
@@ -761,4 +763,159 @@ test("011-return-initialURL-sync: updates initialURL on return and danger() norm
   assert.equal(testDanger("https://sunflower-land.com/play/", "https://sunflower-land.com/play/#/"), "");
   assert.equal(testDanger("https://sunflower-land.com/play/#/world/love_island", "https://sunflower-land.com/play/"), "Game đã chuyển trang.");
   assert.equal(testDanger("https://sunflower-land.com/play/#/visit/123", "https://sunflower-land.com/play/#/"), "Game đã chuyển trang.");
+});
+
+test("015-US1: Love Boulder dual-stands on in-reach Love Button, shifts to empty button, falls back to shared, and stays put after claim", () => {
+  const mon = Date.UTC(2026, 11, 28, 12, 0, 0); // Monday -> love_boulder + love_buttons
+  const ctx = loadLoveIsland({ now: mon });
+  assert.equal(ctx.loveIslandDailyCentrePuzzle(mon), "love_buttons");
+
+  // Two walkable tiles within 46px of LOVE_ISLAND_BOULDER_SPOT (620, 362):
+  // tile (37, 24) -> center (600, 392), dist=36.1; tile (39, 24) -> center (632, 392), dist=32.3
+  // One far tile (38, 35) -> center (616, 568), dist=206 (out of reach)
+  const buttons = [{ x: 37, y: 24 }, { x: 39, y: 24 }, { x: 38, y: 35 }];
+
+  // 1) Prefers unoccupied button in reach (button 1 is occupied by farm 999 -> picks button 0)
+  const pick1 = ctx.pickLoveBoulderButtonTarget({ buttons, standing: { "999": 1 }, solved: false }, { x: 620, y: 392 }, 1001);
+  assert.equal(pick1.index, 0);
+  assert.equal(pick1.unoccupied, true);
+  assert.deepEqual(pick1.targetPos, { x: 600, y: 392 });
+
+  // 2) Player stands on button 0, then another player shares button 0 while button 1 becomes free -> auto-shifts to button 1
+  const pick2 = ctx.pickLoveBoulderButtonTarget({ buttons, standing: { "1001": 0, "888": 0 }, solved: false }, { x: 600, y: 392 }, 1001);
+  assert.equal(pick2.index, 1);
+  assert.equal(pick2.unoccupied, true);
+
+  // 3) Both in-reach buttons occupied -> falls back to sharing nearest in-reach button
+  const pick3 = ctx.pickLoveBoulderButtonTarget({ buttons, standing: { "888": 0, "999": 1 }, solved: false }, { x: 620, y: 392 }, 1001);
+  assert.equal(pick3.index, 1);
+  assert.equal(pick3.unoccupied, false);
+
+  // 4) Live tickLoveIsland: walks onto button 0, hits boulder while on button 0, and stays put after love_buttons claimed
+  const keys = makeCursorKeys();
+  let hits = 0;
+  const player = { x: 620, y: 392, body: { center: { x: 620, y: 392 } } };
+  const btnRound = { roundId: 1, buttons, standing: { "999": 1 }, heldUntil: [], solved: false };
+  const scene = {
+    sys: { isActive: () => true },
+    currentPlayer: player,
+    cursorKeys: keys,
+    playerEntities: Object.fromEntries(Array.from({ length: 16 }, (_, i) => [`p${i}`, {}])),
+    getBoulderRound: () => ({ roundId: 2, hits: 1000, hitsRemaining: 500, broken: false }),
+    getButtonsRound: () => btnRound,
+    hitBoulder: () => { hits++; },
+  };
+  const runCtx = loadLoveIsland({ now: mon, scene });
+  runCtx.tickLoveIsland(runCtx.getGame()); // navigate
+  runCtx.tickLoveIsland(); // wait_scene
+  runCtx.tickLoveIsland(); // play
+  runCtx.tickLoveIsland(); // walks left toward button 0 (600, 392)
+  assert.equal(keys.left.isDown, true);
+
+  // Arrive on button 0 -> releases keys and hits Love Boulder
+  player.body.center = { x: 600, y: 392 };
+  runCtx.advance(350);
+  runCtx.tickLoveIsland();
+  assert.equal(keys.left.isDown, false);
+  assert.equal(hits >= 1, true);
+
+  // Claim love_buttons -> stays right at (600, 392) (still in boulder reach) and keeps hitting without walking
+  const prevHits = hits;
+  runCtx.getGame().floatingIsland.prizeClaims.push({ claimedAt: mon, amount: 0, game: "love_buttons" });
+  runCtx.advance(350);
+  runCtx.tickLoveIsland();
+  assert.equal(keys.left.isDown, false);
+  assert.equal(keys.right.isDown, false);
+  assert.equal(hits, prevHits + 1);
+});
+
+test("015-US2: opportunistic Love Buttons jump at >=20/25 with <17/25 hysteresis, never interrupting broken/caught", () => {
+  const mon = Date.UTC(2026, 11, 28, 12, 0, 0); // Monday -> love_boulder + love_buttons
+  const farButtons = Array.from({ length: 25 }, (_, i) => ({ x: 35 + (i % 5), y: 32 + Math.floor(i / 5) }));
+  const makeStanding = n => Object.fromEntries(Array.from({ length: n }, (_, i) => [`f${i}`, i]));
+
+  const keys = makeCursorKeys();
+  let hits = 0, claims = 0;
+  let boulderRound = { roundId: 5, hits: 1000, hitsRemaining: 300, broken: false, respawnAt: 0 };
+  let buttonsRound = { roundId: 9, buttons: farButtons, standing: makeStanding(19), heldUntil: [], solved: false };
+  const player = { x: 620, y: 392, body: { center: { x: 620, y: 392 } } };
+  const scene = {
+    sys: { isActive: () => true },
+    currentPlayer: player,
+    cursorKeys: keys,
+    playerEntities: Object.fromEntries(Array.from({ length: 22 }, (_, i) => [`p${i}`, {}])),
+    getBoulderRound: () => boulderRound,
+    getButtonsRound: () => buttonsRound,
+    hitBoulder: () => { hits++; },
+    claimBoulderReward: () => { claims++; },
+  };
+  const ctx = loadLoveIsland({ now: mon, scene });
+  assert.equal(ctx.countLoveButtonsPressed(buttonsRound, mon), 19);
+
+  ctx.tickLoveIsland(ctx.getGame()); // navigate
+  ctx.tickLoveIsland(); // wait_scene
+  ctx.tickLoveIsland(); // play
+
+  // 19/25 -> stays on Love Boulder and hits
+  ctx.tickLoveIsland();
+  assert.equal(ctx.getTask().opportunisticButtons, false);
+  assert.equal(hits, 1);
+
+  // 20/25 -> switches opportunistically to Love Buttons and starts walking south
+  buttonsRound.standing = makeStanding(20);
+  ctx.advance(350);
+  ctx.tickLoveIsland();
+  assert.equal(ctx.getTask().opportunisticButtons, true);
+  assert.equal(hits, 1);
+  assert.ok(keys.down.isDown || keys.left.isDown || keys.right.isDown, "Must walk toward free Love Button");
+
+  // 18/25 (within hysteresis band 17..19) -> stays in opportunisticButtons
+  buttonsRound.standing = makeStanding(18);
+  ctx.advance(200);
+  ctx.tickLoveIsland();
+  assert.equal(ctx.getTask().opportunisticButtons, true);
+
+  // 16/25 (< 17) -> exits opportunisticButtons and returns to Love Boulder
+  buttonsRound.standing = makeStanding(16);
+  ctx.advance(350);
+  ctx.tickLoveIsland();
+  assert.equal(ctx.getTask().opportunisticButtons, false);
+  assert.equal(hits, 2);
+
+  // Broken boulder claim window -> NEVER interrupts even at 24/25
+  buttonsRound.standing = makeStanding(24);
+  boulderRound = { roundId: 5, hits: 1000, hitsRemaining: 0, broken: true, respawnAt: mon + 5000 };
+  ctx.advance(200);
+  ctx.tickLoveIsland();
+  assert.equal(ctx.getTask().opportunisticButtons, false);
+  assert.equal(claims, 1);
+});
+
+test("015-US3: prioritizes crowded server (>=15 players) from the start on Love Buttons days", () => {
+  const mon = Date.UTC(2026, 11, 28, 12, 0, 0); // Monday -> love_boulder + love_buttons
+  const ctx = loadLoveIsland({ now: mon });
+  assert.equal(ctx.shouldSwitchLoveIslandServer("love_boulder", 10, 0, false), false);
+  assert.equal(ctx.shouldSwitchLoveIslandServer("love_boulder", 10, 0, true), true);
+  assert.equal(ctx.shouldSwitchLoveIslandServer("love_boulder", 15, 0, true), false);
+
+  const servers = [
+    { id: "s_cur", name: "Quiet", population: 6 },
+    { id: "s_crowd", name: "Crowded", population: 95 },
+  ];
+  const scene = {
+    sys: { isActive: () => true },
+    currentPlayer: { x: 620, y: 392, body: { center: { x: 620, y: 392 } } },
+    cursorKeys: makeCursorKeys(),
+    playerEntities: { a: {}, b: {}, c: {}, d: {}, e: {} }, // 6 players total (<15)
+    getBoulderRound: () => ({ roundId: 1, hits: 100, hitsRemaining: 50, broken: false }),
+    getButtonsRound: () => ({ roundId: 1, buttons: [{ x: 38, y: 35 }], standing: {}, heldUntil: [], solved: false }),
+  };
+  const swCtx = loadLoveIsland({ now: mon, scene, serverId: "s_cur", servers });
+  swCtx.tickLoveIsland(swCtx.getGame()); // navigate
+  swCtx.tickLoveIsland(); // wait_scene
+  swCtx.tickLoveIsland(); // play
+  swCtx.advance(5000);
+  swCtx.tickLoveIsland(); // switches to s_crowd because Love Buttons is pending & room < 15
+  assert.equal(swCtx.getTask().stage, "switch_server");
+  assert.equal(swCtx.storage.get("mmo_server"), "s_crowd");
 });
