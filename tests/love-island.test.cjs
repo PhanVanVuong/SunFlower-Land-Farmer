@@ -116,7 +116,7 @@ function loadLoveIsland(overrides = {}) {
     Date: MockDate,
     Math,
     location: locationObj,
-    initialURL: "https://sunflower-land.com/play/#/",
+    initialURL: overrides.initialURL ?? "https://sunflower-land.com/play/",
     localStorage: {
       getItem: k => (storage.has(k) ? storage.get(k) : null),
       setItem: (k, v) => storage.set(k, String(v)),
@@ -186,6 +186,7 @@ function loadLoveIsland(overrides = {}) {
       getTask: () => loveIslandTask,
       getNextCheck: () => loveIslandNextCheck,
       setNextCheck: v => { loveIslandNextCheck = v; },
+      getInitialURL: () => initialURL,
     };`
   );
 
@@ -637,4 +638,127 @@ test("011-pathfinding: Lover's Push routes around dynamically blocked boulder ti
   assert.ok(stuckCtx.logs.some(l => /vướng vật cản/.test(l.msg)), "Must log stuck recovery");
   assert.ok(stuckCtx.getTask().unstuckUntil > mon + 1300, "Must set unstuck window");
   assert.ok(keys.left.isDown || keys.right.isDown || keys.up.isDown || keys.down.isDown, "Must apply escape keys");
+});
+
+test("011-return-box-throttle: holds on Love Island during 2s throttle until Bronze Love Box is acknowledged", () => {
+  const mon = Date.UTC(2026, 11, 28, 12, 0, 0);
+  const scene = {
+    sys: { isActive: () => true },
+    currentPlayer: { x: 620, y: 392, body: { center: { x: 620, y: 392 } } },
+    cursorKeys: makeCursorKeys(),
+    playerEntities: { a: {}, b: {}, c: {}, d: {}, e: {} },
+    getBoulderRound: () => ({ roundId: 1, hits: 100, hitsRemaining: 50, broken: false }),
+  };
+  const ctx = loadLoveIsland({
+    now: mon,
+    scene,
+    onGameSend: (ev, g) => {
+      if (ev.type === "rewardBox.opened") {
+        g.inventory[ev.name] = Math.max(0, (g.inventory[ev.name] || 0) - 1);
+        g.rewardBoxes[ev.name] = { spunAt: Date.now() };
+      } else if (ev.type === "rewardBox.acknowledged") {
+        delete g.rewardBoxes[ev.name];
+      }
+    },
+  });
+  ctx.tickLoveIsland(ctx.getGame()); // navigate
+  ctx.tickLoveIsland(); // wait_scene
+  ctx.tickLoveIsland(); // play
+
+  // Both daily games now claimed AND Bronze Love Box received at the same time
+  const c1 = ctx.loveIslandDailyCentrePuzzle(mon);
+  ctx.getGame().floatingIsland.prizeClaims = [
+    { claimedAt: mon, amount: 0, game: "love_boulder" },
+    { claimedAt: mon, amount: 0, game: c1 },
+  ];
+  ctx.getGame().inventory["Bronze Love Box"] = 1;
+
+  // Opens Bronze Love Box on Love Island (does NOT return to farm yet)
+  ctx.tickLoveIsland();
+  assert.deepEqual(ctx.gameEvents.slice(0, 2), [
+    { type: "rewardBox.opened", name: "Bronze Love Box" },
+    { type: "SAVE" },
+  ]);
+  assert.equal(ctx.getTask().stage, "play");
+
+  // Server returns reward after 500ms (< 2000ms throttle) -> must WAIT on island, NOT beginReturn!
+  ctx.advance(500);
+  ctx.getGame().rewardBoxes["Bronze Love Box"].reward = { items: { "Love Charm": 100 } };
+  assert.deepEqual(
+    ctx.nextLoveIslandBoxAction(ctx.getGame(), mon + 500, mon),
+    { type: "wait_throttle", name: "Bronze Love Box" }
+  );
+  ctx.tickLoveIsland();
+  assert.equal(ctx.getTask().stage, "play", "Must stay on Love Island while throttled box reward is unacknowledged");
+  assert.equal(ctx.gameEvents.length, 2);
+
+  // After 2000ms total -> acknowledges & saves on Love Island
+  ctx.advance(1600);
+  ctx.tickLoveIsland();
+  assert.deepEqual(ctx.gameEvents.slice(2, 4), [
+    { type: "rewardBox.acknowledged", name: "Bronze Love Box" },
+    { type: "SAVE" },
+  ]);
+  assert.equal(ctx.getTask().stage, "play");
+
+  // Next tick: box is clean and both daily claims done -> NOW cleanly begins return_farm
+  ctx.tickLoveIsland();
+  assert.equal(ctx.getTask().stage, "return_farm");
+});
+
+test("011-return-initialURL-sync: updates initialURL on return and danger() normalizes /play/ vs /play/#/", () => {
+  const mon = Date.UTC(2026, 11, 28, 12, 0, 0);
+  const scene = {
+    sys: { isActive: () => true },
+    currentPlayer: { x: 620, y: 392, body: { center: { x: 620, y: 392 } } },
+    cursorKeys: makeCursorKeys(),
+    playerEntities: { a: {}, b: {}, c: {}, d: {}, e: {} },
+    getBoulderRound: () => ({ roundId: 1, hits: 100, hitsRemaining: 50, broken: false }),
+  };
+  const ctx = loadLoveIsland({
+    now: mon,
+    scene,
+    hash: "",
+    initialURL: "https://sunflower-land.com/play/",
+  });
+  // Enter Love Island from /play/ (no hash)
+  ctx.setHash("#/");
+  ctx.tickLoveIsland(ctx.getGame()); // navigate -> #/world/love_island
+  ctx.tickLoveIsland(); // wait_scene
+  ctx.tickLoveIsland(); // play
+
+  // Finish both games -> return_farm sets location.hash = "#/" -> location.href = https://sunflower-land.com/play/#/
+  const c1 = ctx.loveIslandDailyCentrePuzzle(mon);
+  ctx.getGame().floatingIsland.prizeClaims = [
+    { claimedAt: mon, amount: 0, game: "love_boulder" },
+    { claimedAt: mon, amount: 0, game: c1 },
+  ];
+  ctx.tickLoveIsland(); // beginReturn -> return_farm
+  assert.equal(ctx.getTask().stage, "return_farm");
+  ctx.tickLoveIsland(); // sends location.hash = "#/"
+  assert.equal(ctx.getHash(), "#/");
+  ctx.tickLoveIsland(); // bridgeReady on #/ -> completes return_farm & syncs initialURL
+  assert.equal(ctx.getTask(), null);
+  assert.equal(ctx.getInitialURL(), "https://sunflower-land.com/play/#/");
+
+  // Verify danger() in bundled script normalizes trailing #/
+  const dStart = source.indexOf("  function danger(");
+  const dEnd = source.indexOf("  function dispatchClickEvents(", dStart);
+  assert.ok(dStart > 0 && dEnd > dStart, "danger must exist in bundled script");
+  const testDanger = (href, initUrl) => new Function(
+    "navigator", "location", "initialURL", "errorDialogSnapshot", "DIALOG_WAIT", "power", "powerDialog",
+    `${source.slice(dStart, dEnd)}; return danger();`
+  )(
+    { onLine: true },
+    { href },
+    initUrl,
+    () => ({ hasCaptchaEl: false, allDialogs: [] }),
+    "__WAIT__",
+    null,
+    () => null
+  );
+  assert.equal(testDanger("https://sunflower-land.com/play/#/", "https://sunflower-land.com/play/"), "");
+  assert.equal(testDanger("https://sunflower-land.com/play/", "https://sunflower-land.com/play/#/"), "");
+  assert.equal(testDanger("https://sunflower-land.com/play/#/world/love_island", "https://sunflower-land.com/play/"), "Game đã chuyển trang.");
+  assert.equal(testDanger("https://sunflower-land.com/play/#/visit/123", "https://sunflower-land.com/play/#/"), "Game đã chuyển trang.");
 });

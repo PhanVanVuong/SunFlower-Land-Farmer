@@ -276,7 +276,7 @@
 
   function danger(allowedDialog = null) {
     if (!navigator.onLine) return "Mất kết nối mạng.";
-    if (location.href !== initialURL) return "Game đã chuyển trang.";
+    if (String(location.href || "").replace(/#\/?$/, "") !== String(initialURL || "").replace(/#\/?$/, "")) return "Game đã chuyển trang.";
     const snap = errorDialogSnapshot();
     if (snap.hasCaptchaEl) return DIALOG_WAIT;
     if (!snap.allDialogs.length) return "";

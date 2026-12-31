@@ -465,7 +465,7 @@
 
     for (const name of LOVE_ISLAND_BOX_NAMES) {
       if (boxes[name]?.reward) {
-        return throttled ? null : { type: "acknowledge", name };
+        return throttled ? { type: "wait_throttle", name } : { type: "acknowledge", name };
       }
     }
     for (const name of LOVE_ISLAND_BOX_NAMES) {
@@ -481,7 +481,7 @@
     for (const name of LOVE_ISLAND_BOX_NAMES) {
       const qty = Number(inv[name] ?? 0);
       if (Number.isFinite(qty) && qty >= 1) {
-        return throttled ? null : { type: "open", name };
+        return throttled ? { type: "wait_throttle", name } : { type: "open", name };
       }
     }
     return null;
@@ -685,6 +685,9 @@
       service.send({ type: "rewardBox.acknowledged", name: action.name });
       service.send({ type: "SAVE" });
       log(`Love Island: đã nhận xong phần thưởng từ ${action.name}.`, "success");
+      return true;
+    }
+    if (action.type === "wait_throttle") {
       return true;
     }
     if (action.type === "wait_save") {
@@ -1142,6 +1145,7 @@
       if (task.returnReason === "timeout" || task.returnReason === "error") {
         loveIslandNextCheck = Math.max(loveIslandNextCheck, now + LOVE_ISLAND_RETRY_COOLDOWN_MS);
       }
+      if (typeof initialURL !== "undefined") initialURL = location.href;
       _lastLoveIslandScene = null;
       loveIslandTask = null;
       log("Love Island: đã quay về nông trại; tiếp tục chu kỳ farm.");
