@@ -13,7 +13,7 @@ function setup() {
   const farm = () => ({ collectibles: {}, socialFarming: { clutter: { locations: { a: { type: 'Weed' } } } } });
   const c = { farmId: 1, state: own, actions: [] };
   let mode = 'playing';
-  const events = [], errors = [], storage = new Map();
+  const events = [], errors = [], logs = [], storage = new Map();
   const deps = {
     ui: { querySelector: id => controls[id.slice(1)] }, uiEl: id => controls[id],
     gameContext: () => ({ gameService: {
@@ -25,6 +25,7 @@ function setup() {
     navigator: { onLine: true }, document: { querySelector: () => null }, CAPTCHA_SELECTOR: 'captcha',
     localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) },
     status: {}, danger: () => null, stop: message => errors.push(message),
+    log: (msg, level) => logs.push({ msg, level }),
   };
   const api = new Function(...Object.keys(deps), `
     let pending, preparedTarget, itemSelection, saving, power, woodRow, saltTask, axeRestockTask,
@@ -33,7 +34,7 @@ function setup() {
     return { tick: tickSocial, ids: socialFarmIDs, actions: socialHelpActions, limit: socialHelpLimit,
       cheered: socialCheered, get: () => socialTask, busy: v => pending = v };
   `)(...Object.values(deps));
-  return { api, c, controls, own, events, errors, storage, deps,
+  return { api, c, controls, own, events, errors, logs, storage, deps,
     mode: value => mode = value,
     visit(id = 2) { mode = 'visiting'; Object.assign(c, { farmId: id, visitorId: 1, visitorState: own,
       state: farm(), totalHelpedToday: 0, hasHelpedPlayerToday: false }); },
@@ -221,4 +222,94 @@ test('010-US2: tickGiantFruit skips unfinished or used giant fruits and triggers
   assert.equal(runGiant({ 'Big Orange': [{ coordinates: { x: 0, y: 0 }, readyAt: 0, used: true }] }), false);
   assert.equal(runGiant({ 'Big Orange': [{ coordinates: { x: 0, y: 0 }, readyAt: 0 }] }), true);
   assert.equal(opened, 1);
+});
+
+test('016-US1: landToVisitNotFound (HTTP 500) sends END_VISIT, returns home without stopping, and advances to next farm', () => {
+  const s = setup();
+  s.api.tick(); // save -> next
+  s.api.tick(); // next -> loaded + VISIT 2
+  assert.deepEqual(s.events.at(-1), { type: 'VISIT', landId: 2 });
+
+  // Server returns 500 -> XState enters landToVisitNotFound with visitorId set and URL hash #/visit/2
+  s.mode('landToVisitNotFound');
+  s.deps.location.hash = '#/visit/2';
+  s.deps.location.href = 'https://sunflower-land.com/play/#/visit/2';
+  Object.assign(s.c, { farmId: 1, visitorId: 1, visitorState: s.own, state: {} });
+
+  s.api.tick();
+  assert.deepEqual(s.errors, [], 'Must NOT stop bot on landToVisitNotFound');
+  assert.equal(s.deps.location.hash, '#/');
+  assert.deepEqual(s.events.at(-1), { type: 'END_VISIT' });
+  assert.equal(s.api.get().stage, 'home');
+  assert.ok(s.logs.some(l => /lỗi tải farm 2/.test(l.msg)));
+
+  // Game processes END_VISIT -> returns to playing on home farm -> advances to farm 3
+  s.deps.location.href = 'https://sunflower-land.com/play/#/';
+  s.home();
+  s.api.tick(); // home -> index++ -> next
+  s.api.tick(); // next -> VISIT 3
+  assert.deepEqual(s.events.at(-1), { type: 'VISIT', landId: 3 });
+
+  // Farm 2 was NOT marked done today so transient 500 can still be retried later
+  const day = new Date().toISOString().slice(0, 10);
+  assert.equal(s.storage.get(`sfl-social-daily:1:${day}:2:help`), undefined);
+});
+
+test('016-US2: helpingFarmFailed and cheeringFarmVisitingFailed send CONTINUE then END_VISIT and advance to next farm', () => {
+  // 1) helpingFarmFailed
+  const s1 = setup();
+  s1.api.tick(); s1.api.tick();
+  s1.visit(2);
+  delete s1.c.state.socialFarming.clutter.locations.a;
+  s1.api.tick(); // loaded -> help
+  s1.api.tick(); // help -> helpConfirm + farm.helped
+  assert.equal(s1.events.at(-1).type, 'farm.helped');
+
+  s1.mode('helpingFarmFailed');
+  s1.api.tick();
+  assert.deepEqual(s1.errors, [], 'Must NOT stop bot on helpingFarmFailed');
+  assert.deepEqual(s1.events.at(-1), { type: 'CONTINUE' });
+  assert.equal(s1.api.get().stage, 'return');
+
+  s1.mode('visiting');
+  s1.api.tick();
+  assert.deepEqual(s1.events.at(-1), { type: 'END_VISIT' });
+  assert.equal(s1.api.get().stage, 'home');
+
+  s1.home();
+  s1.api.tick(); s1.api.tick();
+  assert.deepEqual(s1.events.at(-1), { type: 'VISIT', landId: 3 });
+
+  // 2) cheeringFarmVisitingFailed
+  const s2 = setup();
+  s2.controls['social-help'].checked = false;
+  s2.api.tick(); s2.api.tick();
+  s2.visit(2);
+  s2.api.tick(); // loaded -> help
+  s2.api.tick(); // help -> cheer
+  s2.api.tick(); // cheer -> cheerConfirm + farm.cheered
+  assert.equal(s2.events.at(-1).type, 'farm.cheered');
+
+  s2.mode('cheeringFarmVisitingFailed');
+  s2.api.tick();
+  assert.deepEqual(s2.errors, [], 'Must NOT stop bot on cheeringFarmVisitingFailed');
+  assert.deepEqual(s2.events.at(-1), { type: 'CONTINUE' });
+  assert.equal(s2.api.get().stage, 'return');
+
+  s2.mode('visiting');
+  s2.api.tick();
+  assert.deepEqual(s2.events.at(-1), { type: 'END_VISIT' });
+  assert.equal(s2.api.get().stage, 'home');
+});
+
+test('016-US3: mid-batch abort clears localStorage task.key so rerun is not blocked', () => {
+  const s = setup();
+  s.api.tick();
+  const key = s.api.get().key;
+  assert.equal(s.storage.get(key), 'started');
+
+  s.deps.navigator.onLine = false;
+  s.api.tick();
+  assert.equal(s.errors.length, 1);
+  assert.equal(s.storage.get(key), undefined, 'Batch lock key must be cleared on mid-batch abort');
 });

@@ -264,23 +264,42 @@
         stage: "save", at: Date.now(), url: location.href, helped: 0, cheered: 0, key };
     }
     const task = socialTask;
+    const clearBatchLock = () => {
+      try { localStorage.removeItem(task.key); } catch {}
+      socialLastKey = "";
+    };
+    const target = task.ids[task.index];
     if (!navigator.onLine || document.querySelector(CAPTCHA_SELECTOR)) {
+      clearBatchLock();
       stop("Bạn bè: mất mạng hoặc CAPTCHA; hãy xử lý rồi về farm nhà."); return true;
     }
-    if (location.href !== task.url) { stop("Bạn bè: đã chuyển trang thủ công; dừng danh sách."); return true; }
+    const normSocialUrl = u => String(u || "").replace(/#\/?$/, "");
+    const allowedVisitHash = Boolean(target) && location.hash === `#/visit/${target}` &&
+      task.stage !== "save" && task.stage !== "saved" && task.stage !== "next";
+    const allowedHomeReturn = task.stage === "home" &&
+      normSocialUrl(location.href) === normSocialUrl(String(task.url || "").replace(/#\/visit\/[^#]*$/, "#/"));
+    if (normSocialUrl(location.href) !== normSocialUrl(task.url) && !allowedVisitHash && !allowedHomeReturn) {
+      clearBatchLock();
+      stop("Bạn bè: đã chuyển trang thủ công; dừng danh sách."); return true;
+    }
     // Các bước thông thường timeout sau 45 giây.
     // Riêng loaded phải chờ theo timeout tải farm riêng.
     if (task.stage !== "loaded" && Date.now() - task.at > 120000) {
-      try {
-        localStorage.removeItem(task.key);
-      } catch {}
-      socialLastKey = "";
+      clearBatchLock();
       stop(`Bạn bè: chưa xác nhận bước ${task.stage}; không gửi lặp. Hãy kiểm tra game và về farm nhà.`);
       return true;
     }
     const advance = stage => { task.stage = stage; task.at = Date.now(); };
     const send = (event, stage) => { advance(stage); service.send(event); };
-    const target = task.ids[task.index];
+    const abortVisitAndSkip = msg => {
+      if (typeof log === "function") log(msg, "warn");
+      if (typeof gameBridge === "function") gameBridge(nodes)?.farmModal?.close?.("farmHelped");
+      if (/\/visit\//.test(location.hash)) {
+        location.hash = "#/";
+        task.url = location.href;
+      }
+      send({ type: "END_VISIT" }, "home");
+    };
     const currentEntry = task.entries?.[task.index];
     const farmHelp = Boolean(task.help && help && (currentEntry ? currentEntry.help : true));
     const farmCheer = Boolean(task.cheer && cheer && (currentEntry ? currentEntry.cheer : true));
@@ -326,8 +345,16 @@
     }
     const effectState = task.stage === "helpConfirm" ? "helpingFarm" :
       task.stage === "cheerConfirm" ? "cheeringFarmVisiting" : null;
-    if (snapshot.matches("landToVisitNotFound") || effectState && snapshot.matches(`${effectState}Failed`)) {
-      stop(`Bạn bè: game báo lỗi ở farm ${target}; hãy kiểm tra trước khi chạy lại.`); return true;
+    if (snapshot.matches("landToVisitNotFound")) {
+      abortVisitAndSkip(`Bạn bè: không tìm thấy hoặc lỗi tải farm ${target}; về farm nhà và bỏ qua sang farm tiếp theo.`);
+      return true;
+    }
+    if (effectState && snapshot.matches(`${effectState}Failed`)) {
+      if (typeof log === "function") {
+        log(`Bạn bè: lỗi xác nhận ${task.stage === "helpConfirm" ? "Giúp" : "Cheers"} ở farm ${target}; bỏ qua và về farm nhà.`, "warn");
+      }
+      send({ type: "CONTINUE" }, "return");
+      return true;
     }
     if (effectState && snapshot.matches(`${effectState}Success`)) {
       if (!visiting || Number(c.visitorId) !== task.owner || Number(c.farmId) !== target)
@@ -363,25 +390,13 @@
         return true;
       }
 
-      if (snapshot.matches?.("landToVisitNotFound") || snapshot.matches?.("visitingFailed")) {
-        log(`Bạn bè: không tìm thấy hoặc lỗi tải farm ${target}; bỏ qua sang farm tiếp theo.`, "warn");
-        if (/\/visit\//.test(location.hash)) {
-          location.hash = "#/";
-          task.url = location.href;
-        }
-        task.index++;
-        advance("next");
+      if (snapshot.matches?.("visitingFailed")) {
+        abortVisitAndSkip(`Bạn bè: lỗi tải farm ${target}; về farm nhà và bỏ qua sang farm tiếp theo.`);
         return true;
       }
 
       if (Date.now() - task.at > 25000) {
-        log(`Bạn bè: không vào được farm ${target} (state=${stateValue}); bỏ qua sang farm tiếp theo.`, "warn");
-        if (/\/visit\//.test(location.hash)) {
-          location.hash = "#/";
-          task.url = location.href;
-        }
-        task.index++;
-        advance("next");
+        abortVisitAndSkip(`Bạn bè: không vào được farm ${target} (state=${stateValue}); về farm nhà và bỏ qua sang farm tiếp theo.`);
         return true;
       }
 
